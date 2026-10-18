@@ -160,8 +160,10 @@ def profile_from_mask(mask):
 def height_body(th, R, zc, hfun, hw, fillet=2.5, n_dome=56, n_wall=4, n_fil=8, post=None):
     """Like dome_body, but the top surface is any height field y = hfun(x, z) that equals `hw` on the
     outline with a vertical tangent there (e.g. hw + (Hlong(z) - hw) * (1 - (|x|/w(z))**p) ** (1/q)).
-    Below the outline a vertical wall runs from hw down into a bottom fillet."""
+    Below the outline a vertical wall runs from hw down into a bottom fillet. hw may be a scalar or one
+    value per theta (e.g. a taller front face); hfun must then return that same hw on the outline."""
     n = len(th)
+    hw = np.broadcast_to(np.asarray(hw, float), (n,))
     dirs = np.stack([np.sin(th), np.zeros(n), np.cos(th)], 1)
     rings = []
     for t in np.linspace(0.0, 1.0, n_dome):      # starts AT the pole (rho = 0) so the top is closed
@@ -170,7 +172,7 @@ def height_body(th, R, zc, hfun, hw, fillet=2.5, n_dome=56, n_wall=4, n_fil=8, p
         rings.append(np.stack([x, hfun(x, zz), zz], 1))
     for t in np.linspace(0, 1, n_wall + 1)[1:]:
         y = hw + (fillet - hw) * t
-        rings.append(np.stack([dirs[:, 0] * R, np.full(n, y), zc + dirs[:, 2] * R], 1))
+        rings.append(np.stack([dirs[:, 0] * R, y, zc + dirs[:, 2] * R], 1))
     for a in np.linspace(0, math.pi / 2, n_fil + 1)[1:]:
         r = R - fillet + fillet * math.cos(a); y = fillet - fillet * math.sin(a)
         rings.append(np.stack([dirs[:, 0] * r, np.full(n, y), zc + dirs[:, 2] * r], 1))

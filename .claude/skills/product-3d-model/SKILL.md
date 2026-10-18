@@ -35,6 +35,7 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
   - Take the centre-line height from the cleanest side-profile panel.
   - Build `height_body` with `y = HW + (Hlong(z) − HW)·(1 − (|x|/w(z))^p)^(1/q)`; p≈3, q≈2.2 gives the broad mouse back.
   - Round the heel off over the last ~9 mm, or the rear gets a vertical face.
+  - Better: fit the shape to all sheet silhouettes (see "Silhouette fitting" below).
 - **Never smooth the polar outline `R(θ)` after `polar_outline`.** The rim must sit exactly on `w(z)`. The dome has a vertical tangent there, so a 0.1 mm error became mm-high spikes.
 - **The dome must start AT the pole** (rho = 0). `height_body` does this and fixes the pole normal. Otherwise a small hole shows the inside, as a grey blob on the top.
 - **Compare with the SAME camera as the photos.** Product sheets are close-up perspective shots. With the default near-orthographic preview (fov 12) the shape looked "wrong" in a way that was really the camera. Use `"fov":35, "z":≈1.1–1.2` views next to each angled photo before judging proportions.
@@ -48,7 +49,24 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
   - across the front along the level curve `y = YLIP` taken from the body rings;
   - plus the centre split along the top and down the front face.
   - Painted seams smeared on steep faces and stopped short of the front. The owner said the button edges were "not in their place".
-- **Don't undercut by moving rings** (`post=` that pulls rows in below a height). On the near-vertical front, rows fold over each other and leave see-through holes. Show the overhang with a wider dark lip ribbon instead.
+- **Undercuts (a chin under overhanging buttons):** shift rings RADIALLY inwards with `post=`, weighted by the
+  direction from the centre (front only) and by height below the lip (`chin_recess` in the example). Every
+  wall/fillet ring has one height, so the rows stay ordered. An earlier `post` that weighted by z folded the
+  near-vertical front rows into each other (holes); weighting fillet rings by z also left a bulging "jaw".
+- **Taller front face:** `height_body` takes `hw` per theta. Give `hfun` the same `HWZ(z)` so the outline
+  meets the wall, and lower `q` towards the nose so the deck runs down to the lip over a tight edge.
+- **Silhouette fitting (`examples/superlight-x3/fit.py`):** one free perspective camera per sheet view plus
+  ~18 shape parameters (`Hlong` controls, `p(z)`, q, wall, fillet), maximising IoU of a PIL-rasterised
+  low-res mesh (Nelder-Mead for cameras, Powell for shape). Mean IoU 0.92 over 8 views.
+  - **Validate thin ends against close-ups.** The fit is dominated by big areas. It drove the tip height
+    negative (a sloping nose) and the owner said "uch qismi o'xshamagan". Read the nose from the cleanest side
+    profile instead and join it with one monotone `PchipInterpolator` curve. A linear blend between the two
+    curves left a kink that showed as a ridge across the deck.
+  - **Mirror minima:** for a symmetric product the fit can land on the mirrored side (az −130 vs the true
+    front-left). Check each fitted camera's render for the right side features before trusting it.
+  - `tipcmp.py` renders nose close-ups with the fitted cameras next to the sheet crops.
+- **The preview's ground shadow (`sh`)** can draw radial streak lines near a deep undercut; it is the
+  preview's shadow map, not the model (render without `sh` to check).
 - **Paint top/bottom details into textures in millimetres** (planar UV from x, z):
   - top: seams, LED, logo, wheel slot;
   - bottom: plate, feet, sensor, text.

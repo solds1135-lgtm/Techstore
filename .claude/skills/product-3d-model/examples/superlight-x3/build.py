@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from scipy.ndimage import binary_fill_holes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'scripts'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'scripts'))
 from glbkit import *            # noqa: F401,F403
 from organic import *           # noqa: F401,F403
 
@@ -41,39 +41,73 @@ th, R = polar_outline(z, w, ZC, n=480)
 side_m = sheet[1045:1170, 655:860] > 70
 ps, ph = profile_from_mask(side_m)
 ph = savgol_filter(ph, 21, 3)
+# Body shape fitted to 8 silhouettes of the sheet (fit.py: one free camera per view + these shape
+# parameters, maximising IoU). Height profile at s = z/L, cross-section exponent p(z), q, wall, fillet.
+import json
+FIT = json.load(open(os.path.join(HERE, 'fit_params.json')))['shape']
+S_CTRL = np.array([0, .05, .15, .3, .45, .6, .75, .88, .95, 1.0])
+H_CTRL = np.clip(np.array(FIT[:10]), 0.05, 1.2); H_CTRL = H_CTRL / H_CTRL.max()
+# The silhouette fit pulled the very tip down into a sloping "nose" (only a few pixels in the sheet's
+# views). The front 15 mm of the centre line is read off the 'Back edge' side profile instead (mask rows,
+# 0.58 mm/px vertically, 0.65 mm/px along): the deck falls 28.4 -> 23.2 mm, then a rounded nose down to the
+# most forward point at ~13 mm (the buttons' lip); below it the chin is set back (see chin_recess).
+NOSE_Z = np.array([110.0, 116.0, 118.6, 119.8, 121.1, 122.4, 123.7, 125.0])
+NOSE_Y = np.array([28.4, 25.0, 23.2, 22.0, 19.7, 18.0, 15.7, 13.0])
+_fit = lambda zz: HMAX * np.interp(np.asarray(zz) / L, S_CTRL, H_CTRL)
+# one smooth monotone curve from the fitted deck (z <= 94) through the measured nose: no kink / crease
+from scipy.interpolate import PchipInterpolator
+_kz = np.concatenate([[80.0, 87.0, 93.75], NOSE_Z]); _nose = PchipInterpolator(_kz, np.concatenate([_fit([80.0, 87.0, 93.75]), NOSE_Y]))
+
+
+P_CTRL = np.clip(np.array(FIT[10:15]), 1.5, 12)
+Q_X, HW, FIL = float(np.clip(FIT[15], 1.2, 6)), float(np.clip(FIT[16], 2, 14)), float(np.clip(FIT[17], 1, 8))
+P_X = lambda zz: np.interp(zz, [0, 40, 70, 100, 125], P_CTRL)
+
+
 def Hlong(zz):
-    """profile height; the heel is rounded off over the last 9 mm so the rear has no vertical face"""
-    h = HMAX * np.interp(zz / L, ps, ph)
-    k = np.clip(zz / 9.0, 0, 1)
-    return HW + (h - HW) * np.sqrt(1 - (1 - k) ** 2)
-HW, Q_X = 6.5, 3.0                             # wall height, edge steepness of the cross-section
-# cross-section flatness along the length: broad flat button deck at the front (front view: flat top,
-# tight shoulders), rounder at the rear (back view)
-P_X = lambda zz: np.interp(zz, [0, 40, 70, 100, 125], [3.2, 3.4, 4.2, 6.0, 7.0])
+    zz = np.asarray(zz, float)
+    return np.where(zz < 80.0, _fit(zz), _nose(np.clip(zz, 80.0, 125.0)))
+
+
+YLIP = 12.0            # buttons' lower edge at the front = the most forward point of the side profile
+FRONT_HW = YLIP + 0.4  # the front face runs vertical down to the lip (front view: boxy front, flat face)
+
+
+def HWZ(zz):
+    s = np.clip((zz - 98.0) / 16.0, 0, 1); s = s * s * (3 - 2 * s)
+    return HW + (FRONT_HW - HW) * s
 
 
 def hfun(x, zz):
     t = np.clip(np.abs(x) / np.maximum(halfw(zz), 1e-6), 0, 1)
-    return HW + (np.maximum(Hlong(zz), HW) - HW) * (1 - t ** P_X(zz)) ** (1 / Q_X)
+    hw = HWZ(zz)
+    return hw + (np.maximum(Hlong(zz), hw) - hw) * (1 - t ** P_X(zz)) ** (1 / Q_Z(zz))
 
 
-YLIP = 8.6             # height of the buttons' lower edge at the front (front view: gap ~45 % up the front face)
-CHIN = 0.9             # the chin below the lip sits this much further in (buttons overhang it)
+def Q_Z(zz):
+    # the fitted q (3.5) keeps a tall vertical-tangent rim; at the nose the deck runs down to the lip over
+    # a tight rounded edge instead ('Front angled' / 'Left side angled' close-ups)
+    s = np.clip((zz - 104.0) / 14.0, 0, 1); s = s * s * (3 - 2 * s)
+    return Q_X + (1.7 - Q_X) * s
 
 
-def chin(ring):
-    """pull points below the lip inwards at the front -> the buttons overhang the USB chin"""
+CHIN = 2.0             # chin set back below the lip (side profile: 1.3 mm at 2 mm under the tip, ~2.6 at 4 mm)
+
+
+def chin_recess(ring):
+    """pull the front below the lip radially inwards -> the buttons overhang the USB chin. Every ring has
+    one height below the dome, so the shift keeps the rows in order (no folds)."""
     r = ring.copy()
-    front = np.clip((r[:, 2] - 92.0) / 18.0, 0, 1)
-    below = np.clip((YLIP - r[:, 1]) / 0.6, 0, 1) ** 0.7
     d = np.stack([r[:, 0], np.zeros(len(r)), r[:, 2] - ZC], 1)
     d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
+    # weight by direction (not by z): the fillet rings sit further back but must recede just as much
+    front = np.clip((d[:, 2] - 0.78) / 0.17, 0, 1); front = front * front * (3 - 2 * front)
+    below = np.clip((YLIP - r[:, 1]) / 1.6, 0, 1); below = below * below * (3 - 2 * below)
     return r - d * (CHIN * front * below)[:, None]
 
 
-# (an undercut chin via `post=chin` folded the near-vertical front rows into each other -> holes;
-#  the overhang is shown by a wider dark lip gap ribbon instead)
-body, rings, bottom_ring = height_body(th, R, ZC, hfun, HW, fillet=5.5, n_dome=72, n_fil=12)   # sides tuck in towards the base (front/back views)
+body, rings, bottom_ring = height_body(th, R, ZC, hfun, HWZ(ZC + np.cos(th) * R), fillet=FIL, n_dome=72,
+                                      n_wall=14, n_fil=12, post=chin_recess)
 P, N, _, _ = body.arrays()
 N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)
 
@@ -163,11 +197,11 @@ zz = np.linspace(0, L, 400)
 def offset_poly(dside, zmin, zmax):
     pts = [(halfw(t) - dside, t) for t in zz if zmin <= t <= zmax and halfw(t) - dside > 0]
     return pts + [(-x, t) for x, t in pts[::-1]]
-bot.poly(offset_poly(5.6, 5.4, 116.0), (60, 60, 62, 255))           # parting line around the base plate
-bot.poly(offset_poly(6.0, 5.8, 115.4), (22, 22, 24, 255))           # black base plate (white rim visible ~4.5 mm from below incl. the 3 mm fillet; plate ends z 115.4)
+bot.poly(offset_poly(FIL + 0.1, FIL - 0.1, 116.0), (60, 60, 62, 255))           # parting line around the base plate
+bot.poly(offset_poly(FIL + 0.5, FIL + 0.3, 115.4), (22, 22, 24, 255))           # black base plate (white rim visible ~4.5 mm from below incl. the 3 mm fillet; plate ends z 115.4)
 foot = Image.new('L', bot.im.size, 0); fd = ImageDraw.Draw(foot)
-fd.polygon([bot.px(x, t) for x, t in offset_poly(6.6, 6.4, 34.0)], fill=255)
-fd.polygon([bot.px(x, t) for x, t in offset_poly(15.5, 15.3, 40.0)], fill=0)
+fd.polygon([bot.px(x, t) for x, t in offset_poly(FIL + 1.1, FIL + 0.9, 34.0)], fill=255)
+fd.polygon([bot.px(x, t) for x, t in offset_poly(FIL + 10.0, FIL + 9.8, 40.0)], fill=0)
 foot = foot.filter(ImageFilter.GaussianBlur(PPM * bot.S * 0.9)).point(lambda v: 255 if v > 128 else 0)
 bot.im.paste(Image.new('RGBA', bot.im.size, (226, 226, 228, 255)), (0, 0), foot)   # rear PTFE foot (horseshoe)
 bot.ellipse(0, 71.4, 7.05, 8.1, (205, 205, 208, 255))               # sensor ring 14.1 x 16.2 mm
@@ -233,11 +267,11 @@ meshes['Side print'] = (txt, 'print')
 
 # ---------------- USB-C port on the front face ----------------
 fproj = Projector(P, N, 'front', nmin=0.35)
-ux0, ux1, uy0, uy1 = -12.0, 12.0, 2.0, 8.2
+ux0, ux1, uy0, uy1 = -12.0, 12.0, 1.6, YLIP - 0.7
 usb = surface_patch(fproj, ux0, ux1, uy0, uy1, step=0.25, offset=0.1, flip_u=True, flip_v=True)
 ui = Image.new('RGBA', (1600, int(1600 * (uy1 - uy0) / (ux1 - ux0))), (0, 0, 0, 0)); ud = ImageDraw.Draw(ui)
 sc = 1600 / (ux1 - ux0)
-def ur(wm, hm, r, fill, cyy=5.2):
+def ur(wm, hm, r, fill, cyy=6.4):
     cx, cy = 800, (uy1 - cyy) * sc
     ud.rounded_rectangle([cx - wm / 2 * sc, cy - hm / 2 * sc, cx + wm / 2 * sc, cy + hm / 2 * sc], radius=r * sc, fill=fill)
 ur(16.0, 6.4, 2.2, (214, 214, 216, 255))      # recessed front panel (slightly shaded)
@@ -250,15 +284,15 @@ meshes['USB-C'] = (usb, 'usb')
 tproj = Projector(P, N, 'top', nmin=0.3)
 ys, _ = tproj(np.array([0.0]), np.array([100.6]))
 WR, WW = 10.2, 7.0
-wcy = ys[0, 1] + 2.8 - WR
+wcy = ys[0, 1] + 3.8 - WR
 tire = Mesh()
 phi = np.linspace(0, 2 * np.pi, 545)[:-1]
 rings_w = []
 for t in np.linspace(-1, 1, 21):
     # two staggered rows of rectangular tread blocks with a centre groove (wheel close-up)
     ph0 = 0.0 if t < 0 else np.pi
-    blk = np.clip((np.cos(phi * 34 + ph0) - 0.05) * 6, 0, 1) * np.clip((abs(t) - 0.08) * 12, 0, 1)
-    rad = WR - 1.4 * abs(t) ** 4 + 0.65 * blk * (1 - abs(t) ** 6)
+    blk = np.clip((np.cos(phi * 40 + ph0) - 0.05) * 6, 0, 1) * np.clip((abs(t) - 0.08) * 12, 0, 1)
+    rad = WR - 1.4 * abs(t) ** 4 + 0.38 * blk * (1 - abs(t) ** 6)
     rings_w.append(np.stack([np.cos(phi) * rad, np.sin(phi) * rad, np.full_like(phi, t * WW / 2)], 1))
 strip(tire, rings_w, np.array([0, 0, 0.0]))
 for sgn in (-1, 1):
@@ -323,15 +357,12 @@ arc = lambda sg, rev: [(sg * (XS - RC + RC * math.cos(a)), ZS + RC - RC * math.s
 rear = [*arc(-1, False)[::-1], *[(x, ZS) for x in np.linspace(-(XS - RC), XS - RC, 60)], *arc(1, True)[::-1]]
 rP, rN = on_top(rear)
 loop_P = np.vstack([sP, lP, mP[::-1], rP]); loop_N = np.vstack([sN, lN, mN[::-1], rN])
-seams = ribbon(loop_P, loop_N, width=0.42, lift=0.07)
-seams.merge(ribbon(lP, lN, width=0.75, lift=0.06))   # the lip gap reads wider: the buttons overhang the chin
+seams = ribbon(loop_P, loop_N, width=0.32, lift=0.07)
+seams.merge(ribbon(lP, lN, width=0.6, lift=0.06))   # the lip gap reads wider: the buttons overhang the chin
 # centre split: along the top from the rear seam to the front face, then down the front to the lip
-cz = np.linspace(ZS, 123.0, 80)
-cP, cN = on_top(np.stack([np.zeros_like(cz), cz], 1))
-pf = Projector(P, N, 'front', nmin=0.3)
-fy = np.linspace(cP[-1, 1] - 0.2, YLIP, 20)
-fP, fN = pf(np.zeros_like(fy), fy)
-seams.merge(ribbon(np.vstack([cP, fP]), np.vstack([cN, fN]), width=0.42, lift=0.07))
+c0 = rings[:, 0]; cn = NR[:, 0]                 # theta = 0 column: x = 0, from the pole to the front
+kc = (c0[:, 2] >= ZS) & (c0[:, 1] >= YLIP)
+seams.merge(ribbon(c0[kc], cn[kc], width=0.42, lift=0.07))
 meshes['Button seams'] = (seams, 'seam')
 
 # ---------------- materials ----------------
@@ -345,4 +376,5 @@ MAT = {
     'seam':    dict(c=[0.09, 0.09, 0.095], m=0.0, r=0.8),
     'hub':     dict(c=[0.62, 0.62, 0.62], m=0.1, r=0.35),
 }
+top_img.save('dbg_top.png'); bot_img.save('dbg_bot.png'); btn_tex.save('dbg_btn.png')
 write_glb(OUT, meshes, MAT, [top_img, bot_img, btn_tex, txt_tex, ui], root_name='PRO X SUPERLIGHT X3')
