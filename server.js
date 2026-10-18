@@ -1257,6 +1257,18 @@ app.get('/api/model3d/:file', async (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
   fs.createReadStream(f).pipe(res);
 });
+// Tayyor 3D modelni (.glb) yuklash — raw binary, 40 MB gacha
+app.post('/api/admin/products/:pid/model3d', apiRateLimiter, verifyAdmin, express.raw({ type: () => true, limit: '40mb' }), async (req, res) => {
+  try {
+    const p = (await getProducts()).find(x => String(x.id) === String(req.params.pid));
+    if (!p) return res.status(404).json({ error: 'Mahsulot topilmadi' });
+    model3d.upload(p.id, req.body);
+    res.json({ ok: true, url: model3d.publicInfo(p) });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.delete('/api/admin/products/:pid/model3d', apiRateLimiter, verifyAdmin, async (req, res) => {
+  res.json({ ok: model3d.removeManual(req.params.pid) });
+});
 app.get('/api/admin/models3d', apiRateLimiter, verifyAdmin, async (req, res) => {
   try { res.json(await model3d.list()); } catch (e) { res.status(500).json({ error: e.message }); }
 });

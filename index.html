@@ -2607,6 +2607,11 @@ button:active, .tab-btn:active, .cat-chip:active, .filter-btn:active, .back-btn:
 .cmp-foot { margin-top: 12px; }
 .cmp-foot .ot-btn { width: 100%; }
 #ordersHistory .screen-header { position: relative; }
+.glb-pick { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; border: 1.5px dashed rgba(107,127,255,.35); background: rgba(107,127,255,.04); cursor: pointer; }
+.glb-pick.has { border-style: solid; border-color: rgba(52,211,153,.5); background: rgba(52,211,153,.07); }
+.glb-ico { font-size: 28px; } .glb-pick > div { flex: 1; min-width: 0; }
+.glb-pick b { display: block; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .glb-pick small { display: block; font-size: 11px; color: var(--text2); line-height: 1.35; margin-top: 2px; }
+.glb-x { width: 28px; height: 28px; border-radius: 50%; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; font-size: 12px; }
 .ai-fill { margin: 4px 0 18px; padding: 14px; border-radius: 18px; background: linear-gradient(135deg, rgba(89,168,255,.14), rgba(176,92,246,.14), rgba(244,92,198,.12)); border: 1px solid rgba(167,139,250,.35); }
 .ai-fill-head { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
 .ai-fill-head b { display: block; font-size: 15px; } .ai-fill-head small { font-size: 11.5px; color: var(--text2); line-height: 1.35; display: block; margin-top: 2px; }
@@ -5513,6 +5518,14 @@ input, textarea, select, button { font-family: inherit; }
         </div>
         <input type="file" id="prodImgInput" accept="image/*" multiple style="display:none" onchange="addProductImages(this)">
       </div>
+      <div class="form-group">
+        <label class="form-label"><i class="ti ti-cube" style="color:var(--accent);margin-right:6px"></i>3D model (.glb, ixtiyoriy)</label>
+        <div class="glb-pick" id="addGlbPick" onclick="document.getElementById('addGlbInput').click()">
+          <span class="glb-ico">🧊</span><div><b id="addGlbName">Tayyor 3D modelni yuklash</b><small>Meshy, Tripo, Hunyuan3D va h.k. dan olingan .glb fayl (40 MB gacha). Yuklasangiz — avtomatik yasalgan o'rniga shu ko'rsatiladi.</small></div>
+          <span class="glb-x" id="addGlbClear" style="display:none" onclick="event.stopPropagation();clearGlb('add')">✕</span>
+        </div>
+        <input type="file" id="addGlbInput" accept=".glb,model/gltf-binary" style="display:none" onchange="pickGlb('add', this)">
+      </div>
       <div class="form-group"><label class="form-label"><i class="ti ti-discount-2" style="color:var(--accent);margin-right:6px"></i>Chegirma (%)</label><input class="form-input" type="number" placeholder="0" id="prodDiscount" min="0" max="99"></div>
       <div class="form-group"><label class="form-label"><i class="ti ti-clock" style="color:var(--accent);margin-right:6px"></i>Chegirma tugash vaqti (ixtiyoriy)</label><input class="form-input" type="datetime-local" id="prodDiscUntil"></div>
       <div class="form-group"><label class="form-label"><i class="ti ti-category" style="color:var(--accent);margin-right:6px"></i>Variantlar (ixtiyoriy)</label><textarea class="form-input as-textarea" id="prodVariants" rows="3" placeholder="Har qatorda: nomi | narx | soni&#10;256GB Qora | 18500000 | 3&#10;512GB Oq | 21000000 | 1"></textarea><div class="as-hint">Rang yoki xotira hajmi bo'yicha. Soni bo'sh — cheklanmagan.</div></div>
@@ -5750,6 +5763,14 @@ input, textarea, select, button { font-family: inherit; }
           <div id="editImgCount" style="font-size:10px;color:var(--text2)">0 / 5</div>
         </div>
         <input type="file" id="editImgInput" accept="image/*" multiple style="display:none" onchange="addEditImages(this)">
+      </div>
+      <div class="form-group">
+        <label class="form-label"><i class="ti ti-cube" style="color:var(--accent);margin-right:6px"></i>3D model (.glb, ixtiyoriy)</label>
+        <div class="glb-pick" id="editGlbPick" onclick="document.getElementById('editGlbInput').click()">
+          <span class="glb-ico">🧊</span><div><b id="editGlbName">Tayyor 3D modelni yuklash</b><small>Meshy, Tripo, Hunyuan3D va h.k. dan olingan .glb fayl (40 MB gacha). Yuklasangiz — avtomatik yasalgan o'rniga shu ko'rsatiladi.</small></div>
+          <span class="glb-x" id="editGlbClear" style="display:none" onclick="event.stopPropagation();clearGlb('edit')">✕</span>
+        </div>
+        <input type="file" id="editGlbInput" accept=".glb,model/gltf-binary" style="display:none" onchange="pickGlb('edit', this)">
       </div>
       <div class="modal-actions">
         <button class="btn-cancel" onclick="closeEditModal()">Bekor</button>
@@ -8397,6 +8418,38 @@ async function addImagesTo(list, input, gridId, countId, removeCb) {
 function addProductImages(input) { addImagesTo(newProdImages, input, 'addImgGrid', 'addImgCount', 'removeNewImg').then(updateAiPhotoN); }
 function updateAiPhotoN() { const el = document.getElementById('aiFillPhotoN'); if (el) el.textContent = newProdImages.length ? `(${newProdImages.length})` : ''; }
 
+// ===== 3D MODEL (.glb) YUKLASH =====
+const glbFiles = { add: null, edit: null };
+function pickGlb(pfx, input) {
+  const f = input.files && input.files[0]; input.value = '';
+  if (!f) return;
+  if (!/\.glb$/i.test(f.name)) { showToast("Faqat .glb fayl (3D model) yuklang", '⚠️', 'var(--orange)'); return; }
+  if (f.size > 40 * 1024 * 1024) { showToast('Fayl juda katta (40 MB gacha)', '⚠️', 'var(--orange)'); return; }
+  glbFiles[pfx] = f; setGlbUi(pfx, `${f.name} · ${(f.size / 1048576).toFixed(1)} MB`);
+}
+function clearGlb(pfx) { glbFiles[pfx] = null; setGlbUi(pfx, null); }
+function setGlbUi(pfx, label) {
+  document.getElementById(pfx + 'GlbName').textContent = label || 'Tayyor 3D modelni yuklash';
+  document.getElementById(pfx + 'GlbPick').classList.toggle('has', !!label);
+  document.getElementById(pfx + 'GlbClear').style.display = label ? '' : 'none';
+}
+async function uploadGlb(pid, pfx) {
+  const f = glbFiles[pfx]; if (!f || !pid) return true;
+  try {
+    const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+    if (String.fromCharCode(...head) !== 'glTF') throw new Error("Fayl haqiqiy .glb emas");
+    showToast('3D model yuklanmoqda…', '🧊', 'var(--accent)');
+    const r = await fetch(`/api/admin/products/${encodeURIComponent(pid)}/model3d`, { method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' }, body: f });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Yuklab bo\'lmadi');
+    const p = products.find(x => String(x.id) === String(pid)); if (p && d.url) p.model3d = d.url;
+    clearGlb(pfx);
+    showToast('3D model yuklandi ✓', '🧊', 'var(--green)');
+    return true;
+  } catch (e) { showToast('3D model: ' + e.message, '✗', 'var(--red)'); return false; }
+}
+
 // ✨ AI bilan to'ldirish: rasm(lar) + matn → nomi, brendi, narxi, kategoriya, turi, xususiyatlar, tavsif
 async function aiFillProduct() {
   const btn = document.getElementById('aiFillBtn');
@@ -8459,7 +8512,7 @@ function openAddModal() {
   // Default kategoriya Telefonlar — specs render
   renderCatOptions();
   selectCatOption('prodCatSelect', 'Telefonlar');
-  const aft = document.getElementById('aiFillText'); if (aft) aft.value = ''; updateAiPhotoN();
+  const aft = document.getElementById('aiFillText'); if (aft) aft.value = ''; updateAiPhotoN(); clearGlb('add');
   openModal('addModal');
 }
 function closeAddModal(){closeModal('addModal')}
@@ -8501,6 +8554,7 @@ async function saveProduct() {
     if (res.ok) {
       const saved = (await res.json().catch(() => ({}))).product;
       products.unshift(saved || newProd);
+      if (saved && saved.id) await uploadGlb(saved.id, 'add');
       newProdImages = [];
       closeAddModal();
       filterProducts();
@@ -8549,6 +8603,7 @@ function openEditModal(id) {
   editProdImages = p.images ? [...p.images] : (p.image ? [p.image] : []);
   renderImgGrid(editProdImages, 'editImgGrid', 'editImgCount', 'removeEditImg');
   document.getElementById('editImgInput').value = '';
+  clearGlb('edit'); if (p.model3d) document.getElementById('editGlbName').textContent = '3D model bor — yangisini yuklash';
   openModal('editModal');
 }
 function closeEditModal(){closeModal('editModal')}
@@ -8584,6 +8639,7 @@ async function saveEditProduct() {
     if (res.ok) {
       const saved = (await res.json().catch(() => ({}))).product;
       Object.assign(p, saved || updatedProduct);
+      await uploadGlb(p.id, 'edit');
       closeEditModal();
       filterProducts();
       renderAdminProducts();

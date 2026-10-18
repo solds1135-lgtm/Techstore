@@ -37,6 +37,8 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
   // Mijozga ko'rsatish mumkinmi (rasm o'zgarmagan, sifat o'tgan yoki admin tasdiqlagan, yashirilmagan)
   function publicInfo(p) {
     const k = imageKey(p); const s = state[p.id];
+    // Admin o'zi yuklagan model — rasm o'zgarsa ham saqlanadi
+    if (s && s.manual && s.file && !s.hidden && fs.existsSync(path.join(dir, s.file))) return `/api/model3d/${encodeURIComponent(p.id)}.glb?v=${String(s.updatedAt || 0).slice(-10)}`;
     if (!k || !s || s.key !== k || !s.file || s.hidden) return null;
     const ok = s.status === 'ready' || s.approved === true;
     if (!ok) return null;
@@ -362,6 +364,7 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
     const key = imageKey(p);
     if (!key) return false;
     const s = state[p.id];
+    if (s && s.manual) return false;
     if (!s || s.key !== key) return true;
     if (s.status === 'queued' || s.status === 'rebuild') return true;
     if (s.status === 'failed' && (s.tries || 0) < MAX_TRIES && Date.now() - (s.updatedAt || 0) > (isDown(s.error) ? 30 * 60e3 : RETRY_FAILED_MS)) return true;
@@ -400,7 +403,7 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
       working: current,
       items: products.map(p => {
         const s = state[p.id] || {};
-        const fresh = s.key && s.key === imageKey(p);
+        const fresh = s.manual || (s.key && s.key === imageKey(p));
         return {
           id: p.id, name: p.name,
           status: !imageKey(p) ? 'noimage' : fresh ? s.status : 'queued',
@@ -408,7 +411,8 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
           hidden: !!(fresh && s.hidden), approved: fresh ? s.approved ?? null : null,
           views: fresh ? s.views || null : null, photos: Array.isArray(p.images) ? p.images.length : (p.image ? 1 : 0),
           visible: !!publicInfo(p),
-          preview: fresh && s.file ? `/api/model3d/${encodeURIComponent(p.id)}.glb?v=${String(s.key).slice(-12)}` : null,
+          preview: fresh && s.file ? `/api/model3d/${encodeURIComponent(p.id)}.glb?v=${s.manual ? String(s.updatedAt || 0).slice(-10) : String(s.key).slice(-12)}` : null,
+          manual: !!s.manual,
         };
       }),
     };
@@ -416,7 +420,7 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
 
   function action(pid, act) {
     const s = state[pid];
-    if (act === 'rebuild') { set(pid, { status: 'rebuild', tries: 0, error: null, force: true, notify: true }); setTimeout(sweep, 1000); return true; }
+    if (act === 'rebuild') { set(pid, { manual: false, status: 'rebuild', tries: 0, error: null, force: true, notify: true }); setTimeout(sweep, 1000); return true; }
     if (!s) return false;
     if (act === 'hide') set(pid, { hidden: true });
     else if (act === 'show') set(pid, { hidden: false, approved: true });
@@ -424,7 +428,27 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
     return true;
   }
 
-  return { start, sweep, list, action, publicInfo, fileFor, watch };
+  // Admin tayyor .glb faylni yuklaydi (Meshy, Tripo va h.k.) — darhol mijozga ko'rsatiladi
+  function upload(pid, buf) {
+    if (!Buffer.isBuffer(buf) || buf.length < 1000 || buf.slice(0, 4).toString() !== 'glTF') throw new Error("Fayl .glb (binary glTF) formatida emas");
+    fs.mkdirSync(dir, { recursive: true });
+    const prev = state[pid] || {};
+    const file = `${String(pid).replace(/[^\w-]/g, '_')}_manual_${Date.now().toString(36)}.glb`;
+    fs.writeFileSync(path.join(dir, file), buf);
+    if (prev.file && prev.file !== file) { try { fs.unlinkSync(path.join(dir, prev.file)); } catch (_) {} }
+    set(pid, { manual: true, file, status: 'ready', approved: true, hidden: false, score: null, reason: "Admin yuklagan", error: null, size: buf.length, space: 'yuklangan', tries: 0 });
+    return true;
+  }
+  function removeManual(pid) {
+    const s = state[pid];
+    if (!s || !s.manual) return false;
+    if (s.file) { try { fs.unlinkSync(path.join(dir, s.file)); } catch (_) {} }
+    set(pid, { manual: false, file: null, status: 'queued', key: null });
+    setTimeout(sweep, 2000);
+    return true;
+  }
+
+  return { start, sweep, list, action, publicInfo, fileFor, watch, upload, removeManual };
 }
 
 module.exports = { createModel3D };
