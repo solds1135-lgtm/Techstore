@@ -8331,60 +8331,58 @@ function renderImgGrid(images, gridId, countId, removeCallback) {
   if(btn) btn.style.display = images.length >= 5 ? 'none' : 'block';
 }
 
-// Rasmni o'qish (original sifat saqlanadi)
-// Rasmni 1200px gacha kichraytirib JPEG ga siqamiz — katalog tezroq yuklanadi
-function compressImage(file, maxSide = 1200, quality = 0.84) {
-  return new Promise(res => {
-    const reader = new FileReader();
-    reader.onload = e => {
-      const original = e.target.result;
-      const img = new Image();
-      img.onload = () => {
-        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        try {
-          const out = canvas.toDataURL('image/jpeg', quality);
-          res(out.length < original.length ? out : original);
-        } catch (err) {
-          res(original);
-        }
-      };
-      img.onerror = () => res(original);
-      img.src = original;
-    };
-    reader.readAsDataURL(file);
-  });
+// Rasmni 1200px gacha kichraytirib JPEG ga siqamiz — katalog tezroq yuklanadi.
+// iPhone (HEIC) va juda katta rasmlar uchun: avval createImageBitmap, keyin <img> orqali; o'qib bo'lmasa — null (buzuq rasm qo'shilmaydi)
+async function decodeImage(file) {
+  if (window.createImageBitmap) {
+    try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) {}
+    try { return await createImageBitmap(file); } catch (_) {}
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    return await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = url; });
+  } catch (_) { return null; }
+  finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
+}
+async function compressImage(file, maxSide = 1200, quality = 0.84) {
+  const img = await decodeImage(file);
+  const w = img && (img.naturalWidth || img.width), h = img && (img.naturalHeight || img.height);
+  if (!img || !w || !h) return null;
+  const scale = Math.min(1, maxSide / Math.max(w, h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);   // shaffof PNG qora bo'lib qolmasin
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  if (img.close) try { img.close(); } catch (_) {}
+  let out = '';
+  try { out = canvas.toDataURL('image/jpeg', quality); } catch (_) { out = ''; }
+  // iOS ba'zan bo'sh "data:," qaytaradi — bunday rasm qo'shilmaydi
+  return /^data:image\/jpeg;base64,/.test(out) && out.length > 2000 ? out : null;
 }
 
-function addProductImages(input) {
-  const files = Array.from(input.files);
-  const remaining = 5 - newProdImages.length;
-  if(files.length > remaining) showToast('Max 5 ta rasm yuklash mumkin','⚠️','var(--orange)');
-  Promise.all(files.slice(0, remaining).map(compressImage)).then(results => {
-    results.forEach(b64 => newProdImages.push(b64));
-    renderImgGrid(newProdImages, 'addImgGrid', 'addImgCount', 'removeNewImg');
-  });
+async function addImagesTo(list, input, gridId, countId, removeCb) {
+  const files = Array.from(input.files || []);
   input.value = '';
+  const remaining = 5 - list.length;
+  if (files.length > remaining) showToast('Max 5 ta rasm yuklash mumkin', '⚠️', 'var(--orange)');
+  let bad = 0;
+  for (const f of files.slice(0, remaining)) {
+    const b64 = await compressImage(f).catch(() => null);
+    if (b64) list.push(b64); else bad++;
+  }
+  renderImgGrid(list, gridId, countId, removeCb);
+  if (bad) showToast(`${bad} ta rasmni o'qib bo'lmadi. Rasmni JPG/PNG qilib yuboring (iPhone: Sozlamalar → Kamera → Formatlar → "Eng mos")`, '⚠️', 'var(--orange)');
 }
+function addProductImages(input) { addImagesTo(newProdImages, input, 'addImgGrid', 'addImgCount', 'removeNewImg'); }
 
 function removeNewImg(i) {
   newProdImages.splice(i, 1);
   renderImgGrid(newProdImages, 'addImgGrid', 'addImgCount', 'removeNewImg');
 }
 
-function addEditImages(input) {
-  const files = Array.from(input.files);
-  const remaining = 5 - editProdImages.length;
-  if(files.length > remaining) showToast('Max 5 ta rasm yuklash mumkin','⚠️','var(--orange)');
-  Promise.all(files.slice(0, remaining).map(compressImage)).then(results => {
-    results.forEach(b64 => editProdImages.push(b64));
-    renderImgGrid(editProdImages, 'editImgGrid', 'editImgCount', 'removeEditImg');
-  });
-  input.value = '';
-}
+function addEditImages(input) { addImagesTo(editProdImages, input, 'editImgGrid', 'editImgCount', 'removeEditImg'); }
 
 function removeEditImg(i) {
   editProdImages.splice(i, 1);
