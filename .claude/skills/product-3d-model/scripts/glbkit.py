@@ -101,15 +101,17 @@ def cap(mesh, ring, up, uvfn=None):
 
 
 def rounded_slab(mesh, hw, hh, r, z0, z1, e0, e1, steps=8, cx=0, cy=0, caps=(True, True)):
-    """Rounded-rectangle prism from z0 to z1 with edge fillets e0 (bottom) / e1 (top)."""
+    """Rounded-rectangle prism from z0 to z1 with edge fillets e0 (bottom) / e1 (top).
+    A fillet can be elliptical: (width, height), e.g. a wide soft "pillow" bevel (2.6, 1.6)."""
+    (e0w, e0h), (e1w, e1h) = [(e, e) if not isinstance(e, (tuple, list)) else e for e in (e0, e1)]
     rings = []
     for i in range(steps + 1):
         t = math.pi / 2 * i / steps
-        inset = e0 * (1 - math.sin(t)); z = z0 + e0 * (1 - math.cos(t))
+        inset = e0w * (1 - math.sin(t)); z = z0 + e0h * (1 - math.cos(t))
         rings.append(rr_ring(hw - inset, hh - inset, r - inset, z, cx, cy))
     for i in range(steps + 1):
         t = math.pi / 2 * i / steps
-        inset = e1 * (1 - math.cos(t)); z = z1 - e1 + e1 * math.sin(t)
+        inset = e1w * (1 - math.cos(t)); z = z1 - e1h + e1h * math.sin(t)
         rings.append(rr_ring(hw - inset, hh - inset, r - inset, z, cx, cy))
     strip(mesh, rings, np.array([cx, cy, (z0 + z1) / 2]))
     if caps[0]: cap(mesh, rings[0], -1)
@@ -231,6 +233,8 @@ def write_glb(out, meshes, MAT, textures=(), generator='TechStore product builde
             mm['emissiveTexture'] = {'index': d['tex']}; mm['emissiveFactor'] = [0.85, 0.85, 0.85]
         if 'etex' in d:
             mm['emissiveTexture'] = {'index': d['etex']}; mm['emissiveFactor'] = d.get('ef', [1, 1, 1])
+        elif 'ef' in d:
+            mm['emissiveFactor'] = d['ef']   # small constant lift, e.g. a bevel that must read lighter
         if d.get('cc'):
             mm.setdefault('extensions', {})['KHR_materials_clearcoat'] = {
                 'clearcoatFactor': d['cc'], 'clearcoatRoughnessFactor': d.get('cc_r', 0.1)}

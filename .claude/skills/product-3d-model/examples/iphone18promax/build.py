@@ -3,10 +3,6 @@
 Outer size assumed from iPhone 17 Pro Max (163.4 x 78.0 x 8.75 mm): the sheet is a stylised
 render (its phone is ~11% wider than real), so X positions use 78.0/320 = 0.2438 mm/px and
 Y positions 163.4/604 = 0.2705 mm/px, measured from the back view (body x 616..935, y 21..625).
-Details (stacked lenses, brushed frame, polished lips, button gaps, matte back) follow the owner's
-second sheet with close-ups. Colours calibrated with the Neutral-tone-mapped preview.
-
-  python3 build.py iphone18promax.glb
 """
 import os, sys
 import numpy as np
@@ -71,19 +67,27 @@ decal(logo, 0.0, -0.8, 17.9, 22.0, -ht - 0.24, facing=-1)
 meshes['Logo'] = (logo, 'logo')
 
 # ---------------- camera plateau: full-width bar, back view x 633..917, y 35..192 px ----------------
-pcx, pcy, pw, ph, pr = 0.0, 56.65, 34.6, 21.25, 7.7
+pcx, pcy, pw, ph, pr = 0.0, 57.1, 34.15, 22.3, 6.8   # 2nd sheet grid: x 281..471, y 31..145 px
 plate = Mesh()
-rounded_slab(plate, pw, ph, pr, -ht - 1.9, -ht - 0.05, 0.95, 0.1, steps=12, cx=pcx, cy=pcy)
-meshes['Camera plateau'] = (plate, 'plateau')
+PEW, PEH = 2.6, 1.6   # wide soft pillow bevel (7 px on the 2nd sheet): glossy, catches a bright rim highlight
+rounded_slab(plate, pw, ph, pr, -ht - 1.9, -ht - 0.05, (PEW, PEH), 0.12, steps=16, cx=pcx, cy=pcy, caps=(False, False))
+meshes['Camera plateau rim'] = (plate, 'plateau_rim')
+plate_top = Mesh()
+cap(plate_top, rr_ring(pw - PEW, ph - PEW, pr - PEW, -ht - 1.9, pcx, pcy), -1)
+meshes['Camera plateau'] = (plate_top, 'plateau')
 zb = -ht - 1.9  # plateau surface
 skirt = Mesh()   # soft contact shadow on the back glass around the plateau base
 strip(skirt, [rr_ring(pw - 0.1, ph - 0.1, pr - 0.1, -ht - 0.18, pcx, pcy), rr_ring(pw + 1.8, ph + 1.8, pr + 1.8, -ht - 0.18, pcx, pcy)],
       np.array([pcx, pcy, 10.0]))
 meshes['Plateau shadow'] = (skirt, 'ao')
+groove = Mesh()  # thin dark line where the plateau meets the back glass
+strip(groove, [rr_ring(pw - 0.05, ph - 0.05, pr - 0.05, -ht - 0.2, pcx, pcy), rr_ring(pw + 0.12, ph + 0.12, pr + 0.12, -ht - 0.2, pcx, pcy)],
+      np.array([pcx, pcy, 10.0]))
+meshes['Plateau groove'] = (groove, 'groove')
 
 # lenses: stacked rings as in the "Kamera linzalari" / "Kamera bo'rtmasi" close-ups
 L_ring, L_step, L_black, L_grey, L_barrel, L_coat, L_center, L_glass = (Mesh() for _ in range(8))
-for (cx, cy) in [(23.7, 67.5), (5.4, 57.6), (23.7, 46.8)]:
+for (cx, cy) in [(23.5, 67.3), (5.2, 57.9), (23.5, 46.1)]:
     lathe(L_ring, [(8.8, zb + 0.05), (8.8, zb - 1.05), (8.72, zb - 1.38), (8.5, zb - 1.58), (8.15, zb - 1.66),
                    (7.6, zb - 1.66), (7.45, zb - 1.6)], cx, cy, segs=128)
     lathe(L_step, [(7.45, zb - 1.6), (7.35, zb - 1.42), (7.25, zb - 1.36)], cx, cy, segs=128)
@@ -96,7 +100,7 @@ for (cx, cy) in [(23.7, 67.5), (5.4, 57.6), (23.7, 46.8)]:
     lathe(L_glass, [(7.5, zb - 1.38), (5.0, zb - 1.47), (2.0, zb - 1.51), (0.01, zb - 1.52)], cx, cy, segs=128)
 meshes['Lens rings'] = (L_ring, 'polished')
 lens_ao = Mesh()
-for (cx, cy) in [(23.7, 67.5), (5.4, 57.6), (23.7, 46.8)]:
+for (cx, cy) in [(23.5, 67.3), (5.2, 57.9), (23.5, 46.1)]:
     lathe(lens_ao, [(8.7, zb - 0.05), (10.5, zb - 0.05)], cx, cy, segs=128)
 meshes['Lens shadows'] = (lens_ao, 'ao')
 meshes['Lens ring step'] = (L_step, 'dark_metal')
@@ -108,7 +112,7 @@ meshes['Lens centre'] = (L_center, 'lens_center')
 meshes['Lens sapphire'] = (L_glass, 'sapphire')
 
 # flash: frosted diffuser with a warm LED in the middle; LiDAR: glossy black glass
-fx, fy = -24.7, 68.9
+fx, fy = -24.3, 68.8
 flash_rim = Mesh()
 lathe(flash_rim, [(3.55, zb + 0.02), (3.55, zb - 0.22), (3.45, zb - 0.3), (3.2, zb - 0.3)], fx, fy, segs=96)
 meshes['Flash rim'] = (flash_rim, 'polished')
@@ -121,30 +125,46 @@ flash_cover = Mesh()
 lathe(flash_cover, [(3.2, zb - 0.3), (2.0, zb - 0.36), (0.01, zb - 0.38)], fx, fy, segs=96)
 meshes['Flash cover'] = (flash_cover, 'clear')
 lidar = Mesh()
-lathe(lidar, [(3.6, zb + 0.02), (3.6, zb - 0.18), (3.4, zb - 0.28), (0.01, zb - 0.31)], -24.7, 45.3)
+lathe(lidar, [(3.6, zb + 0.02), (3.6, zb - 0.18), (3.4, zb - 0.28), (0.01, zb - 0.31)], -24.3, 45.4)
 meshes['LiDAR'] = (lidar, 'lidar')
 mic = Mesh()
-cap(mic, rr_ring(0.3, 0.3, 0.3, zb - 0.05, -24.7, 57.2, k=8), -1)
+cap(mic, rr_ring(0.3, 0.3, 0.3, zb - 0.05, -24.3, 57.2, k=8), -1)
 meshes['Mic hole'] = (mic, 'hole')
 mic_rim = Mesh()   # small polished ring around the mic, as in the close-up
-lathe(mic_rim, [(0.62, zb - 0.02), (0.55, zb - 0.06), (0.3, zb - 0.06)], -24.7, 57.2, segs=32)
+lathe(mic_rim, [(0.62, zb - 0.02), (0.55, zb - 0.06), (0.3, zb - 0.06)], -24.3, 57.2, segs=32)
 meshes['Mic rim'] = (mic_rim, 'polished')
 
 # ---------------- side buttons with a dark gap line around each ----------------
-gaps = Mesh()
+gaps, btn_ao, btn_lips = Mesh(), Mesh(), Mesh()
 
 
 def side_button(name, side, y0, y1, h=2.6, d=0.8):
     L = (y1 - y0) / 2
     m = Mesh()
-    rounded_slab(m, h / 2, L, h / 2 - 0.05, 0, d, 0.05, 0.38, steps=6)
+    rounded_slab(m, h / 2, L, h / 2 - 0.05, -0.25, d - 0.25, 0.05, 0.38, steps=6)   # base sunk into the pocket
     M, t = (TO_NEG_X if side < 0 else TO_POS_X), np.array([side * (hw - 0.2), (y0 + y1) / 2, 0])
     transform(m, M, t)
     meshes[name] = (m, 'frame_btn')
+    lip = Mesh()   # bright polished edge on the button face (the highlight ring in the close-up)
+    strip(lip, [rr_ring(h / 2 - 0.12, L - 0.12, h / 2 - 0.17, d - 0.27, k=10), rr_ring(h / 2 - 0.42, L - 0.42, h / 2 - 0.47, d - 0.25, k=10)],
+          np.array([0, 0, -10.0]))
+    transform(lip, M, t)
+    btn_lips.merge(lip)
+    pocket(M, side, h / 2, L, (y0 + y1) / 2)
+
+
+def pocket(M, side, a, b, yc):
+    """Shallow recess around a button: dark gap ring + soft shadow skirt on the frame."""
     g = Mesh()
-    cap(g, rr_ring(h / 2 + 0.16, L + 0.16, h / 2 + 0.12, 0, k=8), 1)
-    transform(g, M, np.array([side * (hw + 0.015), (y0 + y1) / 2, 0]))
+    strip(g, [rr_ring(a - 0.05, b - 0.05, a - 0.1, 0, k=10), rr_ring(a + 0.18, b + 0.18, a + 0.12, 0, k=10)],
+          np.array([0, 0, -10.0]))
+    transform(g, M, np.array([side * (hw + 0.04), yc, 0]))
     gaps.merge(g)
+    sk = Mesh()
+    strip(sk, [rr_ring(a + 0.16, b + 0.16, a + 0.1, 0, k=10), rr_ring(a + 0.55, b + 0.55, a + 0.47, 0, k=10)],
+          np.array([0, 0, -10.0]))
+    transform(sk, M, np.array([side * (hw + 0.03), yc, 0]))
+    btn_ao.merge(sk)
 
 
 side_button('Action button', -1, 46.0, 53.3)
@@ -157,9 +177,10 @@ tray = Mesh()
 rounded_slab(tray, 1.45, 12.15, 1.4, 0, 0.06, 0.02, 0.04, steps=4)
 transform(tray, TO_POS_X, np.array([hw + 0.02, -37.05, 0]))
 meshes['SIM tray'] = (tray, 'frame_btn')
-g = Mesh(); cap(g, rr_ring(1.6, 12.3, 1.55, 0, k=8), 1)
-transform(g, TO_POS_X, np.array([hw + 0.015, -37.05, 0])); gaps.merge(g)
+pocket(TO_POS_X, 1, 1.45, 12.15, -37.05)
 meshes['Button gaps'] = (gaps, 'gap')
+meshes['Button shadows'] = (btn_ao, 'ao_btn')
+meshes['Button lips'] = (btn_lips, 'polished')
 pin = Mesh()
 cap(pin, rr_ring(0.35, 0.35, 0.35, 0, 0, -27.0, k=6), 1)
 transform(pin, TO_POS_X, np.array([hw + 0.1, 0, 0]))
@@ -218,9 +239,11 @@ MAT = {
     'polished':     dict(c=[0.7, 0.8, 0.92], m=1.0, r=0.08),
     'black_glass':  dict(c=[0.006, 0.006, 0.007], m=0.0, r=0.04),
     'screen':       dict(c=[1, 1, 1], m=0.0, r=0.08, tex=0, emissive=True),
-    'back_glass':   dict(c=[0.5929, 0.8065, 1.0], m=0.0, r=0.55, normal=3, nscale=0.35, uvs=2.0, cc=1.0, cc_r=0.18),
+    'back_glass':   dict(c=[0.5931, 0.8071, 1.0], m=0.0, r=0.55, normal=3, nscale=0.35, uvs=2.0, cc=1.0, cc_r=0.18),
     'logo':         dict(c=[0.2978, 0.4429, 0.6387], m=0.0, r=0.2, tex=1, mask=True),
-    'plateau':      dict(c=[0.5929, 0.8065, 1.0], m=0.0, r=0.3, normal=3, nscale=0.2, uvs=2.0, cc=1.0, cc_r=0.08),
+    'plateau':      dict(c=[0.5931, 0.8071, 1.0], m=0.0, r=0.3, normal=3, nscale=0.2, uvs=2.0, cc=1.0, cc_r=0.08),
+    'plateau_rim':  dict(c=[0.7, 0.88, 1.0], m=0.0, r=0.15, cc=1.0, cc_r=0.04, ef=[0.06, 0.08, 0.1]),
+    'groove':       dict(c=[0.12, 0.17, 0.25], m=0.0, r=0.6),
     'dark_metal':   dict(c=[0.05, 0.06, 0.08], m=1.0, r=0.3),
     'lens_black':   dict(c=[0.004, 0.004, 0.005], m=0.2, r=0.18),
     'lens_grey':    dict(c=[0.05, 0.055, 0.065], m=0.7, r=0.25),
@@ -229,13 +252,14 @@ MAT = {
     'sapphire':     dict(c=[0.02, 0.02, 0.03, 0.22], m=0.0, r=0.0, blend=True),
     'flash':        dict(c=[1, 1, 1], m=0.0, r=0.45, tex=4, etex=5, ef=[1.0, 1.0, 1.0]),
     'clear':        dict(c=[1, 1, 1, 0.06], m=0.0, r=0.0, blend=True),
+    'ao_btn':       dict(c=[0, 0, 0], m=0.0, r=1.0, tex=7, blend=True, uvs=25.0),
     'ao':           dict(c=[0, 0, 0], m=0.0, r=1.0, tex=6, blend=True, uvs=5.6),
     'lidar':        dict(c=[0.006, 0.006, 0.008], m=0.0, r=0.04),
-    'antenna':      dict(c=[0.5925, 0.8057, 1.0], m=0.3, r=0.45),
-    'gap':          dict(c=[0.06, 0.08, 0.11], m=0.0, r=0.7),
+    'antenna':      dict(c=[0.593, 0.8069, 1.0], m=0.3, r=0.45),
+    'gap':          dict(c=[0.015, 0.02, 0.03], m=0.0, r=0.8),
     'hole':         dict(c=[0.008, 0.008, 0.008], m=0.0, r=0.9),
     'port_inner':   dict(c=[0.08, 0.08, 0.08], m=0.5, r=0.5),
-    'screw':        dict(c=[0.5733, 0.7838, 1.0], m=1.0, r=0.4),
+    'screw':        dict(c=[0.5734, 0.784, 1.0], m=1.0, r=0.4),
 }
 
 # ---------------- textures ----------------
@@ -253,5 +277,5 @@ core = (np.stack([glow * 1.0, glow * 0.8, glow * 0.48], -1) * 0.9 +
 flash_col = Image.fromarray((np.clip(base, 0, 1) * 255).astype(np.uint8))
 flash_glow = Image.fromarray((np.clip(core, 0, 1) * 255).astype(np.uint8))
 write_glb(OUT, meshes, MAT, [screen, logo_tex, (brushed_normal_map(), 'repeat'), (frost_normal_map(), 'repeat'),
-                             flash_col, flash_glow, shadow_gradient(0.4)],
+                             flash_col, flash_glow, shadow_gradient(0.4), shadow_gradient(0.6)],
           root_name='iPhone 18 Pro Max')

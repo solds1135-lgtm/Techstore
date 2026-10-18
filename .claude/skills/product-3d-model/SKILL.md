@@ -78,7 +78,16 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
   - brushed side band: `normal=brushed_normal_map`, lines along the perimeter;
   - polished chamfer "lips" (thin annulus strips, roughness ~0.12) where the frame meets the glass. These give the bright edge lines.
 - **Matte back glass:** roughness ~0.55 plus `frost_normal_map` at a low `nscale`.
-- **Buttons, SIM tray:** a slightly larger dark "gap" cap behind each one, so the parting line shows. Keep it thin (~0.15 mm) and not pure black.
+- **Buttons, SIM tray:** they sit in a shallow pocket ("cheti sal qoraygan", the owner asked for this).
+  - Sink the button base 0.25 mm into the frame.
+  - Add a thin near-black gap ring of ~0.2 mm.
+  - Add a soft `ao_btn` shadow skirt (~0.4 mm, `shadow_gradient(0.6)`) fading out onto the frame.
+  - Add a polished lip ring on the button face for the highlight edge.
+  - See `pocket()` in the iPhone 18 example.
+- **Camera plateau:** measure its bevel on a gridded zoom of the sheet. Draw red lines every 10 px with PIL and read the coordinates; don't eyeball a small crop.
+  - The iPhone 18 bevel is a wide soft "pillow" (2.6 mm wide × 1.6 mm high, an elliptical fillet `e0=(w, h)`).
+  - Build it as a separate glossy `plateau_rim` mesh with a small `ef` lift so it reads lighter, as in the photo. The flat top is its own cap.
+  - Give the base a thin, soft (not black) groove line.
 - **Flash:** a polished rim, a white diffuser cap with planar UVs and a colour texture (barely visible Fresnel rings, about ±1%), and an emissive texture: a warm LED core slightly off-centre plus a soft halo. Never cover it with the dark sapphire material, which turns it grey. The owner rejected both the grey version and the one with strong rings.
 - **Bezel:** keep the black border around the display about 1.3–1.5 mm. Copying a stylised sheet's thick bezel was rejected ("juda qalin").
 - **Avoid the "painted / plain" look ("g'alati oddiy"):**
