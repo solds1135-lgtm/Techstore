@@ -21,9 +21,30 @@ Tools in this skill (all paths relative to this folder):
 | `scripts/calibrate.py` | Measures reference colours (`--sample`) and tunes material colours until the renders match |
 | `examples/iphone16pro/` | Full worked example: measurements, materials and textures |
 | `examples/iphone18promax/` | The most detailed example: stacked lenses, brushed frame, polished lips, button gaps, matte back with clearcoat, flash diffuser and glow, contact shadows |
+| `scripts/organic.py` | Curved / sculpted products (mice, earbuds, controllers): `footprint_from_mask` (top-view half-width), `profile_from_mask` (side-view height), `polar_outline`, `height_body` (smooth closed body: height field + vertical wall + bottom fillet), `flat_cap` (cap with any normal), `Projector` + `surface_patch` (decals and raised parts that hug the body, e.g. side buttons, prints, ports) |
+| `examples/superlight-x3/` | Worked organic example: Logitech PRO X SUPERLIGHT X3 mouse from a product sheet. Body from silhouettes, textures painted in mm (seams, LED, logo, bottom plate/feet/sensor), displaced side buttons, side print, USB-C, tread-block scroll wheel |
 
 For the most detailed result, also look at the iPhone 18 Pro Max techniques described under
 "Detail checklist" below.
+
+## Organic products (mouse, earbuds…) — what worked for the Superlight
+
+- **Body:**
+  - Take the top-view silhouette from the sheet with a threshold (white product on dark: `L > 70`, then `binary_fill_holes`).
+  - Smooth `w(z)` with a Savitzky–Golay filter.
+  - Take the centre-line height from the cleanest side-profile panel.
+  - Build `height_body` with `y = HW + (Hlong(z) − HW)·(1 − (|x|/w(z))^p)^(1/q)`; p≈3, q≈2.2 gives the broad mouse back.
+  - Round the heel off over the last ~9 mm, or the rear gets a vertical face.
+- **Never smooth the polar outline `R(θ)` after `polar_outline`.** The rim must sit exactly on `w(z)`. The dome has a vertical tangent there, so a 0.1 mm error became mm-high spikes.
+- **The dome must start AT the pole** (rho = 0). `height_body` does this and fixes the pole normal. Otherwise a small hole shows the inside, as a grey blob on the top.
+- **Paint top/bottom details into textures in millimetres** (planar UV from x, z):
+  - top: seams, LED, logo, wheel slot;
+  - bottom: plate, feet, sensor, text.
+  - Keep painted lines ≥1.5 mm inside the outline, and stop them before steep faces (the front). Otherwise the planar texture smears down the near-vertical walls.
+- **Side and front details** (side buttons, side print, ports): `Projector(P, N, 'side+x'|'side-x'|'front')` + `surface_patch`. Use an alpha-MASK texture, plus `disp` for raised parts (signed-distance pill → rounded 1 mm bump). Keep the patch box inside the region the projector can see (n·axis > 0.3).
+- **Wheels/knobs:** build around the Z axis with `strip` rings (tread = radius modulation: two staggered rows of blocks + centre groove), then `transform(…, TO_POS_X)`.
+- **Logos from a large clean close-up:** if no vector source exists, construct the mark from primitives and fit its parameters to the close-up with an IoU optimiser (the Logitech G: half-annulus + L-block). Never trace pixels.
+- **Mouse axes:** front = +Z; the user's LEFT side (thumb buttons on a right-handed mouse) = +X. Seen from the top with the front up, +X is on the image left; seen from below, on the image right. Render top/bottom with `"up":"0,0,1"`.
 
 ## Workflow
 

@@ -2,7 +2,7 @@
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
 <script type="module">
 // Query: f=<glb> a=<azimuth deg, 0=front 180=back 90=right> e=<elevation deg> z=<distance factor>
-//        fov=<deg> t=<x,y,z look-at in metres> w,h=<size> sh=1 (soft ground shadow, like model-viewer)
+//        fov=<deg> t=<x,y,z look-at in metres> w,h=<size> up=x,y,z (camera up) sh=1 (soft ground shadow, like model-viewer)
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -28,7 +28,7 @@ new GLTFLoader().load(q.get('f'),g=>{
     pl.rotation.x=-Math.PI/2;pl.position.y=b.min.y-c.y-0.0005;pl.receiveShadow=true;s.add(pl);
   }
   const a=+(q.get('a')||0)*Math.PI/180, e=+(q.get('e')||0)*Math.PI/180, d=sz*(+(q.get('z')||4.6));
-  cam.up.set(0,1,0); if(+q.get('e')<-80) cam.up.set(0,0,1); if(+q.get('e')>80) cam.up.set(0,0,-1);
+  cam.up.set(0,1,0); if(+q.get('e')<-80) cam.up.set(0,0,1); if(+q.get('e')>80) cam.up.set(0,0,-1); if(q.get('up')) cam.up.set(...q.get('up').split(',').map(Number));
   cam.position.set(Math.sin(a)*Math.cos(e)*d,Math.sin(e)*d,Math.cos(a)*Math.cos(e)*d);
   cam.near=Math.max(0.0005,d*0.25);cam.far=d*4;cam.updateProjectionMatrix(); // tight depth range: no decal z-fighting
   const t=q.get('t');
