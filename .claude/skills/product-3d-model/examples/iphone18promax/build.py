@@ -68,9 +68,9 @@ decal(logo, 0.3, -3.1, 18.2, 22.4, -ht - 0.24, facing=-1)   # 2nd sheet x 350..3
 meshes['Logo'] = (logo, 'logo')
 
 # ---------------- camera plateau: full-width bar, back view x 633..917, y 35..192 px ----------------
-pcx, pcy, pw, ph, pr = 0.0, 57.1, 34.15, 22.3, 8.5   # 2nd sheet grid: x 281..471, y 31..145 px
+pcx, pcy, pw, ph, pr = -0.8, 58.9, 34.8, 19.7, 8.0   # owner's camera close-up (341x191 px, 0.2364 mm/px): x 20..322, y 10..181 px
 plate = Mesh()
-PEW, PEH = 2.7, 1.6   # wide soft pillow bevel (7 px on the 2nd sheet): glossy, catches a bright rim highlight
+PEW, PEH = 2.2, 1.6   # wide soft pillow bevel (7 px on the 2nd sheet): glossy, catches a bright rim highlight
 rounded_slab(plate, pw, ph, pr, -ht - 1.9, -ht - 0.05, (PEW, PEH), 0.12, steps=16, cx=pcx, cy=pcy, caps=(False, False))
 meshes['Camera plateau rim'] = (plate, 'plateau_rim')
 plate_top = Mesh()
@@ -88,21 +88,22 @@ meshes['Plateau groove'] = (groove, 'groove')
 
 # lenses: stacked rings as in the "Kamera linzalari" / "Kamera bo'rtmasi" close-ups
 L_ring, L_step, L_black, L_grey, L_barrel, L_coat, L_center, L_glass = (Mesh() for _ in range(8))
-for (cx, cy) in [(23.5, 67.3), (5.2, 57.9), (23.5, 46.1)]:
-    lathe(L_ring, [(8.8, zb + 0.05), (8.8, zb - 1.05), (8.72, zb - 1.38), (8.5, zb - 1.58), (8.15, zb - 1.66),
-                   (7.25, zb - 1.66), (7.1, zb - 1.6)], cx, cy, segs=128)
-    lathe(L_step, [(7.1, zb - 1.6), (7.0, zb - 1.42), (6.9, zb - 1.36)], cx, cy, segs=128)
-    lathe(L_black, [(6.9, zb - 1.36), (6.7, zb - 1.3), (6.45, zb - 1.24)], cx, cy, segs=128)
+for (cx, cy) in [(22.6, 68.0), (3.8, 59.4), (22.6, 49.4)]:
+    # outer ring r 8.5 (36 px): thin bright polished band ~0.8 mm, then black glass
+    lathe(L_ring, [(8.5, zb + 0.05), (8.5, zb - 1.05), (8.42, zb - 1.38), (8.25, zb - 1.56), (8.0, zb - 1.64),
+                   (7.75, zb - 1.64), (7.6, zb - 1.58)], cx, cy, segs=128)
+    lathe(L_step, [(7.6, zb - 1.58), (7.5, zb - 1.42), (7.4, zb - 1.36)], cx, cy, segs=128)
+    lathe(L_black, [(7.4, zb - 1.36), (6.9, zb - 1.3), (6.45, zb - 1.24)], cx, cy, segs=128)
     lathe(L_grey, [(6.45, zb - 1.24), (6.2, zb - 1.2), (5.85, zb - 1.12)], cx, cy, segs=128)
-    lathe(L_black, [(5.85, zb - 1.12), (4.8, zb - 0.98), (3.7, zb - 0.84), (3.25, zb - 0.78)], cx, cy, segs=128)
-    lathe(L_barrel, [(3.25, zb - 0.78), (3.1, zb - 0.7), (2.95, zb - 0.66)], cx, cy, segs=96)
-    lathe(L_coat, [(2.95, zb - 0.66), (2.3, zb - 0.76), (1.5, zb - 0.83), (1.05, zb - 0.86)], cx, cy, segs=96)
-    lathe(L_center, [(1.05, zb - 0.86), (0.6, zb - 0.92), (0.01, zb - 0.94)], cx, cy, segs=64)
-    lathe(L_glass, [(7.5, zb - 1.38), (5.0, zb - 1.47), (2.0, zb - 1.51), (0.01, zb - 1.52)], cx, cy, segs=128)
+    lathe(L_black, [(5.85, zb - 1.12), (4.8, zb - 0.98), (3.2, zb - 0.84), (2.25, zb - 0.78)], cx, cy, segs=128)
+    lathe(L_barrel, [(2.25, zb - 0.78), (2.12, zb - 0.7), (2.0, zb - 0.66)], cx, cy, segs=96)
+    lathe(L_coat, [(2.0, zb - 0.66), (1.6, zb - 0.76), (1.0, zb - 0.83), (0.7, zb - 0.86)], cx, cy, segs=96)
+    lathe(L_center, [(0.7, zb - 0.86), (0.4, zb - 0.92), (0.01, zb - 0.94)], cx, cy, segs=64)
+    lathe(L_glass, [(7.45, zb - 1.38), (5.0, zb - 1.47), (2.0, zb - 1.51), (0.01, zb - 1.52)], cx, cy, segs=128)
 meshes['Lens rings'] = (L_ring, 'polished')
 lens_ao = Mesh()
-for (cx, cy) in [(23.5, 67.3), (5.2, 57.9), (23.5, 46.1)]:
-    lathe(lens_ao, [(8.7, zb - 0.05), (10.5, zb - 0.05)], cx, cy, segs=128)
+for (cx, cy) in [(22.6, 68.0), (3.8, 59.4), (22.6, 49.4)]:
+    lathe(lens_ao, [(8.4, zb - 0.05), (10.0, zb - 0.05)], cx, cy, segs=128)
 meshes['Lens shadows'] = (lens_ao, 'ao')
 meshes['Lens ring step'] = (L_step, 'dark_metal')
 meshes['Lens black glass'] = (L_black, 'lens_black')
@@ -113,11 +114,11 @@ meshes['Lens centre'] = (L_center, 'lens_center')
 meshes['Lens sapphire'] = (L_glass, 'sapphire')
 
 # flash: frosted diffuser with a warm LED in the middle; LiDAR: glossy black glass
-fx, fy = -24.3, 68.8
+fx, fy = -24.2, 69.9
 flash_rim = Mesh()
-lathe(flash_rim, [(3.55, zb + 0.02), (3.55, zb - 0.22), (3.45, zb - 0.3), (3.2, zb - 0.3)], fx, fy, segs=96)
+lathe(flash_rim, [(3.45, zb + 0.02), (3.45, zb - 0.22), (3.35, zb - 0.3), (3.1, zb - 0.3)], fx, fy, segs=96)
 meshes['Flash rim'] = (flash_rim, 'polished')
-FR = 3.2
+FR = 3.1
 flash = Mesh()
 cap(flash, rr_ring(FR, FR, FR, zb - 0.28, fx, fy, k=24), -1,
     uvfn=lambda P: np.stack([(fx - P[:, 0]) / (2 * FR) + 0.5, (fy - P[:, 1]) / (2 * FR) + 0.5], 1))
@@ -126,13 +127,13 @@ flash_cover = Mesh()
 lathe(flash_cover, [(3.2, zb - 0.3), (2.0, zb - 0.36), (0.01, zb - 0.38)], fx, fy, segs=96)
 meshes['Flash cover'] = (flash_cover, 'clear')
 lidar = Mesh()
-lathe(lidar, [(3.6, zb + 0.02), (3.6, zb - 0.18), (3.4, zb - 0.28), (0.01, zb - 0.31)], -24.3, 45.4)
+lathe(lidar, [(3.6, zb + 0.02), (3.6, zb - 0.18), (3.4, zb - 0.28), (0.01, zb - 0.31)], -24.3, 48.4)
 meshes['LiDAR'] = (lidar, 'lidar')
 mic = Mesh()
-cap(mic, rr_ring(0.3, 0.3, 0.3, zb - 0.05, -24.3, 57.2, k=8), -1)
+cap(mic, rr_ring(0.3, 0.3, 0.3, zb - 0.05, -24.2, 59.4, k=8), -1)
 meshes['Mic hole'] = (mic, 'hole')
 mic_rim = Mesh()   # small polished ring around the mic, as in the close-up
-lathe(mic_rim, [(0.62, zb - 0.02), (0.55, zb - 0.06), (0.3, zb - 0.06)], -24.3, 57.2, segs=32)
+lathe(mic_rim, [(0.62, zb - 0.02), (0.55, zb - 0.06), (0.3, zb - 0.06)], -24.2, 59.4, segs=32)
 meshes['Mic rim'] = (mic_rim, 'polished')
 
 # ---------------- side buttons with a dark gap line around each ----------------
@@ -254,8 +255,8 @@ MAT = {
     'groove':       dict(c=[0.12, 0.17, 0.25], m=0.0, r=0.6),
     'dark_metal':   dict(c=[0.05, 0.06, 0.08], m=1.0, r=0.3),
     'lens_black':   dict(c=[0.004, 0.004, 0.005], m=0.2, r=0.18),
-    'lens_grey':    dict(c=[0.05, 0.055, 0.065], m=0.7, r=0.25),
-    'lens_coat':    dict(c=[0.02, 0.06, 0.3], m=1.0, r=0.06),
+    'lens_grey':    dict(c=[0.018, 0.02, 0.025], m=0.6, r=0.3),
+    'lens_coat':    dict(c=[0.015, 0.04, 0.2], m=1.0, r=0.05),
     'lens_center':  dict(c=[0.05, 0.07, 0.12], m=1.0, r=0.05),
     'sapphire':     dict(c=[0.02, 0.02, 0.03, 0.22], m=0.0, r=0.0, blend=True),
     'flash':        dict(c=[1, 1, 1], m=0.0, r=0.45, tex=4, etex=5, ef=[1.0, 1.0, 1.0]),

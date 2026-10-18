@@ -48,6 +48,7 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
    - Convert to mm relative to the product centre.
    - Record every number in the build script with a comment saying where it came from.
    - Before delivering, render the SAME framing as each sheet crop and look at them side by side with `compare.py`. Do this for the plateau, the front top, the lens, the buttons, the SIM tray, the top and the bottom.
+   - For a close-up the owner sends (e.g. a 341×191 camera crop), derive mm/px from the phone width visible in it. Render a view with the same width, height and centre: `z` = view height / (2·tan 6°) / model diagonal, `t` = crop centre in metres. Then paste both into one image at the same size. `compare.py` tight-crops renders, so it is not a pixel-aligned comparison. Move lenses and blocks until the centres line up within ~1 mm.
 3. **Build.**
    - Copy `examples/iphone16pro/build.py` as a template.
    - Keep the conventions: mm units, Y up, front +Z, back −Z. `write_glb` scales to metres.
