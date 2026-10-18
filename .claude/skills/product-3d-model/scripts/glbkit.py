@@ -185,11 +185,23 @@ def frost_normal_map(n=512, seed=2, strength=4.0):
     return _normal_from_height(hgt, strength * 0.05)
 
 
+def shadow_gradient(strength=0.45, n=64):
+    """Vertical alpha gradient (dark at v=0) for soft contact-shadow skirts around raised parts.
+    Use with a black BLEND material on a strip whose v runs outward from the part's base."""
+    t = np.linspace(0, 1, n)
+    a = (strength * (1 - t) ** 2 * 255).astype(np.uint8)
+    return Image.merge('RGBA', [Image.new('L', (4, n), 0)] * 3 + [Image.fromarray(np.tile(a[:, None], (1, 4)))])
+
+
 def write_glb(out, meshes, MAT, textures=(), generator='TechStore product builder', root_name='Product'):
     """meshes: {name: (Mesh, material_name)}.
     MAT: {name: dict(c=[r,g,b(,a)] linear, m=metallic, r=roughness,
                      tex=<index into textures>, emissive=bool, mask=bool, blend=bool,
-                     normal=<texture index>, nscale=<normal strength>, uvs=<UV multiplier>)}.
+                     normal=<texture index>, nscale=<normal strength>, uvs=<UV multiplier>,
+                     cc=<clearcoat 0..1>, cc_r=<clearcoat roughness>,
+                     etex=<emissive texture index>, ef=[r,g,b] emissive factor)}.
+    cc adds a glossy clear layer (KHR_materials_clearcoat): soft reflections over a matte base,
+    which is what makes glass backs and anodised frames look rich instead of painted.
     textures: list of PIL images, or (image, 'repeat') for tiling detail maps (embedded as PNG).
     uvs scales a mesh's UVs at write time (e.g. 3 = the detail map repeats every UV_MM/3 mm)."""
     binbuf = bytearray(); views, accs = [], []
@@ -207,7 +219,7 @@ def write_glb(out, meshes, MAT, textures=(), generator='TechStore product builde
         if minmax: a['min'] = arr.min(0).tolist(); a['max'] = arr.max(0).tolist()
         accs.append(a); return len(accs) - 1
 
-    mat_names = list(MAT); materials = []
+    mat_names = list(MAT); materials = []; ext_used = set()
     for n in mat_names:
         d = MAT[n]
         c = list(d['c']) + ([1.0] if len(d['c']) == 3 else [])
@@ -217,6 +229,12 @@ def write_glb(out, meshes, MAT, textures=(), generator='TechStore product builde
         if 'normal' in d: mm['normalTexture'] = {'index': d['normal'], 'scale': d.get('nscale', 1.0)}
         if d.get('emissive'):
             mm['emissiveTexture'] = {'index': d['tex']}; mm['emissiveFactor'] = [0.85, 0.85, 0.85]
+        if 'etex' in d:
+            mm['emissiveTexture'] = {'index': d['etex']}; mm['emissiveFactor'] = d.get('ef', [1, 1, 1])
+        if d.get('cc'):
+            mm.setdefault('extensions', {})['KHR_materials_clearcoat'] = {
+                'clearcoatFactor': d['cc'], 'clearcoatRoughnessFactor': d.get('cc_r', 0.1)}
+            ext_used.add('KHR_materials_clearcoat')
         if d.get('mask'): mm['alphaMode'] = 'MASK'; mm['alphaCutoff'] = 0.5
         if d.get('blend'): mm['alphaMode'] = 'BLEND'
         materials.append(mm)
@@ -227,7 +245,7 @@ def write_glb(out, meshes, MAT, textures=(), generator='TechStore product builde
         N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-12)
         attrs = {'POSITION': acc(P.astype(np.float32), 'VEC3', 5126, 34962, True),
                  'NORMAL': acc(N.astype(np.float32), 'VEC3', 5126, 34962)}
-        if 'tex' in MAT[mat] or 'normal' in MAT[mat]:
+        if any(k in MAT[mat] for k in ('tex', 'normal', 'etex')):
             attrs['TEXCOORD_0'] = acc((UV * MAT[mat].get('uvs', 1.0)).astype(np.float32), 'VEC2', 5126, 34962)
         ind = acc(I.astype(np.uint32).reshape(-1), 'SCALAR', 5125, 34963)
         gl_meshes.append({'name': name, 'primitives': [{'attributes': attrs, 'indices': ind,
@@ -244,6 +262,8 @@ def write_glb(out, meshes, MAT, textures=(), generator='TechStore product builde
         'meshes': gl_meshes, 'materials': materials, 'accessors': accs, 'bufferViews': views,
         'buffers': [{'byteLength': 0}],
     }
+    if ext_used:
+        gltf['extensionsUsed'] = sorted(ext_used)
     if ivs:
         gltf['images'] = [{'bufferView': v, 'mimeType': 'image/png'} for v in ivs]
         gltf['samplers'] = [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071},

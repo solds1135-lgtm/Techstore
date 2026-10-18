@@ -56,7 +56,7 @@ front = Mesh()
 rounded_slab(front, hw - 0.6, hh - 0.6, R - 0.6, ht - 0.6, ht + 0.12, 0.05, 0.5, steps=8)
 meshes['Front glass'] = (front, 'black_glass')
 
-sw, sh, sr, sz = hw - 3.7, hh - 3.8, R - 3.4, ht + 0.24
+sw, sh, sr, sz = hw - 1.95, hh - 2.0, R - 1.8, ht + 0.24   # ~1.4 mm black border
 scr = Mesh()
 cap(scr, rr_ring(sw, sh, sr, sz, k=24), 1,
     uvfn=lambda P: np.stack([(P[:, 0] + sw) / (2 * sw), 1 - (P[:, 1] + sh) / (2 * sh)], 1))
@@ -67,7 +67,7 @@ rounded_slab(back, hw - 0.6, hh - 0.6, R - 0.6, -ht - 0.12, -ht + 0.6, 0.5, 0.05
 meshes['Back glass'] = (back, 'back_glass')
 
 logo = Mesh()
-decal(logo, 0.0, -0.8, 17.9, 22.0, -ht - 0.15, facing=-1)
+decal(logo, 0.0, -0.8, 17.9, 22.0, -ht - 0.24, facing=-1)
 meshes['Logo'] = (logo, 'logo')
 
 # ---------------- camera plateau: full-width bar, back view x 633..917, y 35..192 px ----------------
@@ -76,6 +76,10 @@ plate = Mesh()
 rounded_slab(plate, pw, ph, pr, -ht - 1.9, -ht - 0.05, 0.95, 0.1, steps=12, cx=pcx, cy=pcy)
 meshes['Camera plateau'] = (plate, 'plateau')
 zb = -ht - 1.9  # plateau surface
+skirt = Mesh()   # soft contact shadow on the back glass around the plateau base
+strip(skirt, [rr_ring(pw - 0.1, ph - 0.1, pr - 0.1, -ht - 0.18, pcx, pcy), rr_ring(pw + 1.8, ph + 1.8, pr + 1.8, -ht - 0.18, pcx, pcy)],
+      np.array([pcx, pcy, 10.0]))
+meshes['Plateau shadow'] = (skirt, 'ao')
 
 # lenses: stacked rings as in the "Kamera linzalari" / "Kamera bo'rtmasi" close-ups
 L_ring, L_step, L_black, L_grey, L_barrel, L_coat, L_center, L_glass = (Mesh() for _ in range(8))
@@ -91,6 +95,10 @@ for (cx, cy) in [(23.7, 67.5), (5.4, 57.6), (23.7, 46.8)]:
     lathe(L_center, [(1.05, zb - 0.86), (0.6, zb - 0.92), (0.01, zb - 0.94)], cx, cy, segs=64)
     lathe(L_glass, [(7.5, zb - 1.38), (5.0, zb - 1.47), (2.0, zb - 1.51), (0.01, zb - 1.52)], cx, cy, segs=128)
 meshes['Lens rings'] = (L_ring, 'polished')
+lens_ao = Mesh()
+for (cx, cy) in [(23.7, 67.5), (5.4, 57.6), (23.7, 46.8)]:
+    lathe(lens_ao, [(8.7, zb - 0.05), (10.5, zb - 0.05)], cx, cy, segs=128)
+meshes['Lens shadows'] = (lens_ao, 'ao')
 meshes['Lens ring step'] = (L_step, 'dark_metal')
 meshes['Lens black glass'] = (L_black, 'lens_black')
 meshes['Lens inner ring'] = (L_grey, 'lens_grey')
@@ -101,18 +109,26 @@ meshes['Lens sapphire'] = (L_glass, 'sapphire')
 
 # flash: frosted diffuser with a warm LED in the middle; LiDAR: glossy black glass
 fx, fy = -24.7, 68.9
+flash_rim = Mesh()
+lathe(flash_rim, [(3.55, zb + 0.02), (3.55, zb - 0.22), (3.45, zb - 0.3), (3.2, zb - 0.3)], fx, fy, segs=96)
+meshes['Flash rim'] = (flash_rim, 'polished')
+FR = 3.2
 flash = Mesh()
-lathe(flash, [(3.4, zb + 0.02), (3.4, zb - 0.2), (3.25, zb - 0.3), (1.2, zb - 0.34), (1.0, zb - 0.34)], fx, fy)
+cap(flash, rr_ring(FR, FR, FR, zb - 0.28, fx, fy, k=24), -1,
+    uvfn=lambda P: np.stack([(fx - P[:, 0]) / (2 * FR) + 0.5, (fy - P[:, 1]) / (2 * FR) + 0.5], 1))
 meshes['Flash diffuser'] = (flash, 'flash')
-led = Mesh()
-lathe(led, [(1.0, zb - 0.34), (0.5, zb - 0.36), (0.01, zb - 0.37)], fx, fy, segs=48)
-meshes['Flash LED'] = (led, 'led')
+flash_cover = Mesh()
+lathe(flash_cover, [(3.2, zb - 0.3), (2.0, zb - 0.36), (0.01, zb - 0.38)], fx, fy, segs=96)
+meshes['Flash cover'] = (flash_cover, 'clear')
 lidar = Mesh()
 lathe(lidar, [(3.6, zb + 0.02), (3.6, zb - 0.18), (3.4, zb - 0.28), (0.01, zb - 0.31)], -24.7, 45.3)
 meshes['LiDAR'] = (lidar, 'lidar')
 mic = Mesh()
-cap(mic, rr_ring(0.6, 0.6, 0.6, zb - 0.02, -24.7, 57.2, k=8), -1)
+cap(mic, rr_ring(0.3, 0.3, 0.3, zb - 0.05, -24.7, 57.2, k=8), -1)
 meshes['Mic hole'] = (mic, 'hole')
+mic_rim = Mesh()   # small polished ring around the mic, as in the close-up
+lathe(mic_rim, [(0.62, zb - 0.02), (0.55, zb - 0.06), (0.3, zb - 0.06)], -24.7, 57.2, segs=32)
+meshes['Mic rim'] = (mic_rim, 'polished')
 
 # ---------------- side buttons with a dark gap line around each ----------------
 gaps = Mesh()
@@ -195,35 +211,47 @@ meshes['Speaker holes'] = (holes, 'hole')
 meshes['Screws'] = (screws, 'screw')
 
 # ---------------- materials (linear; colours calibrated with calibrate.py) ----------------
-# textures: 0 screen, 1 logo mask, 2 brushed normal map, 3 frost normal map
+# textures: 0 screen, 1 logo mask, 2 brushed normal, 3 frost normal, 4 flash colour, 5 flash glow, 6 shadow gradient
 MAT = {
-    'frame':        dict(c=[0.574, 0.784, 1.0], m=0.3, r=0.33, normal=2, nscale=0.6, uvs=1.0),
-    'frame_btn':    dict(c=[0.574, 0.784, 1.0], m=0.3, r=0.3, normal=2, nscale=0.4, uvs=1.0),
-    'polished':     dict(c=[0.62, 0.74, 0.9], m=1.0, r=0.12),
+    'frame':        dict(c=[0.5734, 0.784, 1.0], m=0.3, r=0.33, normal=2, nscale=0.6, uvs=1.0, cc=0.5, cc_r=0.18),
+    'frame_btn':    dict(c=[0.5734, 0.784, 1.0], m=0.3, r=0.3, normal=2, nscale=0.4, uvs=1.0, cc=0.5, cc_r=0.15),
+    'polished':     dict(c=[0.7, 0.8, 0.92], m=1.0, r=0.08),
     'black_glass':  dict(c=[0.006, 0.006, 0.007], m=0.0, r=0.04),
     'screen':       dict(c=[1, 1, 1], m=0.0, r=0.08, tex=0, emissive=True),
-    'back_glass':   dict(c=[0.59, 0.8, 1.0], m=0.0, r=0.55, normal=3, nscale=0.35, uvs=2.0),
+    'back_glass':   dict(c=[0.5929, 0.8065, 1.0], m=0.0, r=0.55, normal=3, nscale=0.35, uvs=2.0, cc=1.0, cc_r=0.18),
     'logo':         dict(c=[0.2978, 0.4429, 0.6387], m=0.0, r=0.2, tex=1, mask=True),
-    'plateau':      dict(c=[0.59, 0.8, 1.0], m=0.0, r=0.3, normal=3, nscale=0.2, uvs=2.0),
+    'plateau':      dict(c=[0.5929, 0.8065, 1.0], m=0.0, r=0.3, normal=3, nscale=0.2, uvs=2.0, cc=1.0, cc_r=0.08),
     'dark_metal':   dict(c=[0.05, 0.06, 0.08], m=1.0, r=0.3),
     'lens_black':   dict(c=[0.004, 0.004, 0.005], m=0.2, r=0.18),
     'lens_grey':    dict(c=[0.05, 0.055, 0.065], m=0.7, r=0.25),
     'lens_coat':    dict(c=[0.02, 0.06, 0.3], m=1.0, r=0.06),
     'lens_center':  dict(c=[0.05, 0.07, 0.12], m=1.0, r=0.05),
     'sapphire':     dict(c=[0.02, 0.02, 0.03, 0.22], m=0.0, r=0.0, blend=True),
-    'flash':        dict(c=[0.85, 0.85, 0.82], m=0.0, r=0.5, normal=3, nscale=0.5, uvs=6.0),
-    'led':          dict(c=[0.95, 0.75, 0.35], m=0.0, r=0.3),
+    'flash':        dict(c=[1, 1, 1], m=0.0, r=0.45, tex=4, etex=5, ef=[1.0, 1.0, 1.0]),
+    'clear':        dict(c=[1, 1, 1, 0.06], m=0.0, r=0.0, blend=True),
+    'ao':           dict(c=[0, 0, 0], m=0.0, r=1.0, tex=6, blend=True, uvs=5.6),
     'lidar':        dict(c=[0.006, 0.006, 0.008], m=0.0, r=0.04),
-    'antenna':      dict(c=[0.33, 0.45, 0.58], m=0.3, r=0.45),
+    'antenna':      dict(c=[0.5925, 0.8057, 1.0], m=0.3, r=0.45),
     'gap':          dict(c=[0.06, 0.08, 0.11], m=0.0, r=0.7),
     'hole':         dict(c=[0.008, 0.008, 0.008], m=0.0, r=0.9),
     'port_inner':   dict(c=[0.08, 0.08, 0.08], m=0.5, r=0.5),
-    'screw':        dict(c=[0.4519, 0.5702, 0.8713], m=1.0, r=0.4),
+    'screw':        dict(c=[0.5733, 0.7838, 1.0], m=1.0, r=0.4),
 }
 
 # ---------------- textures ----------------
 screen = Image.open(os.path.join(HERE, 'screen.png')).convert('RGB')
 mask = rasterise(APPLE, 1300).resize((1024, 1257), Image.LANCZOS)
 logo_tex = Image.merge('RGBA', [Image.new('L', mask.size, 255)] * 3 + [mask])
-write_glb(OUT, meshes, MAT, [screen, logo_tex, (brushed_normal_map(), 'repeat'), (frost_normal_map(), 'repeat')],
+# flash: frosted white diffuser with faint Fresnel rings; warm LED glow slightly up-left of centre
+yy, xx = np.mgrid[-1:1:256j, -1:1:256j]; rr = np.hypot(xx, yy)
+fres = 0.985 + 0.012 * np.cos(rr * 30) * (rr > 0.3) - 0.06 * np.clip((rr - 0.88) / 0.12, 0, 1)
+base = np.stack([fres, fres, fres * 0.99], -1)
+glow = np.exp(-((xx + 0.1) ** 2 + (yy + 0.1) ** 2) / 0.065)          # warm LED, slightly up-left
+halo = np.exp(-((xx + 0.05) ** 2 + (yy + 0.05) ** 2) / 0.35)         # soft light spreading in the diffuser
+core = (np.stack([glow * 1.0, glow * 0.8, glow * 0.48], -1) * 0.9 +
+        np.stack([halo, halo, halo * 0.97], -1) * 0.38 + 0.12)
+flash_col = Image.fromarray((np.clip(base, 0, 1) * 255).astype(np.uint8))
+flash_glow = Image.fromarray((np.clip(core, 0, 1) * 255).astype(np.uint8))
+write_glb(OUT, meshes, MAT, [screen, logo_tex, (brushed_normal_map(), 'repeat'), (frost_normal_map(), 'repeat'),
+                             flash_col, flash_glow, shadow_gradient(0.4)],
           root_name='iPhone 18 Pro Max')

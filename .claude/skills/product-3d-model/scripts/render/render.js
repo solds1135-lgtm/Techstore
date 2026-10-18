@@ -25,7 +25,7 @@ const srv = http.createServer((req, res) => {
   for (const v of views) {
     const w = v.w || 600, h = v.h || 800;
     const p = await b.newPage({ viewport: { width: w, height: h } });
-    const qs = new URLSearchParams({ f: 'model.glb', a: v.a ?? 0, e: v.e ?? 0, z: v.z ?? 4.6, fov: v.fov ?? 12, w, h, ...(v.t ? { t: v.t } : {}) });
+    const qs = new URLSearchParams({ f: 'model.glb', a: v.a ?? 0, e: v.e ?? 0, z: v.z ?? 4.6, fov: v.fov ?? 12, w, h, ...(v.t ? { t: v.t } : {}), ...(v.sh ? { sh: 1 } : {}) });
     await p.goto(`http://localhost:${port}/preview.html?${qs}`);
     await p.waitForFunction(() => document.title, null, { timeout: 120000 });
     const t = await p.title();

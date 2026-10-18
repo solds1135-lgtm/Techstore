@@ -85,8 +85,7 @@ def main():
                     # blue turns grey-cyan). Blend halfway to the target's hue at full brightness,
                     # which measured the smallest colour error (dE) on the iPhone 18 blue.
                     hue = lin(tgt) / lin(tgt).max()
-                    new = (np.clip(new / new.max() * 1.0, 0, 1) + hue) / 2
-                    new = np.clip(np.minimum(new, 1) * (1 / max(new.max(), 1e-6)), 0, 1)
+                    new = (np.minimum(new, 1) + hue) / 2
                 c[:3] = np.clip(new, 0, 1); s = setc(s, n, c)
         print(f'iter {it}: ' + ' | '.join(report))
         if it < a.iters: open(bf, 'w').write(s)

@@ -20,7 +20,7 @@ Tools in this skill (all paths relative to this folder):
 | `scripts/compare.py` | Sheet with the reference photo next to the renders |
 | `scripts/calibrate.py` | Measures reference colours (`--sample`) and tunes material colours until the renders match |
 | `examples/iphone16pro/` | Full worked example: measurements, materials and textures |
-| `examples/iphone18promax/` | The most detailed example: stacked lenses, brushed frame, polished lips, button gaps, matte back, flash LED |
+| `examples/iphone18promax/` | The most detailed example: stacked lenses, brushed frame, polished lips, button gaps, matte back with clearcoat, flash diffuser and glow, contact shadows |
 
 For the most detailed result, also look at the iPhone 18 Pro Max techniques described under
 "Detail checklist" below.
@@ -51,7 +51,8 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
    node scripts/render/render.js model.glb renders
    python3 scripts/compare.py sheet.jpg --ref ref.png renders/front.png renders/back.png renders/left.png renders/right.png
    ```
-   Look at the sheet with the Read tool and fix every mismatch before showing the owner. Add close-up views
+   Look at the sheet with the Read tool and fix every mismatch before showing the owner.
+   Add  to a view for a model-viewer-like ground shadow on hero shots. Add close-up views
    (`{"name":"cam","a":180,"z":1.2,"t":"x,y,0"}`, t in metres) for small details.
 5. **Match colours.**
    - `python3 scripts/calibrate.py --sample ref.png x0,y0,x1,y1` gives the median sRGB of each part (body, frame, logo…).
@@ -78,7 +79,12 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
   - polished chamfer "lips" (thin annulus strips, roughness ~0.12) where the frame meets the glass. These give the bright edge lines.
 - **Matte back glass:** roughness ~0.55 plus `frost_normal_map` at a low `nscale`.
 - **Buttons, SIM tray:** a slightly larger dark "gap" cap behind each one, so the parting line shows. Keep it thin (~0.15 mm) and not pure black.
-- **Flash:** a frosted diffuser plus a small warm LED disc in the middle. LiDAR is glossy black glass.
+- **Flash:** a polished rim, a white diffuser cap with planar UVs and a colour texture (barely visible Fresnel rings, about ±1%), and an emissive texture: a warm LED core slightly off-centre plus a soft halo. Never cover it with the dark sapphire material, which turns it grey. The owner rejected both the grey version and the one with strong rings.
+- **Bezel:** keep the black border around the display about 1.3–1.5 mm. Copying a stylised sheet's thick bezel was rejected ("juda qalin").
+- **Avoid the "painted / plain" look ("g'alati oddiy"):**
+  - add / (clearcoat) on glass, the plateau and the frame;
+  - add  contact-shadow skirts (strip + , BLEND black,  so v spans 0..1) around the plateau base and each lens;
+  - add a small polished rim around mics.
 - **Close-up renders:** check lens, corner, button and camera-bump-profile renders against the sheet's detail crops, not just the four ortho views.
 - **Lighting and shadows:** these come from the viewer (the Mini App's model-viewer already has `shadow-intensity` and a neutral environment). The GLB supplies geometry and materials. `preview.html` matches model-viewer: Neutral tone mapping, exposure 1.05.
 
@@ -88,7 +94,7 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
 - **Z-fighting.**
   - Keep ≥0.05 mm between stacked surfaces; 0.1 mm or more is better for big ones.
   - The screen sits 0.12 mm above the front glass.
-  - Decals sit 0.03 mm above the surface.
+  - Decals and shadow skirts sit ≥0.1 mm above the surface. At 0.03 mm the logo showed stripes in oblique views.
 - **Colours are linear** in glTF, not sRGB. Use `srgb_to_linear()` as a start, then calibrate. Metals render darker than their base colour, so the calibration step matters.
 - **Saturated light colours clip.** A light blue's B channel saturates at 1.0. Matching R and G per channel then turns it grey-cyan. `calibrate.py` now blends towards the target hue when a channel clips, the lowest colour error (dE ≈ 3.6) measured on the iPhone 18 blue. Keep a probe's "also" list free of materials that should be darker (e.g. antenna bands), or they get washed out.
 - **Lighting is not colour.** A gradient on the reference (bright top, dark bottom) comes from studio light. Keep one flat material colour and say so.
