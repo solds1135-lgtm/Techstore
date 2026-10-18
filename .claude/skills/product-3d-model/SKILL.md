@@ -52,7 +52,7 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
    python3 scripts/compare.py sheet.jpg --ref ref.png renders/front.png renders/back.png renders/left.png renders/right.png
    ```
    Look at the sheet with the Read tool and fix every mismatch before showing the owner.
-   Add  to a view for a model-viewer-like ground shadow on hero shots. Add close-up views
+   Add `"sh":1` to a view for a model-viewer-like ground shadow on hero shots. Add close-up views
    (`{"name":"cam","a":180,"z":1.2,"t":"x,y,0"}`, t in metres) for small details.
 5. **Match colours.**
    - `python3 scripts/calibrate.py --sample ref.png x0,y0,x1,y1` gives the median sRGB of each part (body, frame, logo…).
@@ -82,8 +82,8 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
 - **Flash:** a polished rim, a white diffuser cap with planar UVs and a colour texture (barely visible Fresnel rings, about ±1%), and an emissive texture: a warm LED core slightly off-centre plus a soft halo. Never cover it with the dark sapphire material, which turns it grey. The owner rejected both the grey version and the one with strong rings.
 - **Bezel:** keep the black border around the display about 1.3–1.5 mm. Copying a stylised sheet's thick bezel was rejected ("juda qalin").
 - **Avoid the "painted / plain" look ("g'alati oddiy"):**
-  - add / (clearcoat) on glass, the plateau and the frame;
-  - add  contact-shadow skirts (strip + , BLEND black,  so v spans 0..1) around the plateau base and each lens;
+  - add `cc`/`cc_r` (clearcoat) on glass, the plateau and the frame;
+  - add `ao` contact-shadow skirts (strip + `shadow_gradient()`, BLEND black, `uvs` so v spans 0..1) around the plateau base and each lens;
   - add a small polished rim around mics.
 - **Close-up renders:** check lens, corner, button and camera-bump-profile renders against the sheet's detail crops, not just the four ortho views.
 - **Lighting and shadows:** these come from the viewer (the Mini App's model-viewer already has `shadow-intensity` and a neutral environment). The GLB supplies geometry and materials. `preview.html` matches model-viewer: Neutral tone mapping, exposure 1.05.
