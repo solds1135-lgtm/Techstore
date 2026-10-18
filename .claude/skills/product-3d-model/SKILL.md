@@ -37,6 +37,18 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
   - Round the heel off over the last ~9 mm, or the rear gets a vertical face.
 - **Never smooth the polar outline `R(θ)` after `polar_outline`.** The rim must sit exactly on `w(z)`. The dome has a vertical tangent there, so a 0.1 mm error became mm-high spikes.
 - **The dome must start AT the pole** (rho = 0). `height_body` does this and fixes the pole normal. Otherwise a small hole shows the inside, as a grey blob on the top.
+- **Compare with the SAME camera as the photos.** Product sheets are close-up perspective shots. With the default near-orthographic preview (fov 12) the shape looked "wrong" in a way that was really the camera. Use `"fov":35, "z":≈1.1–1.2` views next to each angled photo before judging proportions.
+- **The cross-section changes along the length.**
+  - Make `p` a function of z: ~3.2 at the rear (round back), rising to ~7 at the front (a flat, wide button deck with tight shoulders).
+  - Use q≈3, a taller wall (`HW` ≈6.5) and a big bottom fillet (≈5.5) so the sides tuck in towards the base.
+  - The owner rejected the version with one constant `p` ("shakli … rasmdagidek emas").
+- **Main-button parting lines are 3D `ribbon()`s, not texture.** Build one closed loop:
+  - rear seam on the top (`Projector 'top'`);
+  - down each side (`'side±x'`), easing from the rear corner height to the lip (`y0 − (y0 − ylip)·u^1.8`);
+  - across the front along the level curve `y = YLIP` taken from the body rings;
+  - plus the centre split along the top and down the front face.
+  - Painted seams smeared on steep faces and stopped short of the front. The owner said the button edges were "not in their place".
+- **Don't undercut by moving rings** (`post=` that pulls rows in below a height). On the near-vertical front, rows fold over each other and leave see-through holes. Show the overhang with a wider dark lip ribbon instead.
 - **Paint top/bottom details into textures in millimetres** (planar UV from x, z):
   - top: seams, LED, logo, wheel slot;
   - bottom: plate, feet, sensor, text.

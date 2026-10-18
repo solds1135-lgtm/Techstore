@@ -157,7 +157,7 @@ def profile_from_mask(mask):
     return np.array(s), h / h.max()
 
 
-def height_body(th, R, zc, hfun, hw, fillet=2.5, n_dome=56, n_wall=4, n_fil=8):
+def height_body(th, R, zc, hfun, hw, fillet=2.5, n_dome=56, n_wall=4, n_fil=8, post=None):
     """Like dome_body, but the top surface is any height field y = hfun(x, z) that equals `hw` on the
     outline with a vertical tangent there (e.g. hw + (Hlong(z) - hw) * (1 - (|x|/w(z))**p) ** (1/q)).
     Below the outline a vertical wall runs from hw down into a bottom fillet."""
@@ -174,8 +174,34 @@ def height_body(th, R, zc, hfun, hw, fillet=2.5, n_dome=56, n_wall=4, n_fil=8):
     for a in np.linspace(0, math.pi / 2, n_fil + 1)[1:]:
         r = R - fillet + fillet * math.cos(a); y = fillet - fillet * math.sin(a)
         rings.append(np.stack([dirs[:, 0] * r, np.full(n, y), zc + dirs[:, 2] * r], 1))
+    if post is not None:            # e.g. undercut a chin below the button lip
+        rings = [post(r) for r in rings]
     m = Mesh()
     strip(m, rings, np.array([0, 10.0, zc]))
     # the pole ring is degenerate (all points equal): give it the averaged normal of the next ring
     nn = m.N[0][n:2 * n].mean(0); m.N[0][:n] = nn / (np.linalg.norm(nn) + 1e-12)
     return m, np.array(rings), rings[-1]
+
+
+def ribbon(P, N, width=0.4, lift=0.08):
+    """Thin flat strip that follows a 3D polyline on the surface (points P, surface normals N):
+    seams / parting lines as real geometry, so nothing smears on steep faces like a planar texture."""
+    P = np.asarray(P, float); N = np.asarray(N, float)
+    N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-12)
+    T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-12
+    B = np.cross(N, T); B /= np.linalg.norm(B, axis=1, keepdims=True) + 1e-12
+    C = P + N * lift
+    V = np.vstack([C - B * width / 2, C + B * width / 2]); NN = np.vstack([N, N])
+    n = len(P); I = []
+    for i in range(n - 1):
+        I += [(i, i + 1, n + i + 1), (i, n + i + 1, n + i)]
+    m = Mesh(); m.add(V, NN, fix_winding(V, NN, np.array(I)))
+    return m
+
+
+def resample(P, step=0.25):
+    """Even spacing along a polyline (mm)."""
+    P = np.asarray(P, float)
+    d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+    s = np.arange(0, d[-1], step)
+    return np.stack([np.interp(s, d, P[:, k]) for k in range(P.shape[1])], 1)

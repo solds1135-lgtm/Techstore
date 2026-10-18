@@ -46,15 +46,34 @@ def Hlong(zz):
     h = HMAX * np.interp(zz / L, ps, ph)
     k = np.clip(zz / 9.0, 0, 1)
     return HW + (h - HW) * np.sqrt(1 - (1 - k) ** 2)
-HW, P_X, Q_X = 4.0, 3.0, 2.2                  # wall height, cross-section exponents (back view)
+HW, Q_X = 6.5, 3.0                             # wall height, edge steepness of the cross-section
+# cross-section flatness along the length: broad flat button deck at the front (front view: flat top,
+# tight shoulders), rounder at the rear (back view)
+P_X = lambda zz: np.interp(zz, [0, 40, 70, 100, 125], [3.2, 3.4, 4.2, 6.0, 7.0])
 
 
 def hfun(x, zz):
     t = np.clip(np.abs(x) / np.maximum(halfw(zz), 1e-6), 0, 1)
-    return HW + (np.maximum(Hlong(zz), HW) - HW) * (1 - t ** P_X) ** (1 / Q_X)
+    return HW + (np.maximum(Hlong(zz), HW) - HW) * (1 - t ** P_X(zz)) ** (1 / Q_X)
 
 
-body, rings, bottom_ring = height_body(th, R, ZC, hfun, HW, fillet=3.0, n_dome=72)
+YLIP = 8.6             # height of the buttons' lower edge at the front (front view: gap ~45 % up the front face)
+CHIN = 0.9             # the chin below the lip sits this much further in (buttons overhang it)
+
+
+def chin(ring):
+    """pull points below the lip inwards at the front -> the buttons overhang the USB chin"""
+    r = ring.copy()
+    front = np.clip((r[:, 2] - 92.0) / 18.0, 0, 1)
+    below = np.clip((YLIP - r[:, 1]) / 0.6, 0, 1) ** 0.7
+    d = np.stack([r[:, 0], np.zeros(len(r)), r[:, 2] - ZC], 1)
+    d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
+    return r - d * (CHIN * front * below)[:, None]
+
+
+# (an undercut chin via `post=chin` folded the near-vertical front rows into each other -> holes;
+#  the overhang is shown by a wider dark lip gap ribbon instead)
+body, rings, bottom_ring = height_body(th, R, ZC, hfun, HW, fillet=5.5, n_dome=72, n_fil=12)   # sides tuck in towards the base (front/back views)
 P, N, _, _ = body.arrays()
 N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)
 
@@ -132,14 +151,6 @@ def text_mask(txt, cap_px=200, spacing=0.08):
 SEAM = (120, 120, 122, 255)
 top_tex = Canvas('top', (255, 255, 255, 255))
 ZS = 69.1                                   # buttons' rear seam (y 231 px)
-# side seams: straight x = 26.6..27.5 (top view y 140..230 px), kept >=1.6 mm inside the outline
-side = [(min(26.6 + (zz - ZS) * 0.02, halfw(zz) - 1.6), zz) for zz in np.linspace(ZS + 3.3, 110.0, 40)]   # stops before the front rounding (else it smears down the steep face)
-for sgn in (1, -1):
-    pts = [(sgn * x, zz) for x, zz in side[::-1]]
-    pts += [(sgn * (side[0][0] - 3.3 + 3.3 * math.cos(a)), ZS + 3.3 - 3.3 * math.sin(a)) for a in np.linspace(0, math.pi / 2, 10)]
-    pts += [(0, ZS)]
-    top_tex.line(pts, SEAM, 0.36)
-top_tex.line([(0, ZS), (0, 123.6)], SEAM, 0.36)   # stops before the near-vertical front face                       # centre split
 top_tex.rrect(0, 100.6, 10.2, 20.7, 5.1, (205, 205, 207, 255))                                  # slot inner wall (light)
 top_tex.rrect(0, 100.6, 8.4, 18.9, 4.2, (32, 32, 34, 255))                                     # wheel slot opening
 top_tex.ellipse(0, 61.0, 0.55, 0.55, (60, 215, 225, 255))           # status LED
@@ -181,8 +192,8 @@ meshes['Bottom'] = (bcap, 'bottom')
 # ---------------- side buttons (left side, +x) ----------------
 side_proj = Projector(P, N, 'side+x', nmin=0.3)
 BTN = [(79.0, 18.5), (59.5, 18.5)]          # (centre z, length) from the Left view: z 70..88 and 50..68
-BY, BH, TILT = 24.0, 5.0, -0.10               # centre height, pill height, dy/dz (rear end higher, 'Side buttons' close-up)
-za0, za1, yb0, yb1 = 47.0, 91.0, 18.5, 29.5
+BY, BH, TILT = 23.5, 6.0, -0.10               # centre height, pill height, dy/dz (rear end higher, 'Side buttons' close-up)
+za0, za1, yb0, yb1 = 47.0, 91.0, 17.0, 30.5
 
 
 def pill_sd(A, Bv):
@@ -222,16 +233,14 @@ meshes['Side print'] = (txt, 'print')
 
 # ---------------- USB-C port on the front face ----------------
 fproj = Projector(P, N, 'front', nmin=0.35)
-ux0, ux1, uy0, uy1 = -20.0, 20.0, 3.0, 17.0
+ux0, ux1, uy0, uy1 = -12.0, 12.0, 2.0, 8.2
 usb = surface_patch(fproj, ux0, ux1, uy0, uy1, step=0.25, offset=0.1, flip_u=True, flip_v=True)
-ui = Image.new('RGBA', (2000, 700), (0, 0, 0, 0)); ud = ImageDraw.Draw(ui)
-sc = 2000 / (ux1 - ux0)
-def ur(wm, hm, r, fill, cyy=8.0):
-    cx, cy = 1000, (uy1 - cyy) * sc
+ui = Image.new('RGBA', (1600, int(1600 * (uy1 - uy0) / (ux1 - ux0))), (0, 0, 0, 0)); ud = ImageDraw.Draw(ui)
+sc = 1600 / (ux1 - ux0)
+def ur(wm, hm, r, fill, cyy=5.2):
+    cx, cy = 800, (uy1 - cyy) * sc
     ud.rounded_rectangle([cx - wm / 2 * sc, cy - hm / 2 * sc, cx + wm / 2 * sc, cy + hm / 2 * sc], radius=r * sc, fill=fill)
-ud.rounded_rectangle([1000 - 17 * sc, (uy1 - 14.9) * sc, 1000 + 17 * sc, (uy1 - 14.5) * sc], radius=0.2 * sc, fill=(110, 110, 112, 255))  # buttons' lower gap
 ur(16.0, 6.4, 2.2, (214, 214, 216, 255))      # recessed front panel (slightly shaded)
-ud.rectangle([1000 - 0.18 * sc, 0, 1000 + 0.18 * sc, (uy1 - 14.7) * sc], fill=(120, 120, 122, 255))   # centre split on the button fronts
 ur(11.0, 4.6, 2.3, (200, 200, 202, 255))      # port surround
 ur(9.4, 3.5, 1.75, (12, 12, 14, 255))         # port opening
 ur(6.4, 0.75, 0.37, (70, 70, 74, 255))        # tongue
@@ -266,6 +275,65 @@ for msk, mesh in ((~side_disc, tread), (side_disc, hub)):
 meshes['Wheel tire'] = (tread, 'rubber')
 meshes['Wheel hub'] = (hub, 'hub')
 
+# ---------------- main-button parting lines (3D ribbons on the surface) ----------------
+# Loop around the two main buttons: rear seam across the top (top view y 231 px -> z 69.1), down each
+# side (top view x = 26.6 mm), into the lip at YLIP and across the front face; plus the centre split.
+P, N, _, _ = body.arrays(); N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)
+ptop = Projector(P, N, 'top', nmin=0.12)
+XS, RC = 26.6, 3.3
+nr, nt = rings.shape[0], rings.shape[1]
+NR = N[:nr * nt].reshape(nr, nt, 3)
+
+
+def on_top(xz):
+    xz = np.asarray(xz, float); Q, Nq = ptop(xz[:, 0], xz[:, 1]); return Q, Nq
+
+
+def lip_curve(zmin):
+    """level curve y = YLIP on the body, front part (z > zmin), ordered from +x round the front to -x"""
+    pts, nrm, ang = [], [], []
+    for j in range(nt):
+        ys = rings[:, j, 1]
+        for i in range(nr - 1):
+            if ys[i] >= YLIP > ys[i + 1]:
+                t = (ys[i] - YLIP) / (ys[i] - ys[i + 1])
+                q = rings[i, j] + (rings[i + 1, j] - rings[i, j]) * t
+                if q[2] > zmin:
+                    nv = NR[i, j] + (NR[i + 1, j] - NR[i, j]) * t
+                    pts.append(q); nrm.append(nv); ang.append(math.atan2(q[0], q[2] - ZC))
+                break
+    o = np.argsort(ang)[::-1]                 # +x side first
+    return np.array(pts)[o], np.array(nrm)[o]
+
+
+def side_seam(sgn, z0, y0, z1, n=60):
+    proj = Projector(P, N, 'side+x' if sgn > 0 else 'side-x', nmin=0.2)
+    zz = np.linspace(z0, z1, n); u = (zz - z0) / (z1 - z0)
+    yy = y0 - (y0 - YLIP) * u ** 1.8           # gentle at the rear, dropping to the lip at the front
+    return proj(zz, yy)
+
+
+ZF = 118.0                                    # where the side seam meets the lip (front corner)
+loop_P, loop_N = [], []
+c0, n0 = on_top([[XS, ZS + RC]])              # start: +x end of the rear seam corner
+sP, sN = side_seam(1, ZS + RC, c0[0, 1], ZF)
+lP, lN = lip_curve(ZF)
+mP, mN = side_seam(-1, ZS + RC, on_top([[-XS, ZS + RC]])[0][0, 1], ZF)
+arc = lambda sg, rev: [(sg * (XS - RC + RC * math.cos(a)), ZS + RC - RC * math.sin(a)) for a in (np.linspace(0, math.pi / 2, 12)[::-1] if rev else np.linspace(0, math.pi / 2, 12))]
+rear = [*arc(-1, False)[::-1], *[(x, ZS) for x in np.linspace(-(XS - RC), XS - RC, 60)], *arc(1, True)[::-1]]
+rP, rN = on_top(rear)
+loop_P = np.vstack([sP, lP, mP[::-1], rP]); loop_N = np.vstack([sN, lN, mN[::-1], rN])
+seams = ribbon(loop_P, loop_N, width=0.42, lift=0.07)
+seams.merge(ribbon(lP, lN, width=0.75, lift=0.06))   # the lip gap reads wider: the buttons overhang the chin
+# centre split: along the top from the rear seam to the front face, then down the front to the lip
+cz = np.linspace(ZS, 123.0, 80)
+cP, cN = on_top(np.stack([np.zeros_like(cz), cz], 1))
+pf = Projector(P, N, 'front', nmin=0.3)
+fy = np.linspace(cP[-1, 1] - 0.2, YLIP, 20)
+fP, fN = pf(np.zeros_like(fy), fy)
+seams.merge(ribbon(np.vstack([cP, fP]), np.vstack([cN, fN]), width=0.42, lift=0.07))
+meshes['Button seams'] = (seams, 'seam')
+
 # ---------------- materials ----------------
 MAT = {
     'shell':   dict(c=[0.86, 0.86, 0.85], m=0.0, r=0.48, tex=0, cc=0.25, cc_r=0.35),
@@ -274,6 +342,7 @@ MAT = {
     'print':   dict(c=[1, 1, 1], m=0.0, r=0.5, tex=3, mask=True),
     'usb':     dict(c=[1, 1, 1], m=0.2, r=0.4, tex=4, mask=True),
     'rubber':  dict(c=[0.02, 0.02, 0.022], m=0.0, r=0.75),
+    'seam':    dict(c=[0.09, 0.09, 0.095], m=0.0, r=0.8),
     'hub':     dict(c=[0.62, 0.62, 0.62], m=0.1, r=0.35),
 }
 write_glb(OUT, meshes, MAT, [top_img, bot_img, btn_tex, txt_tex, ui], root_name='PRO X SUPERLIGHT X3')
