@@ -79,7 +79,15 @@ def main():
             if it == a.iters: continue
             ratio = (lin(tgt) / np.maximum(lin(got), 1e-4)) ** 0.8
             for n in [p['material']] + p.get('also', []):
-                c = getc(s, n); c[:3] = np.clip(c[:3] * ratio, 0, 1); s = setc(s, n, c)
+                c = getc(s, n); new = c[:3] * ratio
+                if new.max() > 1:
+                    # a channel would clip: per-channel matching would then shift the hue (e.g. light
+                    # blue turns grey-cyan). Blend halfway to the target's hue at full brightness,
+                    # which measured the smallest colour error (dE) on the iPhone 18 blue.
+                    hue = lin(tgt) / lin(tgt).max()
+                    new = (np.clip(new / new.max() * 1.0, 0, 1) + hue) / 2
+                    new = np.clip(np.minimum(new, 1) * (1 / max(new.max(), 1e-6)), 0, 1)
+                c[:3] = np.clip(new, 0, 1); s = setc(s, n, c)
         print(f'iter {it}: ' + ' | '.join(report))
         if it < a.iters: open(bf, 'w').write(s)
 

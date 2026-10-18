@@ -14,12 +14,16 @@ Tools in this skill (all paths relative to this folder):
 
 | File | What it does |
 |---|---|
-| `scripts/glbkit.py` | Primitives: `rr_ring`, `rounded_slab` (rounded box with filleted edges), `lathe` (lens, button, knob), `cap`, `decal` (logo/print quad), `transform` (+ `TO_NEG_X`, `TO_POS_X`, `SWAP_YZ`), `write_glb` (PBR materials + PNG textures), `srgb_to_linear` |
+| `scripts/glbkit.py` | Primitives: `rr_ring`, `rounded_slab` (rounded box with filleted edges), `lathe` (lens, button, knob), `cap`, `decal` (logo/print quad), `transform` (+ `TO_NEG_X`, `TO_POS_X`, `SWAP_YZ`), `write_glb` (PBR materials, PNG textures, normal maps), `srgb_to_linear`, and the surface-detail maps `brushed_normal_map` and `frost_normal_map`. Strips and caps carry UVs in `UV_MM` millimetre units, so detail maps tile at a real-world scale. |
 | `scripts/svg_mask.py` | SVG path → crisp alpha mask, for logos and prints |
 | `scripts/render/setup.sh`, `render.js`, `preview.html` | Headless three.js renders: front, back, sides, bottom, hero views |
 | `scripts/compare.py` | Sheet with the reference photo next to the renders |
 | `scripts/calibrate.py` | Measures reference colours (`--sample`) and tunes material colours until the renders match |
 | `examples/iphone16pro/` | Full worked example: measurements, materials and textures |
+| `examples/iphone18promax/` | The most detailed example: stacked lenses, brushed frame, polished lips, button gaps, matte back, flash LED |
+
+For the most detailed result, also look at the iPhone 18 Pro Max techniques described under
+"Detail checklist" below.
 
 ## Workflow
 
@@ -58,6 +62,26 @@ Tools in this skill (all paths relative to this folder):
    - The owner uploads it in Admin → product edit → "🧊 3D model (.glb)". The API is `POST /api/admin/products/:pid/model3d`, raw body, ≤ 40 MB.
    - The models are deliverables, not repo files: don't commit them unless asked.
 
+## Detail checklist (what made the iPhone 18 Pro Max "eng sifatli")
+
+- **Lenses:** a stack of `lathe` rings, not one disc:
+  - polished outer ring with a chamfer and a wide flat top;
+  - a dark metal step;
+  - black glass with a faint grey concentric ring;
+  - a dark barrel ring;
+  - a coated element: metallic 1.0, dark navy, so the environment paints the blue highlights;
+  - a small centre element;
+  - a transparent sapphire cover.
+  Raise the stack about 1.6 mm above the plateau to give the profile real depth.
+- **Frame:**
+  - brushed side band: `normal=brushed_normal_map`, lines along the perimeter;
+  - polished chamfer "lips" (thin annulus strips, roughness ~0.12) where the frame meets the glass. These give the bright edge lines.
+- **Matte back glass:** roughness ~0.55 plus `frost_normal_map` at a low `nscale`.
+- **Buttons, SIM tray:** a slightly larger dark "gap" cap behind each one, so the parting line shows. Keep it thin (~0.15 mm) and not pure black.
+- **Flash:** a frosted diffuser plus a small warm LED disc in the middle. LiDAR is glossy black glass.
+- **Close-up renders:** check lens, corner, button and camera-bump-profile renders against the sheet's detail crops, not just the four ortho views.
+- **Lighting and shadows:** these come from the viewer (the Mini App's model-viewer already has `shadow-intensity` and a neutral environment). The GLB supplies geometry and materials. `preview.html` matches model-viewer: Neutral tone mapping, exposure 1.05.
+
 ## Pitfalls already hit (do not repeat)
 
 - **Mirroring.** Seen from the back, +X is on the viewer's LEFT. An iPhone camera block is top-left from the back, so it sits at +X. The ChatGPT model had it mirrored. The bottom view in product sheets is usually screen-up: speaker on the right.
@@ -66,6 +90,7 @@ Tools in this skill (all paths relative to this folder):
   - The screen sits 0.12 mm above the front glass.
   - Decals sit 0.03 mm above the surface.
 - **Colours are linear** in glTF, not sRGB. Use `srgb_to_linear()` as a start, then calibrate. Metals render darker than their base colour, so the calibration step matters.
+- **Saturated light colours clip.** A light blue's B channel saturates at 1.0. Matching R and G per channel then turns it grey-cyan. `calibrate.py` now blends towards the target hue when a channel clips, the lowest colour error (dE ≈ 3.6) measured on the iPhone 18 blue. Keep a probe's "also" list free of materials that should be darker (e.g. antenna bands), or they get washed out.
 - **Lighting is not colour.** A gradient on the reference (bright top, dark bottom) comes from studio light. Keep one flat material colour and say so.
 - **Logo the same colour as the body.** If it truly is the same colour, it becomes invisible head-on. Differentiate by finish (lower roughness) plus a few percent brightness, and match the logo colour measured from the photo.
 - **Logos.**

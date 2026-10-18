@@ -19,6 +19,7 @@ import numpy as np
 from PIL import Image
 
 K = 16  # points per rounded corner arc
+UV_MM = 10.0  # strips / caps get UVs in units of UV_MM millimetres (for tiling textures)
 
 
 def srgb_to_linear(rgb255):
@@ -75,13 +76,19 @@ def strip(mesh, rings, center):
     N /= np.linalg.norm(N, axis=2, keepdims=True) + 1e-12
     if (N * (R - center)).sum() < 0:
         N = -N
+    # u = arc length around each ring, v = arc length along the profile (both / UV_MM)
+    du = np.linalg.norm(np.diff(R, axis=1), axis=2)
+    u = np.concatenate([np.zeros((nr, 1)), np.cumsum(du, 1)], 1) / UV_MM
+    dv = np.linalg.norm(np.diff(R, axis=0), axis=2)
+    v = np.concatenate([np.zeros((1, m)), np.cumsum(dv, 0)], 0) / UV_MM
+    UV = np.stack([u, v], 2).reshape(-1, 2)
     P = R.reshape(-1, 3); N = N.reshape(-1, 3)
     I = []
     for i in range(nr - 1):
         for j in range(m):
             a = i * m + j; b = i * m + (j + 1) % m; c = a + m; d = b + m
             I += [(a, b, d), (a, d, c)]
-    mesh.add(P, N, fix_winding(P, N, np.array(I)))
+    mesh.add(P, N, fix_winding(P, N, np.array(I)), UV)
 
 
 def cap(mesh, ring, up, uvfn=None):
@@ -90,7 +97,7 @@ def cap(mesh, ring, up, uvfn=None):
     N = np.tile([0, 0, up], (len(P), 1)).astype(np.float64)
     m = len(ring)
     I = np.array([(0, 1 + j, 1 + (j + 1) % m) for j in range(m)])
-    mesh.add(P, N, fix_winding(P, N, I), uvfn(P) if uvfn else None)
+    mesh.add(P, N, fix_winding(P, N, I), uvfn(P) if uvfn else P[:, :2] / UV_MM)
 
 
 def rounded_slab(mesh, hw, hh, r, z0, z1, e0, e1, steps=8, cx=0, cy=0, caps=(True, True)):
@@ -150,11 +157,41 @@ def decal(mesh, cx, cy, w, h, z, facing):
     mesh.add(P, N, fix_winding(P, N, np.array([(0, 1, 2), (0, 2, 3)])), UV)
 
 
+def _normal_from_height(h, strength):
+    gy, gx = np.gradient(h)
+    n = np.stack([-gx * strength, gy * strength, np.ones_like(h)], -1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    return Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8), 'RGB')
+
+
+def brushed_normal_map(w=256, h=1024, seed=1, strength=6.0):
+    """Tangent-space normal map of fine brushing lines running along U (use with REPEAT).
+    On a rounded_slab side wall U runs around the perimeter, so the lines follow the frame."""
+    rng = np.random.default_rng(seed)
+    rows = rng.normal(size=h)
+    k = np.array([1, 2, 3, 2, 1], float); k /= k.sum()
+    rows = np.convolve(np.concatenate([rows[-4:], rows, rows[:4]]), k, 'same')[4:-4]
+    along = rng.normal(size=(h, w)) * 0.15
+    along = (along + np.roll(along, 1, 1) + np.roll(along, -1, 1)) / 3
+    return _normal_from_height(rows[:, None] + along, strength * 0.05)
+
+
+def frost_normal_map(n=512, seed=2, strength=4.0):
+    """Isotropic fine grain normal map for matte (frosted / bead-blasted) glass or metal."""
+    rng = np.random.default_rng(seed)
+    hgt = rng.normal(size=(n, n))
+    for _ in range(2):
+        hgt = (hgt + np.roll(hgt, 1, 0) + np.roll(hgt, -1, 0) + np.roll(hgt, 1, 1) + np.roll(hgt, -1, 1)) / 5
+    return _normal_from_height(hgt, strength * 0.05)
+
+
 def write_glb(out, meshes, MAT, textures=(), generator='TechStore product builder', root_name='Product'):
     """meshes: {name: (Mesh, material_name)}.
     MAT: {name: dict(c=[r,g,b(,a)] linear, m=metallic, r=roughness,
-                     tex=<index into textures>, emissive=bool, mask=bool, blend=bool)}.
-    textures: list of PIL images (embedded as PNG)."""
+                     tex=<index into textures>, emissive=bool, mask=bool, blend=bool,
+                     normal=<texture index>, nscale=<normal strength>, uvs=<UV multiplier>)}.
+    textures: list of PIL images, or (image, 'repeat') for tiling detail maps (embedded as PNG).
+    uvs scales a mesh's UVs at write time (e.g. 3 = the detail map repeats every UV_MM/3 mm)."""
     binbuf = bytearray(); views, accs = [], []
 
     def push(data, target=None):
@@ -177,6 +214,7 @@ def write_glb(out, meshes, MAT, textures=(), generator='TechStore product builde
         pbr = {'baseColorFactor': c, 'metallicFactor': d['m'], 'roughnessFactor': d['r']}
         mm = {'name': n, 'pbrMetallicRoughness': pbr}
         if 'tex' in d: pbr['baseColorTexture'] = {'index': d['tex']}
+        if 'normal' in d: mm['normalTexture'] = {'index': d['normal'], 'scale': d.get('nscale', 1.0)}
         if d.get('emissive'):
             mm['emissiveTexture'] = {'index': d['tex']}; mm['emissiveFactor'] = [0.85, 0.85, 0.85]
         if d.get('mask'): mm['alphaMode'] = 'MASK'; mm['alphaCutoff'] = 0.5
@@ -189,15 +227,16 @@ def write_glb(out, meshes, MAT, textures=(), generator='TechStore product builde
         N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-12)
         attrs = {'POSITION': acc(P.astype(np.float32), 'VEC3', 5126, 34962, True),
                  'NORMAL': acc(N.astype(np.float32), 'VEC3', 5126, 34962)}
-        if 'tex' in MAT[mat]:
-            attrs['TEXCOORD_0'] = acc(UV.astype(np.float32), 'VEC2', 5126, 34962)
+        if 'tex' in MAT[mat] or 'normal' in MAT[mat]:
+            attrs['TEXCOORD_0'] = acc((UV * MAT[mat].get('uvs', 1.0)).astype(np.float32), 'VEC2', 5126, 34962)
         ind = acc(I.astype(np.uint32).reshape(-1), 'SCALAR', 5125, 34963)
         gl_meshes.append({'name': name, 'primitives': [{'attributes': attrs, 'indices': ind,
                                                          'material': mat_names.index(mat)}]})
         nodes.append({'name': name, 'mesh': len(gl_meshes) - 1})
-    ivs = []
-    for im in textures:
-        b = io.BytesIO(); im.save(b, 'PNG', optimize=True); ivs.append(push(b.getvalue()))
+    ivs, wraps = [], []
+    for t in textures:
+        im, wrap = t if isinstance(t, tuple) else (t, 'clamp')
+        b = io.BytesIO(); im.save(b, 'PNG', optimize=True); ivs.append(push(b.getvalue())); wraps.append(wrap)
     gltf = {
         'asset': {'version': '2.0', 'generator': generator},
         'scene': 0, 'scenes': [{'nodes': [0]}],
@@ -207,8 +246,9 @@ def write_glb(out, meshes, MAT, textures=(), generator='TechStore product builde
     }
     if ivs:
         gltf['images'] = [{'bufferView': v, 'mimeType': 'image/png'} for v in ivs]
-        gltf['samplers'] = [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071}]
-        gltf['textures'] = [{'source': i, 'sampler': 0} for i in range(len(ivs))]
+        gltf['samplers'] = [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071},
+                            {'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}]
+        gltf['textures'] = [{'source': i, 'sampler': 1 if w == 'repeat' else 0} for i, w in enumerate(wraps)]
     while len(binbuf) % 4: binbuf.append(0)
     gltf['buffers'][0]['byteLength'] = len(binbuf)
     js = json.dumps(gltf, separators=(',', ':')).encode()

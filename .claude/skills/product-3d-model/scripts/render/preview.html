@@ -9,7 +9,8 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const q=new URLSearchParams(location.search);
 const W=+(q.get('w')||600),H=+(q.get('h')||800);
 const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
-r.setSize(W,H);r.toneMapping=THREE.ACESFilmicToneMapping;r.outputColorSpace=THREE.SRGBColorSpace;
+// match the Mini App's <model-viewer>: neutral tone mapping, exposure 1.05, 'neutral' room environment
+r.setSize(W,H);r.toneMapping=THREE[q.get('tm')||'NeutralToneMapping'];r.toneMappingExposure=+(q.get('exp')||1.05);r.outputColorSpace=THREE.SRGBColorSpace;
 document.body.appendChild(r.domElement);
 const s=new THREE.Scene();s.background=new THREE.Color(0xeef0f3);
 s.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),0.04).texture;

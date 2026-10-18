@@ -1,0 +1,229 @@
+"""iPhone 18 Pro Max (blue) — built from the owner's 6-view sheet (1536x1024).
+
+Outer size assumed from iPhone 17 Pro Max (163.4 x 78.0 x 8.75 mm): the sheet is a stylised
+render (its phone is ~11% wider than real), so X positions use 78.0/320 = 0.2438 mm/px and
+Y positions 163.4/604 = 0.2705 mm/px, measured from the back view (body x 616..935, y 21..625).
+Details (stacked lenses, brushed frame, polished lips, button gaps, matte back) follow the owner's
+second sheet with close-ups. Colours calibrated with the Neutral-tone-mapped preview.
+
+  python3 build.py iphone18promax.glb
+"""
+import os, sys
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'scripts'))
+from glbkit import *          # noqa: E402,F403
+from svg_mask import rasterise  # noqa: E402
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else 'iphone18promax.glb'
+
+# Apple logo: Simple Icons "apple" path (CC0), 24x24 viewBox
+APPLE = ("M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 "
+         "1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 "
+         "3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559"
+         "-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052"
+         "-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701")
+
+# ---------------- body (mm, Y up, screen faces +Z) ----------------
+# ---------------- body (mm, Y up, screen faces +Z) ----------------
+W, H, T = 78.0, 163.4, 8.75
+hw, hh, ht = W / 2, H / 2, T / 2
+R = 11.5          # corner radius: fitted 45 px on the back view
+meshes = {}
+
+frame = Mesh()    # brushed side band (normal map lines run around the perimeter)
+rounded_slab(frame, hw, hh, R, -ht + 0.25, ht - 0.25, 1.0, 1.0, steps=12)
+meshes['Frame'] = (frame, 'frame')
+
+
+def annulus(mesh, r_out, r_in, z, up, cx=0.0, cy=0.0, ho=None, hi=None):
+    """Flat ring between two rounded rects (polished chamfer lips, button gaps)."""
+    ho = ho or (hw - (R - r_out), hh - (R - r_out))
+    a = rr_ring(ho[0], ho[1], r_out, z, cx, cy); b = rr_ring(hi[0], hi[1], r_in, z, cx, cy)
+    strip(mesh, [a, b], np.array([cx, cy, z - up * 10.0]))
+
+
+# polished chamfer lips where the frame meets the front / back glass (the bright edge lines)
+lips = Mesh()
+for zz, up in ((ht - 0.24, 1), (-ht + 0.24, -1)):
+    a = rr_ring(hw - 0.08, hh - 0.08, R - 0.08, zz); b = rr_ring(hw - 0.62, hh - 0.62, R - 0.62, zz + up * 0.06)
+    strip(lips, [a, b], np.array([0, 0, zz - up * 10.0]))
+meshes['Polished lips'] = (lips, 'polished')
+
+front = Mesh()
+rounded_slab(front, hw - 0.6, hh - 0.6, R - 0.6, ht - 0.6, ht + 0.12, 0.05, 0.5, steps=8)
+meshes['Front glass'] = (front, 'black_glass')
+
+sw, sh, sr, sz = hw - 3.7, hh - 3.8, R - 3.4, ht + 0.24
+scr = Mesh()
+cap(scr, rr_ring(sw, sh, sr, sz, k=24), 1,
+    uvfn=lambda P: np.stack([(P[:, 0] + sw) / (2 * sw), 1 - (P[:, 1] + sh) / (2 * sh)], 1))
+meshes['Display'] = (scr, 'screen')
+
+back = Mesh()      # matte (frosted) glass
+rounded_slab(back, hw - 0.6, hh - 0.6, R - 0.6, -ht - 0.12, -ht + 0.6, 0.5, 0.05, steps=8)
+meshes['Back glass'] = (back, 'back_glass')
+
+logo = Mesh()
+decal(logo, 0.0, -0.8, 17.9, 22.0, -ht - 0.15, facing=-1)
+meshes['Logo'] = (logo, 'logo')
+
+# ---------------- camera plateau: full-width bar, back view x 633..917, y 35..192 px ----------------
+pcx, pcy, pw, ph, pr = 0.0, 56.65, 34.6, 21.25, 7.7
+plate = Mesh()
+rounded_slab(plate, pw, ph, pr, -ht - 1.9, -ht - 0.05, 0.95, 0.1, steps=12, cx=pcx, cy=pcy)
+meshes['Camera plateau'] = (plate, 'plateau')
+zb = -ht - 1.9  # plateau surface
+
+# lenses: stacked rings as in the "Kamera linzalari" / "Kamera bo'rtmasi" close-ups
+L_ring, L_step, L_black, L_grey, L_barrel, L_coat, L_center, L_glass = (Mesh() for _ in range(8))
+for (cx, cy) in [(23.7, 67.5), (5.4, 57.6), (23.7, 46.8)]:
+    lathe(L_ring, [(8.8, zb + 0.05), (8.8, zb - 1.05), (8.72, zb - 1.38), (8.5, zb - 1.58), (8.15, zb - 1.66),
+                   (7.6, zb - 1.66), (7.45, zb - 1.6)], cx, cy, segs=128)
+    lathe(L_step, [(7.45, zb - 1.6), (7.35, zb - 1.42), (7.25, zb - 1.36)], cx, cy, segs=128)
+    lathe(L_black, [(7.25, zb - 1.36), (6.9, zb - 1.3), (6.45, zb - 1.24)], cx, cy, segs=128)
+    lathe(L_grey, [(6.45, zb - 1.24), (6.2, zb - 1.2), (5.85, zb - 1.12)], cx, cy, segs=128)
+    lathe(L_black, [(5.85, zb - 1.12), (4.8, zb - 0.98), (3.7, zb - 0.84), (3.25, zb - 0.78)], cx, cy, segs=128)
+    lathe(L_barrel, [(3.25, zb - 0.78), (3.1, zb - 0.7), (2.95, zb - 0.66)], cx, cy, segs=96)
+    lathe(L_coat, [(2.95, zb - 0.66), (2.3, zb - 0.76), (1.5, zb - 0.83), (1.05, zb - 0.86)], cx, cy, segs=96)
+    lathe(L_center, [(1.05, zb - 0.86), (0.6, zb - 0.92), (0.01, zb - 0.94)], cx, cy, segs=64)
+    lathe(L_glass, [(7.5, zb - 1.38), (5.0, zb - 1.47), (2.0, zb - 1.51), (0.01, zb - 1.52)], cx, cy, segs=128)
+meshes['Lens rings'] = (L_ring, 'polished')
+meshes['Lens ring step'] = (L_step, 'dark_metal')
+meshes['Lens black glass'] = (L_black, 'lens_black')
+meshes['Lens inner ring'] = (L_grey, 'lens_grey')
+meshes['Lens barrel'] = (L_barrel, 'dark_metal')
+meshes['Lens element'] = (L_coat, 'lens_coat')
+meshes['Lens centre'] = (L_center, 'lens_center')
+meshes['Lens sapphire'] = (L_glass, 'sapphire')
+
+# flash: frosted diffuser with a warm LED in the middle; LiDAR: glossy black glass
+fx, fy = -24.7, 68.9
+flash = Mesh()
+lathe(flash, [(3.4, zb + 0.02), (3.4, zb - 0.2), (3.25, zb - 0.3), (1.2, zb - 0.34), (1.0, zb - 0.34)], fx, fy)
+meshes['Flash diffuser'] = (flash, 'flash')
+led = Mesh()
+lathe(led, [(1.0, zb - 0.34), (0.5, zb - 0.36), (0.01, zb - 0.37)], fx, fy, segs=48)
+meshes['Flash LED'] = (led, 'led')
+lidar = Mesh()
+lathe(lidar, [(3.6, zb + 0.02), (3.6, zb - 0.18), (3.4, zb - 0.28), (0.01, zb - 0.31)], -24.7, 45.3)
+meshes['LiDAR'] = (lidar, 'lidar')
+mic = Mesh()
+cap(mic, rr_ring(0.6, 0.6, 0.6, zb - 0.02, -24.7, 57.2, k=8), -1)
+meshes['Mic hole'] = (mic, 'hole')
+
+# ---------------- side buttons with a dark gap line around each ----------------
+gaps = Mesh()
+
+
+def side_button(name, side, y0, y1, h=2.6, d=0.8):
+    L = (y1 - y0) / 2
+    m = Mesh()
+    rounded_slab(m, h / 2, L, h / 2 - 0.05, 0, d, 0.05, 0.38, steps=6)
+    M, t = (TO_NEG_X if side < 0 else TO_POS_X), np.array([side * (hw - 0.2), (y0 + y1) / 2, 0])
+    transform(m, M, t)
+    meshes[name] = (m, 'frame_btn')
+    g = Mesh()
+    cap(g, rr_ring(h / 2 + 0.16, L + 0.16, h / 2 + 0.12, 0, k=8), 1)
+    transform(g, M, np.array([side * (hw + 0.015), (y0 + y1) / 2, 0]))
+    gaps.merge(g)
+
+
+side_button('Action button', -1, 46.0, 53.3)
+side_button('Volume up', -1, 27.3, 40.0)
+side_button('Volume down', -1, 11.9, 24.1)
+side_button('Side button', 1, 13.8, 34.9)
+
+# SIM tray (lower right): flush panel, gap outline, pin hole near its top
+tray = Mesh()
+rounded_slab(tray, 1.45, 12.15, 1.4, 0, 0.06, 0.02, 0.04, steps=4)
+transform(tray, TO_POS_X, np.array([hw + 0.02, -37.05, 0]))
+meshes['SIM tray'] = (tray, 'frame_btn')
+g = Mesh(); cap(g, rr_ring(1.6, 12.3, 1.55, 0, k=8), 1)
+transform(g, TO_POS_X, np.array([hw + 0.015, -37.05, 0])); gaps.merge(g)
+meshes['Button gaps'] = (gaps, 'gap')
+pin = Mesh()
+cap(pin, rr_ring(0.35, 0.35, 0.35, 0, 0, -27.0, k=6), 1)
+transform(pin, TO_POS_X, np.array([hw + 0.1, 0, 0]))
+meshes['SIM pin hole'] = (pin, 'hole')
+
+# antenna bands (side view lines at y 63.7 / -73.6 mm, top / bottom near the corners)
+ant = Mesh()
+band = ht - 1.35
+for side in (-1, 1):
+    for y in (63.7, -73.6):
+        m = Mesh(); cap(m, rr_ring(band, 0.45, 0.01, 0, 0, y, k=1), 1)
+        transform(m, TO_NEG_X if side < 0 else TO_POS_X, np.array([side * (hw + 0.02), 0, 0]))
+        ant.merge(m)
+for x in (-26.5, 26.5):
+    for top in (False, True):
+        m = Mesh(); cap(m, rr_ring(0.45, band, 0.01, 0, x, 0, k=1), 1 if top else -1)
+        transform(m, SWAP_YZ, np.array([0, (hh + 0.02) if top else (-hh - 0.02), 0]))
+        ant.merge(m)
+meshes['Antenna bands'] = (ant, 'antenna')
+
+# ---------------- top mic; bottom: 4 + 4 speaker holes, screws, USB-C (detail close-up) ----------------
+topmic = Mesh()
+cap(topmic, rr_ring(0.45, 0.45, 0.45, 0, -21.7, 0, k=6), 1)
+transform(topmic, SWAP_YZ, np.array([0, hh + 0.05, 0]))
+meshes['Top mic'] = (topmic, 'hole')
+usb = Mesh()
+cap(usb, rr_ring(4.55, 1.6, 1.55, 0, k=10), -1)
+transform(usb, SWAP_YZ, np.array([0, -hh - 0.03, 0]))
+meshes['USB-C port'] = (usb, 'hole')
+usb_rim = Mesh()
+a = rr_ring(4.85, 1.9, 1.85, 0, k=10); b = rr_ring(4.55, 1.6, 1.55, 0, k=10)
+strip(usb_rim, [a, b], np.array([0, 0, 10.0]))
+transform(usb_rim, SWAP_YZ, np.array([0, -hh - 0.02, 0]))
+meshes['USB-C rim'] = (usb_rim, 'polished')
+tongue = Mesh()
+cap(tongue, rr_ring(3.2, 0.35, 0.3, 0, k=4), -1)
+transform(tongue, SWAP_YZ, np.array([0, -hh - 0.05, 0]))
+meshes['USB-C tongue'] = (tongue, 'port_inner')
+holes, screws = Mesh(), Mesh()
+for x in [14.6, 17.1, 19.6, 22.1]:
+    for sx in (-1, 1):
+        cap(holes, rr_ring(0.6, 0.6, 0.6, 0, sx * x, 0, k=8), -1)
+for x in (-8.6, 8.6):
+    cap(holes, rr_ring(0.22, 0.22, 0.22, 0.0, x, 0, k=4), -1)
+    cap(screws, rr_ring(0.6, 0.6, 0.6, 0.0, x, 0, k=8), -1)
+transform(holes, SWAP_YZ, np.array([0, -hh - 0.05, 0]))
+transform(screws, SWAP_YZ, np.array([0, -hh - 0.03, 0]))
+meshes['Speaker holes'] = (holes, 'hole')
+meshes['Screws'] = (screws, 'screw')
+
+# ---------------- materials (linear; colours calibrated with calibrate.py) ----------------
+# textures: 0 screen, 1 logo mask, 2 brushed normal map, 3 frost normal map
+MAT = {
+    'frame':        dict(c=[0.574, 0.784, 1.0], m=0.3, r=0.33, normal=2, nscale=0.6, uvs=1.0),
+    'frame_btn':    dict(c=[0.574, 0.784, 1.0], m=0.3, r=0.3, normal=2, nscale=0.4, uvs=1.0),
+    'polished':     dict(c=[0.62, 0.74, 0.9], m=1.0, r=0.12),
+    'black_glass':  dict(c=[0.006, 0.006, 0.007], m=0.0, r=0.04),
+    'screen':       dict(c=[1, 1, 1], m=0.0, r=0.08, tex=0, emissive=True),
+    'back_glass':   dict(c=[0.59, 0.8, 1.0], m=0.0, r=0.55, normal=3, nscale=0.35, uvs=2.0),
+    'logo':         dict(c=[0.2978, 0.4429, 0.6387], m=0.0, r=0.2, tex=1, mask=True),
+    'plateau':      dict(c=[0.59, 0.8, 1.0], m=0.0, r=0.3, normal=3, nscale=0.2, uvs=2.0),
+    'dark_metal':   dict(c=[0.05, 0.06, 0.08], m=1.0, r=0.3),
+    'lens_black':   dict(c=[0.004, 0.004, 0.005], m=0.2, r=0.18),
+    'lens_grey':    dict(c=[0.05, 0.055, 0.065], m=0.7, r=0.25),
+    'lens_coat':    dict(c=[0.02, 0.06, 0.3], m=1.0, r=0.06),
+    'lens_center':  dict(c=[0.05, 0.07, 0.12], m=1.0, r=0.05),
+    'sapphire':     dict(c=[0.02, 0.02, 0.03, 0.22], m=0.0, r=0.0, blend=True),
+    'flash':        dict(c=[0.85, 0.85, 0.82], m=0.0, r=0.5, normal=3, nscale=0.5, uvs=6.0),
+    'led':          dict(c=[0.95, 0.75, 0.35], m=0.0, r=0.3),
+    'lidar':        dict(c=[0.006, 0.006, 0.008], m=0.0, r=0.04),
+    'antenna':      dict(c=[0.33, 0.45, 0.58], m=0.3, r=0.45),
+    'gap':          dict(c=[0.06, 0.08, 0.11], m=0.0, r=0.7),
+    'hole':         dict(c=[0.008, 0.008, 0.008], m=0.0, r=0.9),
+    'port_inner':   dict(c=[0.08, 0.08, 0.08], m=0.5, r=0.5),
+    'screw':        dict(c=[0.4519, 0.5702, 0.8713], m=1.0, r=0.4),
+}
+
+# ---------------- textures ----------------
+screen = Image.open(os.path.join(HERE, 'screen.png')).convert('RGB')
+mask = rasterise(APPLE, 1300).resize((1024, 1257), Image.LANCZOS)
+logo_tex = Image.merge('RGBA', [Image.new('L', mask.size, 255)] * 3 + [mask])
+write_glb(OUT, meshes, MAT, [screen, logo_tex, (brushed_normal_map(), 'repeat'), (frost_normal_map(), 'repeat')],
+          root_name='iPhone 18 Pro Max')

@@ -1,7 +1,8 @@
 """iPhone 16 Pro (Desert Titanium) — the reference example for this skill.
 
 Every position / size below was measured from a 4-view reference sheet (front, back,
-both sides, bottom) at ~0.344 mm per pixel; colours were matched with calibrate.py.
+both sides, bottom) at ~0.344 mm per pixel; colours were matched with calibrate.py
+(under the earlier ACES preview; re-run calibrate.py if exact colours matter).
 
   python3 build.py iphone16pro.glb
 """
