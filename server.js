@@ -2891,6 +2891,42 @@ async function autoPostNewProduct(pid, { manual = false } = {}) {
   } else if (!manual) tellAdmins(`📢 "${plainText(p.name)}" kanalga avtomatik joylanmadi: ${r.error}`);
   return r;
 }
+// ===== AI BILAN TO'LDIRISH: rasm(lar) + matn (masalan kanal posti) → mahsulot maydonlari (Gemini, bepul) =====
+app.post('/api/admin/products/ai-fill', apiRateLimiter, verifyAdmin, async (req, res) => {
+  try {
+    const text = String(req.body?.text || '').slice(0, 3000);
+    const imgs = (Array.isArray(req.body?.images) ? req.body.images : []).filter(x => typeof x === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(x)).slice(0, 3);
+    if (!text.trim() && !imgs.length) return res.status(400).json({ error: "Rasm yuklang yoki mahsulot haqida matn yozing" });
+    const types = PRODUCT_TYPES.TYPES.map(t => `${t.key} (${t.cat}: ${t.specs.map(x => x[0]).join(', ')})`).join('\n');
+    const parts = imgs.map(d => ({ inline_data: { mime_type: d.slice(5, d.indexOf(';')), data: d.slice(d.indexOf(',') + 1) } }));
+    parts.push({ text:
+      `Sen internet-do'kon uchun mahsulot kartochkasini to'ldirasan. Quyida mahsulot rasmi va/yoki sotuvchi yozgan matn (masalan Telegram kanal posti) bor.\n` +
+      (text ? `MATN:\n"""${text}"""\n\n` : '') +
+      `Qoidalar:\n- Faqat rasm va matnda BOR ma'lumotni yoz. Bilmagan xususiyatni o'ylab topma (bo'sh qoldir).\n` +
+      `- Narx: matndagi so'mdagi narx butun son ("8.500.000" → 8500000, "8.5 mln" → 8500000). Narx yo'q yoki dollarda bo'lsa — null.\n` +
+      `- Telefon raqamlar, "ta fikr", ko'rishlar soni kabi narsalarni e'tiborsiz qoldir.\n` +
+      `- Ishlatilgan (b/u) belgilari bo'lsa (zaryad sikllari, "ishlatilgan", holati) — tavsifda aniq ayt.\n` +
+      `- Tavsif: o'zbek tilida (lotin), 1-3 jumla, jozibali, faqat haqiqiy faktlar.\n` +
+      `- Xususiyat nomlari tanlangan tur ro'yxatidagi nomlardan bo'lsin (iloji bo'lsa), qiymatlar qisqa: "RTX 3050 6GB", "16GB DDR5".\n` +
+      `- category quyidagilardan biri: ${CATEGORY_ENUM.join(', ')}.\n- type quyidagi kalitlardan biri (yoki null):\n${types}\n\n` +
+      `Faqat JSON qaytar: {"name": "to'liq model nomi", "brand": "", "price": son|null, "discount": 0, "category": "", "type": ""|null, ` +
+      `"specs": [["nomi","qiymati"]], "desc": "", "stock": son|null, "used": true|false}` });
+    const r = await assistant.geminiGenerate(parts, { json: true });
+    if (!r || r.error) return res.status(503).json({ error: r && r.error === 'no_key' ? "Gemini kaliti ulanmagan: Yordamchi admin sozlamalarida Gemini API kalitini kiriting (bepul)" : "AI hozir band, birozdan keyin qayta urinib ko'ring" });
+    let d; try { d = JSON.parse(String(r.text).replace(/^```(?:json)?|```$/gm, '').trim()); } catch (_) { return res.status(502).json({ error: "AI javobini tushunib bo'lmadi, qayta urinib ko'ring" }); }
+    const cat = CATEGORY_ENUM.includes(d.category) ? d.category : null;
+    const t = d.type && PRODUCT_TYPES.typeOf(String(d.type));
+    const out = {
+      name: String(d.name || '').slice(0, 120), brand: String(d.brand || '').slice(0, 60),
+      price: Number.isFinite(Number(d.price)) && Number(d.price) > 1000 ? Math.round(Number(d.price)) : null,
+      discount: Math.max(0, Math.min(90, parseInt(d.discount) || 0)),
+      category: cat || (t ? t.cat : null), type: t && (!cat || t.cat === cat) ? t.key : null,
+      specs: (Array.isArray(d.specs) ? d.specs : []).filter(x => Array.isArray(x) && x[0] && x[1]).slice(0, 10).map(x => [String(x[0]).slice(0, 40), String(x[1]).slice(0, 80)]),
+      desc: String(d.desc || '').slice(0, 600), stock: Number.isInteger(d.stock) && d.stock >= 0 ? d.stock : null, used: !!d.used,
+    };
+    res.json(out);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 app.post('/api/admin/products/:pid/post-channel', apiRateLimiter, verifyAdmin, async (req, res) => {
   try {
     const r = await autoPostNewProduct(req.params.pid, { manual: true });

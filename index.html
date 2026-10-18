@@ -2607,6 +2607,17 @@ button:active, .tab-btn:active, .cat-chip:active, .filter-btn:active, .back-btn:
 .cmp-foot { margin-top: 12px; }
 .cmp-foot .ot-btn { width: 100%; }
 #ordersHistory .screen-header { position: relative; }
+.ai-fill { margin: 4px 0 18px; padding: 14px; border-radius: 18px; background: linear-gradient(135deg, rgba(89,168,255,.14), rgba(176,92,246,.14), rgba(244,92,198,.12)); border: 1px solid rgba(167,139,250,.35); }
+.ai-fill-head { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.ai-fill-head b { display: block; font-size: 15px; } .ai-fill-head small { font-size: 11.5px; color: var(--text2); line-height: 1.35; display: block; margin-top: 2px; }
+.ai-fill-badge { flex-shrink: 0; padding: 6px 10px; border-radius: 10px; font-weight: 800; font-size: 13px; background: linear-gradient(135deg,#59a8ff,#a78bfa,#f472b6); color: #fff; }
+.ai-fill textarea { resize: vertical; min-height: 74px; font-size: 13.5px; line-height: 1.4; }
+.ai-fill-row { display: flex; gap: 8px; margin-top: 10px; }
+.ai-fill-photo { flex: 1; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; font: 700 14px 'Manrope', sans-serif; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.ai-fill-btn { flex: 1.4; height: 44px; border-radius: 12px; border: none; background: linear-gradient(135deg,#59a8ff,#7b6cff,#b05cf6); color: #fff; font: 800 15px 'Manrope', sans-serif; cursor: pointer; box-shadow: 0 6px 18px rgba(123,108,255,.4); }
+.ai-fill-btn:disabled { opacity: .7; }
+.ai-filled { animation: aiFlash 1.2s ease; }
+@keyframes aiFlash { 0% { box-shadow: 0 0 0 0 rgba(167,139,250,.0); } 30% { box-shadow: 0 0 0 3px rgba(167,139,250,.7); } 100% { box-shadow: 0 0 0 0 rgba(167,139,250,0); } }
 .oh-sum { display: grid; grid-template-columns: 1fr 1.55fr 1fr; gap: 8px; margin: 0 20px 12px; }
 .oh-sum > div { position: relative; overflow: hidden; padding: 11px 10px; min-width: 0; border-radius: 16px; background: linear-gradient(160deg, rgba(124,92,255,.16), rgba(255,255,255,.03)); border: 1px solid rgba(167,139,250,.16); }
 .oh-sum > div::after { content: ''; position: absolute; right: -18px; top: -18px; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, rgba(167,139,250,.28), transparent 70%); }
@@ -5444,6 +5455,14 @@ input, textarea, select, button { font-family: inherit; }
     <div class="modal-sheet">
       <div class="modal-handle"></div>
       <div class="modal-title" id="addModalTitle"><i class="ti ti-circle-plus" style="color:var(--accent);margin-right:8px;font-size:22px;vertical-align:middle"></i>Yangi mahsulot</div>
+      <div class="ai-fill" id="aiFillBox">
+        <div class="ai-fill-head"><span class="ai-fill-badge">✨ AI</span><div><b>Avtomatik to'ldirish</b><small>Rasm yuklang va/yoki kanal postini qo'ying — qolganini AI to'ldiradi</small></div></div>
+        <textarea class="form-input" id="aiFillText" rows="3" placeholder="Masalan: Asus Tuf Dash F15, i5-12450H, RTX 3050 4GB, 8GB DDR5, 512GB NVMe, 165Hz. Narxi 6.000.000"></textarea>
+        <div class="ai-fill-row">
+          <button type="button" class="ai-fill-photo" onclick="document.getElementById('prodImgInput').click()"><i class="ti ti-photo"></i> Rasm <span id="aiFillPhotoN"></span></button>
+          <button type="button" class="ai-fill-btn" id="aiFillBtn" onclick="aiFillProduct()">✨ To'ldirish</button>
+        </div>
+      </div>
       <div class="form-group"><label class="form-label"><i class="ti ti-tag" style="color:var(--accent);margin-right:6px"></i>Mahsulot nomi</label><input class="form-input" placeholder="masalan: iPhone 15 Pro" id="prodName"></div>
       <div class="form-group"><label class="form-label"><i class="ti ti-building-store" style="color:var(--accent);margin-right:6px"></i>Brend</label><input class="form-input" placeholder="masalan: Apple" id="prodBrand"></div>
       <div class="form-row">
@@ -8375,11 +8394,49 @@ async function addImagesTo(list, input, gridId, countId, removeCb) {
   renderImgGrid(list, gridId, countId, removeCb);
   if (bad) showToast(`${bad} ta rasmni o'qib bo'lmadi. Rasmni JPG/PNG qilib yuboring (iPhone: Sozlamalar → Kamera → Formatlar → "Eng mos")`, '⚠️', 'var(--orange)');
 }
-function addProductImages(input) { addImagesTo(newProdImages, input, 'addImgGrid', 'addImgCount', 'removeNewImg'); }
+function addProductImages(input) { addImagesTo(newProdImages, input, 'addImgGrid', 'addImgCount', 'removeNewImg').then(updateAiPhotoN); }
+function updateAiPhotoN() { const el = document.getElementById('aiFillPhotoN'); if (el) el.textContent = newProdImages.length ? `(${newProdImages.length})` : ''; }
+
+// ✨ AI bilan to'ldirish: rasm(lar) + matn → nomi, brendi, narxi, kategoriya, turi, xususiyatlar, tavsif
+async function aiFillProduct() {
+  const btn = document.getElementById('aiFillBtn');
+  const text = document.getElementById('aiFillText').value.trim();
+  if (!text && !newProdImages.length) { showToast("Avval rasm yuklang yoki mahsulot haqida yozing", '✨', 'var(--accent)'); return; }
+  btn.disabled = true; const old = btn.textContent; btn.textContent = '⏳ AI o\'qiyapti…';
+  try {
+    const res = await fetch('/api/admin/products/ai-fill', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' },
+      body: JSON.stringify({ text, images: newProdImages.slice(0, 3) }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Xatolik');
+    const setv = (id, v) => { const el = document.getElementById(id); if (el && v !== null && v !== undefined && v !== '') { el.value = v; el.classList.remove('ai-filled'); void el.offsetWidth; el.classList.add('ai-filled'); } };
+    setv('prodName', d.name); setv('prodBrand', d.brand); setv('prodPrice', d.price); setv('prodQty', d.stock);
+    if (d.discount) setv('prodDiscount', d.discount);
+    setv('prodDesc', d.desc);
+    if (d.category) selectCatOption('prodCatSelect', d.category);
+    if (d.type) selectTypeOption(d.type);
+    // Xususiyatlar: tur maydonlariga nomi bo'yicha, qolganlari — qo'shimcha qator
+    const norm = x => String(x).toLowerCase().replace(/[^a-z0-9а-яё]/gi, '');
+    const rows = [...document.querySelectorAll('#prodSpecsFields input[data-spec-key]')];
+    const extra = [];
+    (d.specs || []).forEach(([k, v]) => {
+      const inp = rows.find(i => { const l = norm(i.closest('div[style]').querySelector('div').textContent); return l && (l === norm(k) || l.includes(norm(k)) || norm(k).includes(l)); });
+      if (inp && !inp.value) { inp.value = v; inp.classList.add('ai-filled'); } else if (!inp) extra.push([k, v]);
+    });
+    const box = document.getElementById('prodSpecsFields');
+    extra.forEach(([k, v], i) => {
+      box.insertAdjacentHTML('beforeend', `<div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.04);border:1px solid var(--glass-border);border-radius:12px;padding:8px 12px">
+        <div style="font-size:11px;color:var(--text2);font-weight:600;min-width:110px;letter-spacing:0.3px">${escHtml(k)}</div>
+        <input class="form-input ai-filled" data-spec-key="ai${i}" value="${escHtml(v)}" style="flex:1;padding:6px 10px;font-size:13px;border-radius:9px;border:1px solid rgba(255,255,255,0.08)"></div>`);
+    });
+    showToast(d.price ? "AI to'ldirdi — tekshirib, Saqlash'ni bosing ✓" : "AI to'ldirdi. Narxni kiriting va Saqlash'ni bosing", '✨', 'var(--green)');
+    if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); }
+  btn.disabled = false; btn.textContent = old;
+}
 
 function removeNewImg(i) {
   newProdImages.splice(i, 1);
-  renderImgGrid(newProdImages, 'addImgGrid', 'addImgCount', 'removeNewImg');
+  renderImgGrid(newProdImages, 'addImgGrid', 'addImgCount', 'removeNewImg'); updateAiPhotoN();
 }
 
 function addEditImages(input) { addImagesTo(editProdImages, input, 'editImgGrid', 'editImgCount', 'removeEditImg'); }
@@ -8402,6 +8459,7 @@ function openAddModal() {
   // Default kategoriya Telefonlar — specs render
   renderCatOptions();
   selectCatOption('prodCatSelect', 'Telefonlar');
+  const aft = document.getElementById('aiFillText'); if (aft) aft.value = ''; updateAiPhotoN();
   openModal('addModal');
 }
 function closeAddModal(){closeModal('addModal')}
