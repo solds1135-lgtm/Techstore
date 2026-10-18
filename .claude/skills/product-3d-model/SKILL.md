@@ -31,11 +31,23 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
    - Ask for (or find) a clean product sheet: front, back, both sides and bottom, ideally on white.
    - One multi-view image like Apple's product sheet is perfect. The screen wallpaper image is optional.
    - Never invent details you cannot see. Ask instead (the owner's rule: no fabricated data).
-2. **Measure.**
+2. **Measure — study EVERY part of the sheet before building.** The owner wants a 1:1 copy ("1ga1 kopiya"). Measuring only the obvious parts cost several rounds.
    - Take the real outer size (W×H×T in mm) from the spec sheet and derive mm per pixel from the photo.
-   - Crop and zoom each area (camera block, buttons, ports) with PIL and read pixel positions.
+     - Use separate X and Y scales when the sheet is stretched.
+     - Use each view's own scale: side, top and bottom views are drawn at different scales.
+   - Make a gridded zoom of every view: front top, back top, back bottom, each side, top, bottom. Draw red lines every 10 px (5 px for small views) with PIL, ×3–5 upscale, then read coordinates off the grid.
+   - Measure:
+     - outer edges;
+     - corner radii, for the body and for raised blocks, both outer and inner (inner = flat top after the bevel);
+     - bevel widths;
+     - every hole, button, slot and antenna line, and how many there are;
+     - logo bbox.
+   - Find thin bands by scanning pixel rows / columns, e.g. metal rim → black border → screen on the front (`a[y, x0:x1]` printed as RGB).
+   - Find button positions by scanning the silhouette edge columns of the front/back views for runs that stick out.
+   - Use the detail close-ups for structure (lens layers, SIM tray holes, button pockets). If several views disagree, the newest sheet wins.
    - Convert to mm relative to the product centre.
    - Record every number in the build script with a comment saying where it came from.
+   - Before delivering, render the SAME framing as each sheet crop and look at them side by side with `compare.py`. Do this for the plateau, the front top, the lens, the buttons, the SIM tray, the top and the bottom.
 3. **Build.**
    - Copy `examples/iphone16pro/build.py` as a template.
    - Keep the conventions: mm units, Y up, front +Z, back −Z. `write_glb` scales to metres.

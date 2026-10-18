@@ -43,16 +43,17 @@ def annulus(mesh, r_out, r_in, z, up, cx=0.0, cy=0.0, ho=None, hi=None):
 
 # polished chamfer lips where the frame meets the front / back glass (the bright edge lines)
 lips = Mesh()
-for zz, up in ((ht - 0.24, 1), (-ht + 0.24, -1)):
-    a = rr_ring(hw - 0.08, hh - 0.08, R - 0.08, zz); b = rr_ring(hw - 0.62, hh - 0.62, R - 0.62, zz + up * 0.06)
+FG = 1.1   # metal visible around the front glass (3 px on the 2nd sheet)
+for zz, up, inset in ((ht - 0.24, 1, FG + 0.02), (-ht + 0.24, -1, 0.62)):
+    a = rr_ring(hw - 0.08, hh - 0.08, R - 0.08, zz); b = rr_ring(hw - inset, hh - inset, R - inset, zz + up * 0.06)
     strip(lips, [a, b], np.array([0, 0, zz - up * 10.0]))
-meshes['Polished lips'] = (lips, 'polished')
+meshes['Polished lips'] = (lips, 'lip_blue')   # front view shows light-blue metal, not silver
 
 front = Mesh()
-rounded_slab(front, hw - 0.6, hh - 0.6, R - 0.6, ht - 0.6, ht + 0.12, 0.05, 0.5, steps=8)
+rounded_slab(front, hw - FG, hh - FG, R - FG, ht - 0.6, ht + 0.12, 0.05, 0.45, steps=8)
 meshes['Front glass'] = (front, 'black_glass')
 
-sw, sh, sr, sz = hw - 1.95, hh - 2.0, R - 1.8, ht + 0.24   # ~1.4 mm black border
+sw, sh, sr, sz = hw - 3.3, hh - 3.45, R - 3.0, ht + 0.24   # 1.1 mm metal + 2.2 mm black, as on the sheet
 scr = Mesh()
 cap(scr, rr_ring(sw, sh, sr, sz, k=24), 1,
     uvfn=lambda P: np.stack([(P[:, 0] + sw) / (2 * sw), 1 - (P[:, 1] + sh) / (2 * sh)], 1))
@@ -63,13 +64,13 @@ rounded_slab(back, hw - 0.6, hh - 0.6, R - 0.6, -ht - 0.12, -ht + 0.6, 0.5, 0.05
 meshes['Back glass'] = (back, 'back_glass')
 
 logo = Mesh()
-decal(logo, 0.0, -0.8, 17.9, 22.0, -ht - 0.24, facing=-1)
+decal(logo, 0.3, -3.1, 18.2, 22.4, -ht - 0.24, facing=-1)   # 2nd sheet x 350..398, y 212..271 px
 meshes['Logo'] = (logo, 'logo')
 
 # ---------------- camera plateau: full-width bar, back view x 633..917, y 35..192 px ----------------
-pcx, pcy, pw, ph, pr = 0.0, 57.1, 34.15, 22.3, 6.8   # 2nd sheet grid: x 281..471, y 31..145 px
+pcx, pcy, pw, ph, pr = 0.0, 57.1, 34.15, 22.3, 8.5   # 2nd sheet grid: x 281..471, y 31..145 px
 plate = Mesh()
-PEW, PEH = 2.6, 1.6   # wide soft pillow bevel (7 px on the 2nd sheet): glossy, catches a bright rim highlight
+PEW, PEH = 2.7, 1.6   # wide soft pillow bevel (7 px on the 2nd sheet): glossy, catches a bright rim highlight
 rounded_slab(plate, pw, ph, pr, -ht - 1.9, -ht - 0.05, (PEW, PEH), 0.12, steps=16, cx=pcx, cy=pcy, caps=(False, False))
 meshes['Camera plateau rim'] = (plate, 'plateau_rim')
 plate_top = Mesh()
@@ -89,9 +90,9 @@ meshes['Plateau groove'] = (groove, 'groove')
 L_ring, L_step, L_black, L_grey, L_barrel, L_coat, L_center, L_glass = (Mesh() for _ in range(8))
 for (cx, cy) in [(23.5, 67.3), (5.2, 57.9), (23.5, 46.1)]:
     lathe(L_ring, [(8.8, zb + 0.05), (8.8, zb - 1.05), (8.72, zb - 1.38), (8.5, zb - 1.58), (8.15, zb - 1.66),
-                   (7.6, zb - 1.66), (7.45, zb - 1.6)], cx, cy, segs=128)
-    lathe(L_step, [(7.45, zb - 1.6), (7.35, zb - 1.42), (7.25, zb - 1.36)], cx, cy, segs=128)
-    lathe(L_black, [(7.25, zb - 1.36), (6.9, zb - 1.3), (6.45, zb - 1.24)], cx, cy, segs=128)
+                   (7.25, zb - 1.66), (7.1, zb - 1.6)], cx, cy, segs=128)
+    lathe(L_step, [(7.1, zb - 1.6), (7.0, zb - 1.42), (6.9, zb - 1.36)], cx, cy, segs=128)
+    lathe(L_black, [(6.9, zb - 1.36), (6.7, zb - 1.3), (6.45, zb - 1.24)], cx, cy, segs=128)
     lathe(L_grey, [(6.45, zb - 1.24), (6.2, zb - 1.2), (5.85, zb - 1.12)], cx, cy, segs=128)
     lathe(L_black, [(5.85, zb - 1.12), (4.8, zb - 0.98), (3.7, zb - 0.84), (3.25, zb - 0.78)], cx, cy, segs=128)
     lathe(L_barrel, [(3.25, zb - 0.78), (3.1, zb - 0.7), (2.95, zb - 0.66)], cx, cy, segs=96)
@@ -135,7 +136,7 @@ lathe(mic_rim, [(0.62, zb - 0.02), (0.55, zb - 0.06), (0.3, zb - 0.06)], -24.3, 
 meshes['Mic rim'] = (mic_rim, 'polished')
 
 # ---------------- side buttons with a dark gap line around each ----------------
-gaps, btn_ao, btn_lips = Mesh(), Mesh(), Mesh()
+gaps, btn_ao, btn_lips, sim_gap = Mesh(), Mesh(), Mesh(), Mesh()
 
 
 def side_button(name, side, y0, y1, h=2.6, d=0.8):
@@ -153,12 +154,15 @@ def side_button(name, side, y0, y1, h=2.6, d=0.8):
     pocket(M, side, h / 2, L, (y0 + y1) / 2)
 
 
-def pocket(M, side, a, b, yc):
+def pocket(M, side, a, b, yc, soft=False):
     """Shallow recess around a button: dark gap ring + soft shadow skirt on the frame."""
     g = Mesh()
     strip(g, [rr_ring(a - 0.05, b - 0.05, a - 0.1, 0, k=10), rr_ring(a + 0.18, b + 0.18, a + 0.12, 0, k=10)],
           np.array([0, 0, -10.0]))
     transform(g, M, np.array([side * (hw + 0.04), yc, 0]))
+    if soft:
+        sim_gap.merge(g)
+        return
     gaps.merge(g)
     sk = Mesh()
     strip(sk, [rr_ring(a + 0.16, b + 0.16, a + 0.1, 0, k=10), rr_ring(a + 0.55, b + 0.55, a + 0.47, 0, k=10)],
@@ -167,22 +171,25 @@ def pocket(M, side, a, b, yc):
     btn_ao.merge(sk)
 
 
-side_button('Action button', -1, 46.0, 53.3)
-side_button('Volume up', -1, 27.3, 40.0)
-side_button('Volume down', -1, 11.9, 24.1)
-side_button('Side button', 1, 13.8, 34.9)
+side_button('Action button', -1, 46.1, 53.9)
+side_button('Volume up', -1, 28.8, 41.2)
+side_button('Volume down', -1, 13.3, 25.9)
+side_button('Side button', 1, 12.5, 34.0)
 
-# SIM tray (lower right): flush panel, gap outline, pin hole near its top
+# SIM tray (right side, y -12.9..7.9 on the side view): flush panel in a shallow pocket, a hole at each end
+SY, SL = -2.5, 10.4
 tray = Mesh()
-rounded_slab(tray, 1.45, 12.15, 1.4, 0, 0.06, 0.02, 0.04, steps=4)
-transform(tray, TO_POS_X, np.array([hw + 0.02, -37.05, 0]))
+rounded_slab(tray, 1.25, SL, 1.2, 0, 0.1, 0.02, 0.08, steps=5)
+transform(tray, TO_POS_X, np.array([hw + 0.02, SY, 0]))
 meshes['SIM tray'] = (tray, 'frame_btn')
-pocket(TO_POS_X, 1, 1.45, 12.15, -37.05)
+pocket(TO_POS_X, 1, 1.25, SL, SY, soft=True)
+meshes['SIM tray outline'] = (sim_gap, 'groove')
 meshes['Button gaps'] = (gaps, 'gap')
 meshes['Button shadows'] = (btn_ao, 'ao_btn')
 meshes['Button lips'] = (btn_lips, 'polished')
 pin = Mesh()
-cap(pin, rr_ring(0.35, 0.35, 0.35, 0, 0, -27.0, k=6), 1)
+for yy in (SY + SL - 1.6, SY - SL + 1.6):
+    cap(pin, rr_ring(0.32, 0.32, 0.32, 0, 0, yy, k=6), 1)
 transform(pin, TO_POS_X, np.array([hw + 0.1, 0, 0]))
 meshes['SIM pin hole'] = (pin, 'hole')
 
@@ -190,11 +197,11 @@ meshes['SIM pin hole'] = (pin, 'hole')
 ant = Mesh()
 band = ht - 1.35
 for side in (-1, 1):
-    for y in (63.7, -73.6):
+    for y in (72.4, -65.0):
         m = Mesh(); cap(m, rr_ring(band, 0.45, 0.01, 0, 0, y, k=1), 1)
         transform(m, TO_NEG_X if side < 0 else TO_POS_X, np.array([side * (hw + 0.02), 0, 0]))
         ant.merge(m)
-for x in (-26.5, 26.5):
+for x in (-25.3, 25.3):
     for top in (False, True):
         m = Mesh(); cap(m, rr_ring(0.45, band, 0.01, 0, x, 0, k=1), 1 if top else -1)
         transform(m, SWAP_YZ, np.array([0, (hh + 0.02) if top else (-hh - 0.02), 0]))
@@ -203,27 +210,27 @@ meshes['Antenna bands'] = (ant, 'antenna')
 
 # ---------------- top mic; bottom: 4 + 4 speaker holes, screws, USB-C (detail close-up) ----------------
 topmic = Mesh()
-cap(topmic, rr_ring(0.45, 0.45, 0.45, 0, -21.7, 0, k=6), 1)
+cap(topmic, rr_ring(0.5, 0.5, 0.5, 0, -20.1, 0, k=8), 1)
 transform(topmic, SWAP_YZ, np.array([0, hh + 0.05, 0]))
 meshes['Top mic'] = (topmic, 'hole')
 usb = Mesh()
-cap(usb, rr_ring(4.55, 1.6, 1.55, 0, k=10), -1)
+UX = -1.7
+cap(usb, rr_ring(4.7, 1.5, 1.45, 0, UX, 0, k=10), -1)
 transform(usb, SWAP_YZ, np.array([0, -hh - 0.03, 0]))
 meshes['USB-C port'] = (usb, 'hole')
 usb_rim = Mesh()
-a = rr_ring(4.85, 1.9, 1.85, 0, k=10); b = rr_ring(4.55, 1.6, 1.55, 0, k=10)
+a = rr_ring(5.0, 1.8, 1.75, 0, UX, 0, k=10); b = rr_ring(4.7, 1.5, 1.45, 0, UX, 0, k=10)
 strip(usb_rim, [a, b], np.array([0, 0, 10.0]))
 transform(usb_rim, SWAP_YZ, np.array([0, -hh - 0.02, 0]))
 meshes['USB-C rim'] = (usb_rim, 'polished')
 tongue = Mesh()
-cap(tongue, rr_ring(3.2, 0.35, 0.3, 0, k=4), -1)
+cap(tongue, rr_ring(3.3, 0.35, 0.3, 0, UX, 0, k=4), -1)
 transform(tongue, SWAP_YZ, np.array([0, -hh - 0.05, 0]))
 meshes['USB-C tongue'] = (tongue, 'port_inner')
 holes, screws = Mesh(), Mesh()
-for x in [14.6, 17.1, 19.6, 22.1]:
-    for sx in (-1, 1):
-        cap(holes, rr_ring(0.6, 0.6, 0.6, 0, sx * x, 0, k=8), -1)
-for x in (-8.6, 8.6):
+for x in [-23.8, -21.0, -18.1, -15.3, 12.2, 15.1, 18.0, 20.9, 23.7]:
+    cap(holes, rr_ring(0.7, 0.7, 0.7, 0, x, 0, k=8), -1)
+for x in (-11.0, 7.6):
     cap(holes, rr_ring(0.22, 0.22, 0.22, 0.0, x, 0, k=4), -1)
     cap(screws, rr_ring(0.6, 0.6, 0.6, 0.0, x, 0, k=8), -1)
 transform(holes, SWAP_YZ, np.array([0, -hh - 0.05, 0]))
@@ -234,14 +241,15 @@ meshes['Screws'] = (screws, 'screw')
 # ---------------- materials (linear; colours calibrated with calibrate.py) ----------------
 # textures: 0 screen, 1 logo mask, 2 brushed normal, 3 frost normal, 4 flash colour, 5 flash glow, 6 shadow gradient
 MAT = {
-    'frame':        dict(c=[0.5734, 0.784, 1.0], m=0.3, r=0.33, normal=2, nscale=0.6, uvs=1.0, cc=0.5, cc_r=0.18),
-    'frame_btn':    dict(c=[0.5734, 0.784, 1.0], m=0.3, r=0.3, normal=2, nscale=0.4, uvs=1.0, cc=0.5, cc_r=0.15),
+    'frame':        dict(c=[0.5794, 0.7933, 1.0], m=0.3, r=0.33, normal=2, nscale=0.6, uvs=1.0, cc=0.5, cc_r=0.18),
+    'frame_btn':    dict(c=[0.5794, 0.7933, 1.0], m=0.3, r=0.3, normal=2, nscale=0.4, uvs=1.0, cc=0.5, cc_r=0.15),
     'polished':     dict(c=[0.7, 0.8, 0.92], m=1.0, r=0.08),
     'black_glass':  dict(c=[0.006, 0.006, 0.007], m=0.0, r=0.04),
     'screen':       dict(c=[1, 1, 1], m=0.0, r=0.08, tex=0, emissive=True),
-    'back_glass':   dict(c=[0.5931, 0.8071, 1.0], m=0.0, r=0.55, normal=3, nscale=0.35, uvs=2.0, cc=1.0, cc_r=0.18),
+    'back_glass':   dict(c=[0.5932, 0.8073, 1.0], m=0.0, r=0.55, normal=3, nscale=0.35, uvs=2.0, cc=1.0, cc_r=0.18),
     'logo':         dict(c=[0.2978, 0.4429, 0.6387], m=0.0, r=0.2, tex=1, mask=True),
-    'plateau':      dict(c=[0.5931, 0.8071, 1.0], m=0.0, r=0.3, normal=3, nscale=0.2, uvs=2.0, cc=1.0, cc_r=0.08),
+    'plateau':      dict(c=[0.5932, 0.8073, 1.0], m=0.0, r=0.3, normal=3, nscale=0.2, uvs=2.0, cc=1.0, cc_r=0.08),
+    'lip_blue':     dict(c=[0.5, 0.72, 1.0], m=0.55, r=0.16, cc=0.6, cc_r=0.08),
     'plateau_rim':  dict(c=[0.7, 0.88, 1.0], m=0.0, r=0.15, cc=1.0, cc_r=0.04, ef=[0.06, 0.08, 0.1]),
     'groove':       dict(c=[0.12, 0.17, 0.25], m=0.0, r=0.6),
     'dark_metal':   dict(c=[0.05, 0.06, 0.08], m=1.0, r=0.3),
@@ -255,11 +263,11 @@ MAT = {
     'ao_btn':       dict(c=[0, 0, 0], m=0.0, r=1.0, tex=7, blend=True, uvs=25.0),
     'ao':           dict(c=[0, 0, 0], m=0.0, r=1.0, tex=6, blend=True, uvs=5.6),
     'lidar':        dict(c=[0.006, 0.006, 0.008], m=0.0, r=0.04),
-    'antenna':      dict(c=[0.593, 0.8069, 1.0], m=0.3, r=0.45),
+    'antenna':      dict(c=[0.5932, 0.8072, 1.0], m=0.3, r=0.45),
     'gap':          dict(c=[0.015, 0.02, 0.03], m=0.0, r=0.8),
     'hole':         dict(c=[0.008, 0.008, 0.008], m=0.0, r=0.9),
     'port_inner':   dict(c=[0.08, 0.08, 0.08], m=0.5, r=0.5),
-    'screw':        dict(c=[0.5734, 0.784, 1.0], m=1.0, r=0.4),
+    'screw':        dict(c=[0.5794, 0.7933, 1.0], m=1.0, r=0.4),
 }
 
 # ---------------- textures ----------------
