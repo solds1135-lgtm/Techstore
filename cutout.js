@@ -551,4 +551,16 @@ async function removeUniformBackground(input, { split = false, aiMask = null } =
 // Kollaj bo'lsa — ko'rinishlar ro'yxati (≥2), aks holda null
 async function splitCollage(input) { return removeUniformBackground(input, { split: true }); }
 
-module.exports = { removeBackground, removeUniformBackground, saliency, splitCollage, heightMap, available: () => !!FFMPEG };
+// 3D uchun: rasmdan faqat mahsulot qismini (box — 0..1 nisbiy [x0,y0,x1,y1]) kesib, oq fonli kvadratga joylaydi
+async function cropToSquare(input, box, { size = 1024, pad = 0.08, bg = 'white' } = {}) {
+  const [x0, y0, x1, y1] = box.map(v => Math.max(0, Math.min(1, Number(v) || 0)));
+  if (x1 - x0 < 0.05 || y1 - y0 < 0.05) throw new Error("noto'g'ri chegara");
+  const w = x1 - x0, h = y1 - y0, px = w * pad, py = h * pad;
+  const cx0 = Math.max(0, x0 - px), cy0 = Math.max(0, y0 - py), cx1 = Math.min(1, x1 + px), cy1 = Math.min(1, y1 + py);
+  const inner = Math.round(size * 0.9);
+  const vf = `crop=iw*${(cx1 - cx0).toFixed(4)}:ih*${(cy1 - cy0).toFixed(4)}:iw*${cx0.toFixed(4)}:ih*${cy0.toFixed(4)},` +
+    `scale=${inner}:${inner}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${size}:${size}:(ow-iw)/2:(oh-ih)/2:color=${bg}`;
+  return ffmpeg(['-i', 'pipe:0', '-frames:v', '1', '-vf', vf, '-f', 'image2pipe', '-c:v', 'png', 'pipe:1'], input);
+}
+
+module.exports = { cropToSquare, removeBackground, removeUniformBackground, saliency, splitCollage, heightMap, available: () => !!FFMPEG };

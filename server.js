@@ -1246,6 +1246,7 @@ const model3d = createModel3D({
     return out.slice(0, 4);
   },
   gemini: (parts, opts) => assistant.geminiGenerate(parts, opts),
+  crop: (buf, box) => cropToSquare(buf, box),
   notify: async text => { if (botInstance) await Promise.all(ADMIN_IDS.map(id => botInstance.sendMessage(id, text).catch(() => {}))); },
 });
 app.get('/api/model3d/:file', async (req, res) => {
@@ -1314,7 +1315,7 @@ function defaultBanner(p) {
   const d = DEFAULT_BANNERS[p.id];
   return d && String(p.name || '').trim().toLowerCase() === d[0].toLowerCase() ? d[1] : '';
 }
-const { removeUniformBackground: _rub, splitCollage } = require('./cutout');
+const { removeUniformBackground: _rub, splitCollage, cropToSquare } = require('./cutout');
 // Oq fon usuli + AI niqobi (alohida jarayonda) bilan tekshiriladi
 const aiMask = async png => (await runCutoutWorker(png, 'mask')).buffer;
 const removeUniformBackground = input => _rub(input, { aiMask });

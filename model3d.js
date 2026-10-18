@@ -15,11 +15,12 @@ const FALLBACK_SPACES = ['tencent/Hunyuan3D-2mv', 'tencent/Hunyuan3D-2', 'stabil
 const isQuota = m => /quota|zerogpu|exceeded|rate.?limit|too many|gpu.{0,20}(limit|time)/i.test(String(m));
 const isDown = m => /\b50[234]\b|sleeping|paused|not running|runtime error|could not resolve app config|fetch failed|ECONN|ENOTFOUND|timeout/i.test(String(m));
 const PASS_SCORE = 7;
+const STEPS = Math.max(12, Math.min(50, parseInt(process.env.MODEL3D_STEPS, 10) || 25));  // ko'proq qadam — aniqroq shakl (GPU vaqti ham ko'proq)
 const MAX_TRIES = 3;                 // bitta rasm uchun jami muvaffaqiyatsiz urinishlar
 const RETRY_FAILED_MS = 24 * 3600e3; // xatodan keyin qayta urinish
 const SWEEP_MS = 10 * 60e3;
 
-function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages, gemini, onChange, notify, loadGradio = () => import('@gradio/client') }) {
+function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages, gemini, onChange, notify, crop, loadGradio = () => import('@gradio/client') }) {
   const STATE_FILE = path.join(dir, 'models3d.json');
   let state = {};
   try { state = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); } catch (_) { state = {}; }
@@ -55,13 +56,57 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
     if (!r || r.error || !r.text) return null;
     try { return JSON.parse(String(r.text).replace(/^```(?:json)?|```$/gm, '').trim()); } catch (_) { return null; }
   }
-  async function precheck(img, mime, p) {
+  // Har bir rasm: mahsulot qayerda (chegara), qaysi tomoni, yaroqlimi. Fon, taglik (podium), yozuv, aks — muammo emas: kesib olinadi.
+  async function inspect(img, mime, p) {
     return askGemini([
       { inline_data: { mime_type: mime, data: img.toString('base64') } },
-      { text: `Bu internet-do'kondagi "${p.name}" mahsulotining surati. Undan bitta rasmdan 3D model yasaymiz. ` +
-        `Rasm yaroqlimi: mahsulot bitta, to'liq ko'rinadi, qirqilmagan, ustida katta yozuv/logotip/kollaj yo'q, qo'l yoki boshqa narsalar to'smagan? ` +
-        `Faqat JSON qaytar: {"suitable": true|false, "reason": "qisqa sabab o'zbekcha"}` },
+      { text: `Bu internet-do'kondagi "${p.name}" mahsulotining surati. Undan 3D model yasaymiz. ` +
+        `Asosiy mahsulotni top va uning atrofidagi eng tor to'rtburchakni ber — faqat mahsulotning o'zi: taglik/podium, yozuvlar, logotiplar, ` +
+        `aks (reflection), soyalar va fon KIRMASIN. Mahsulot ikki qism bo'lsa (masalan telefonning old va orqa tomoni yonma-yon) — ikkalasini ham qamrab ol. ` +
+        `Faqat quyidagi holatlarda yaroqsiz: mahsulot umuman yo'q, juda kichik/xira, asosan to'silgan yoki kesilgan, yoki rasmda bir nechta turli mahsulot. ` +
+        `Fon, taglik va yozuv bo'lishi yaroqsizlik sababi EMAS. ` +
+        `Agar rasmda AYNI BIR mahsulotning bir nechta ko'rinishi yonma-yon bo'lsa (masalan telefonning orqa va old tomoni) — har birini alohida "parts" elementi qilib ber. ` +
+        `Faqat JSON qaytar: {"suitable": true|false, "reason": "qisqa sabab o'zbekcha", "box_2d": [ymin, xmin, ymax, xmax] (0-1000, butun mahsulot), ` +
+        `"view": "front|back|left|right|three_quarter|top|other", "parts": [{"box_2d": [ymin, xmin, ymax, xmax], "view": "..."}]}` },
     ]);
+  }
+  // Rasmlarni tayyorlash: kesish (faqat mahsulot, oq fonli kvadrat) va tomonlar bo'yicha tartiblash (old, orqa, chap, o'ng)
+  async function prepare(all, p) {
+    const out = []; let firstVerdict = null;
+    for (let i = 0; i < all.length; i++) {
+      const b = all[i];
+      const mime = /^\x89PNG/.test(b.slice(0, 4).toString('latin1')) ? 'image/png' : /^RIFF/.test(b.slice(0, 4).toString()) ? 'image/webp' : 'image/jpeg';
+      const v = await inspect(b, mime, p);
+      if (i === 0) firstVerdict = v;
+      if (v && v.suitable === false) { if (i === 0) return { unsuitable: v.reason || '' }; continue; }
+      const toBox = bx => (Array.isArray(bx) && bx.length === 4 && bx.map(Number).every(Number.isFinite)) ? bx.map(x => Number(x) / 1000) : null;
+      const cut = async (bx, view) => {
+        const q = toBox(bx);
+        if (crop && q) {
+          const [ymin, xmin, ymax, xmax] = q;
+          if ((xmax - xmin) * (ymax - ymin) > 0.02) { try { return { img: await crop(b, [xmin, ymin, xmax, ymax]), view }; } catch (e) { console.warn('🧊 kesib bo\'lmadi:', e.message); } }
+        }
+        return null;
+      };
+      const parts = v && Array.isArray(v.parts) ? v.parts.filter(x => toBox(x && x.box_2d)) : [];
+      if (parts.length >= 2) {
+        // Bir rasmda bir nechta ko'rinish — har biri alohida rasm (ko'p tomonlama rejim uchun)
+        const cuts = [];
+        for (const pt of parts.slice(0, 4)) { const c = await cut(pt.box_2d, String(pt.view || 'other')); if (c) cuts.push(c); }
+        if (cuts.length >= 2) {
+          cuts.sort((a, b) => (a.view === 'front' ? -1 : 0) - (b.view === 'front' ? -1 : 0) || (a.view === 'three_quarter' ? -1 : 0) - (b.view === 'three_quarter' ? -1 : 0));
+          out.push(...cuts); continue;
+        }
+      }
+      const c = await cut(v && v.box_2d, String(v && v.view || (i === 0 ? 'front' : 'other')));
+      out.push(c || { img: b, view: String(v && v.view || (i === 0 ? 'front' : 'other')) });
+    }
+    if (!out.length) return { unsuitable: (firstVerdict && firstVerdict.reason) || 'rasm yaroqsiz' };
+    const rank = { front: 0, three_quarter: 1, back: 2, left: 3, right: 4, top: 5, other: 6 };
+    const head = out.find(x => x.view === 'three_quarter') || out.find(x => x.view === 'front') || out[0];
+    const rest = out.filter(x => x !== head).sort((a, b) => (rank[a.view] ?? 6) - (rank[b.view] ?? 6));
+    const list = [head, ...rest].slice(0, 4);
+    return { imgs: list.map(x => x.img), views: list.map(x => x.view) };
   }
   async function judge(img, mime, video, p) {
     return askGemini([
@@ -137,7 +182,7 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
             for (const b of imgs) processed.push(await prep(b));
             gen = await app.predict('/image_to_3d', argsFor(ep['/image_to_3d'], {
               image: processed[0], multiimages: processed.map(im => ({ image: im, caption: null })), is_multiimage: true, seed,
-              ss_guidance_strength: 7.5, ss_sampling_steps: 12, slat_guidance_strength: 3, slat_sampling_steps: 12,
+              ss_guidance_strength: 7.5, ss_sampling_steps: STEPS, slat_guidance_strength: 3, slat_sampling_steps: STEPS,
               multiimage_algo: 'stochastic', randomize_seed: false,
             }));
             console.log(`🧊 TRELLIS: ${imgs.length} ta rasmdan (ko'p rasm rejimi)`);
@@ -150,12 +195,12 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
         if (!gen) {
           gen = await app.predict('/image_to_3d', argsFor(ep['/image_to_3d'], {
             image: await prep(img), multiimages: [], is_multiimage: false, seed,
-            ss_guidance_strength: 7.5, ss_sampling_steps: 12, slat_guidance_strength: 3, slat_sampling_steps: 12,
+            ss_guidance_strength: 7.5, ss_sampling_steps: STEPS, slat_guidance_strength: 3, slat_sampling_steps: STEPS,
             multiimage_algo: 'stochastic', randomize_seed: false,
           }));
         }
         const videoUrl = findFile(gen.data, /\.mp4$/i);
-        const glbOut = await app.predict('/extract_glb', argsFor(ep['/extract_glb'], { mesh_simplify: 0.95, texture_size: 1024 }));
+        const glbOut = await app.predict('/extract_glb', argsFor(ep['/extract_glb'], { mesh_simplify: 0.92, texture_size: 2048 }));
         const glbUrl = findFile(glbOut.data, /\.glb$/i);
         if (!glbUrl) throw new Error(`${space}: .glb qaytmadi`);
         const glb = await download(glbUrl);
@@ -263,20 +308,21 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
       const src = all ? all[0] : await loadImageSource(p);
       if (!all) all = [src];
       const mime = /^\x89PNG/.test(src.slice(0, 4).toString('latin1')) ? 'image/png' : /^RIFF/.test(src.slice(0, 4).toString()) ? 'image/webp' : 'image/jpeg';
-      if (!force) {
-        const pc = await precheck(src, mime, p);
-        if (pc && pc.suitable === false) {
-          set(p.id, { status: 'unsuitable', reason: String(pc.reason || '').slice(0, 300), tries: MAX_TRIES });
-          tell(`🧊 "${p.name}" — rasm 3D model uchun yaroqsiz: ${pc.reason || ''}\nBoshqa rasm yuboring (oq fonda, mahsulot to'liq, 4 tomondan) yoki Admin → Mahsulotlar → 3D modellar'da "Qayta yasash".`, p.id);
-          console.log(`🧊 3D (${p.id}) rasm yaroqsiz: ${pc.reason}`);
+      if (gemini) {
+        const prep = await prepare(all, p);
+        if (prep.unsuitable !== undefined && !force) {
+          set(p.id, { status: 'unsuitable', reason: String(prep.unsuitable).slice(0, 300), tries: MAX_TRIES });
+          tell(`🧊 "${p.name}" — rasm 3D model uchun yaroqsiz: ${prep.unsuitable}\nBoshqa rasm yuboring (mahsulot to'liq va aniq ko'rinsin, iloji bo'lsa 4 tomondan) yoki Admin → Mahsulotlar → 3D modellar'da "Qayta yasash".`, p.id);
+          console.log(`🧊 3D (${p.id}) rasm yaroqsiz: ${prep.unsuitable}`);
           return;
         }
+        if (prep.imgs && prep.imgs.length) { all = prep.imgs; console.log(`🧊 3D (${p.id}): ${all.length} ta rasm tayyorlandi (${prep.views.join(', ')}), faqat mahsulot kesib olindi`); }
       }
       let best = null;
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < 3; attempt++) {
         const seed = attempt === 0 ? 0 : Math.floor(Math.random() * 2147483647);
         const r = await generate(all, seed);
-        let verdict = r.video ? await judge(src, mime, r.video, p) : null;
+        let verdict = r.video ? await judge(all[0], 'image/png', r.video, p) : null;
         const score = verdict && Number.isFinite(Number(verdict.score)) ? Math.max(1, Math.min(10, Math.round(Number(verdict.score)))) : null;
         const cand = { ...r, score, issues: verdict ? String(verdict.issues || '').slice(0, 300) : null };
         if (!best || (cand.score || 0) > (best.score || 0)) best = cand;
