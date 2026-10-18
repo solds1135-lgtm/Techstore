@@ -3910,14 +3910,11 @@ input[type="datetime-local"].form-input::-webkit-datetime-edit { padding: 0; }
 }
 .confirm-overlay.open.closing .confirm-box { animation: boxPopOut 0.2s ease forwards; }
 
-/* Harakatni kamaytirish sozlamasi yoqilgan qurilmalar uchun */
+/* "Harakatni kamaytirish" (Windows: Animatsiya effektlari o'chiq) — animatsiyalar qoladi,
+   faqat sahifani silliq aylantirish o'chadi. Avval bu yerda barcha animatsiyalar o'chirilardi va
+   ko'p kompyuterlarda ilova umuman animatsiyasiz ko'rinardi. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+  html { scroll-behavior: auto !important; }
 }
 
 /* ===== MAHSULOT SAHIFASI (yangi dizayn) ===== */
@@ -4536,9 +4533,6 @@ input, textarea, select, button { font-family: inherit; }
 @keyframes inOut { to { opacity: 0; } }
 @keyframes inStageOut { to { transform: scale(1.1); filter: blur(6px); } }
 @keyframes inJolt { 0% { transform: translateY(0) scaleY(1); } 35% { transform: translateY(1.6%) scaleY(.985); } 100% { transform: translateY(0) scaleY(1); } }
-@media (prefers-reduced-motion: reduce) {
-  #intro.go *, #intro.go .in-prod, #intro.go .in-p { animation-duration: .01s !important; animation-delay: 0s !important; }
-}
 </style>
 <div id="intro" aria-hidden="true">
   <div class="in-aur"></div>
@@ -4574,6 +4568,20 @@ input, textarea, select, button { font-family: inherit; }
   var setBar = function (c) { try { tg && tg.setHeaderColor && tg.setHeaderColor(c); tg && tg.setBackgroundColor && tg.setBackgroundColor(c); } catch (e) {} };
   setBar('#040529');
   var box = document.getElementById('inBox'), cols = ['#6B7FFF', '#A78BFA', '#F472B6', '#22D3EE'];
+  // Aurora: CSS'da u ~150vmax qatlam + blur(70px) — har kadrda videokartada xiralashtiriladi va kuchsiz
+  // kompyuterlarda intro qotadi. Imkon bo'lsa bir marta canvas'da xiralashtirib, tayyor rasmni aylantiramiz.
+  try {
+    var aur = el.querySelector('.in-aur'), cv = document.createElement('canvas'), N = 512;
+    cv.width = cv.height = N; var cx = cv.getContext('2d');
+    if (aur && cx && cx.createConicGradient && 'filter' in cx) {
+      var g = cx.createConicGradient(-Math.PI / 2, N / 2, N / 2);
+      [[0, 'rgba(0,0,0,0)'], [.18, 'rgba(0,0,0,0)'], [.28, 'rgba(107,127,255,.30)'], [.40, 'rgba(0,0,0,0)'], [.60, 'rgba(244,114,182,.24)'],
+       [.72, 'rgba(0,0,0,0)'], [.86, 'rgba(167,139,250,.28)'], [1, 'rgba(0,0,0,0)']].forEach(function (c) { g.addColorStop(c[0], c[1]); });
+      cx.filter = 'blur(13px)'; cx.fillStyle = g; cx.fillRect(-40, -40, N + 80, N + 80);
+      aur.style.background = 'url(' + cv.toDataURL() + ') center / 100% 100% no-repeat';
+      aur.style.filter = 'none';
+    }
+  } catch (e) {}
   // Yulduzchalar
   var st = document.getElementById('inStars');
   for (var s = 0; s < 40; s++) { var z = document.createElement('i'); z.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + '%;top:' + (Math.random() * 70).toFixed(1) + '%;animation-delay:' + (Math.random() * 2.4).toFixed(2) + 's;--o:' + (.3 + Math.random() * .6).toFixed(2); st.appendChild(z); }
@@ -4663,12 +4671,16 @@ input, textarea, select, button { font-family: inherit; }
     later(finish, 3250);
   }
   el.addEventListener('click', function () { started ? finish() : start(); });
-  // Barcha qatlamlar yuklangach boshlaymiz; 1.5 s ichida yuklanmasa — intro o'tkazib yuboriladi
-  var imgs = el.querySelectorAll('img'), left = imgs.length;
-  var ready = function () { if (--left === 0 && !done) start(); };
+  // Barcha qatlamlar yuklangach boshlaymiz; 1.5 s (kompyuterda HD rasmlar uchun 3 s) ichida yuklanmasa — intro o'tkazib yuboriladi
+  // Animatsiya asosiy ilova skripti bajarilib bo'lgach boshlanadi: aks holda skript ~0.4 s asosiy
+  // oqimni band qilib, intro boshida qotish bo'lardi (ayniqsa kompyuterda)
+  var imgs = el.querySelectorAll('img'), left = imgs.length, domReady = document.readyState !== 'loading';
+  var go = function () { if (left === 0 && domReady && !done) setTimeout(start, 60); };
+  var ready = function () { --left; go(); };
+  if (!domReady) document.addEventListener('DOMContentLoaded', function () { domReady = true; go(); });
   [].forEach.call(imgs, function (im) { if (im.complete && im.naturalWidth) ready(); else { im.onload = ready; im.onerror = function () { finish(); }; } });
-  setTimeout(function () { if (!started) finish(); }, 1500);
-  setTimeout(finish, 6000);
+  setTimeout(function () { if (!started) finish(); }, wide ? 3000 : 1500);
+  setTimeout(finish, wide ? 7000 : 6000);
 })();
 </script>
 
@@ -7369,7 +7381,8 @@ function trackSearchMiss(q) {
 // ===== SAVATGA UCHISH ANIMATSIYASI =====
 // Mahsulot rasmi kartadan "ko'tariladi", silliq yoy bo'ylab uchqunlar qoldirib savatga uchadi,
 // savat uni "yutib" prujinadek silkinadi, konfetti otiladi va raqam aynan qo'nganda o'zgaradi.
-const prefersReducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Windows'da animatsiya effektlari o'chiq bo'lsa ham savatga uchish animatsiyasi ko'rsatiladi
+const prefersReducedMotion = () => false;
 
 // Har doim pastdagi "Savat" tugmasiga tushadi (ko'rinmasa — tepadagi savat tugmasiga)
 function cartFlyTarget() {
@@ -11538,7 +11551,7 @@ document.addEventListener('DOMContentLoaded', () => {
 const RIPPLE_SELECTOR = '.add-btn, .checkout-btn, .settings-save-btn, .add-prod-btn, .btn-save, .btn-approve, .btn-reject, .home-btn, .send-pay-btn, .addr-next-btn, .detail-add-btn, .admin-tab, .cat-chip';
 document.addEventListener('pointerdown', (e) => {
   const target = e.target.closest(RIPPLE_SELECTOR);
-  if (!target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!target) return;
   const rect = target.getBoundingClientRect();
   const size = Math.max(rect.width, rect.height);
   const wave = document.createElement('span');
