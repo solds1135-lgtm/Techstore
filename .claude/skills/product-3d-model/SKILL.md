@@ -65,6 +65,16 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
   - **Mirror minima:** for a symmetric product the fit can land on the mirrored side (az −130 vs the true
     front-left). Check each fitted camera's render for the right side features before trusting it.
   - `tipcmp.py` renders nose close-ups with the fitted cameras next to the sheet crops.
+- **Placing side details by back-projection (`projcmp.py`, `btnsolve.py`):** project a grid of (z, y) points
+  on the side surface through a view's FITTED camera (the fit's own `project()`, no renderer) and pick, for
+  each pixel clicked on the photo (button caps, seam points), the nearest projected grid point -> mm on the
+  body. Then draw the model's outlines back onto the photo to confirm. This fixed the side buttons ("yon
+  tugmalar joyida emas"): they were ~10 mm too far back, too long and not tilted enough, because a stylised
+  flat panel of the sheet had been trusted over the angled photos. Buttons on one tilted line
+  (`BY(z)`, rear higher) and rounded-rectangle ends match the close-up better than full pills; the side seam
+  runs ~3 mm above them, parallel (pchip through back-projected seam points).
+- **`pkill -f <pattern>` / `pgrep -f` inside a Bash command match that command's own shell** and kill it.
+  Use a PID (`$!`) or a pattern that cannot appear in the command line.
 - **The preview's ground shadow (`sh`)** can draw radial streak lines near a deep undercut; it is the
   preview's shadow map, not the model (render without `sh` to check).
 - **Paint top/bottom details into textures in millimetres** (planar UV from x, z):

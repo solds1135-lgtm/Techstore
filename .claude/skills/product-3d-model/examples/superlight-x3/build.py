@@ -225,18 +225,27 @@ meshes['Bottom'] = (bcap, 'bottom')
 
 # ---------------- side buttons (left side, +x) ----------------
 side_proj = Projector(P, N, 'side+x', nmin=0.3)
-BTN = [(79.0, 18.5), (59.5, 18.5)]          # (centre z, length) from the Left view: z 70..88 and 50..68
-BY, BH, TILT = 23.5, 6.0, -0.10               # centre height, pill height, dy/dz (rear end higher, 'Side buttons' close-up)
-za0, za1, yb0, yb1 = 47.0, 91.0, 17.0, 30.5
+# Measured by back-projecting the button caps of 'Left side (angled)' through that view's fitted camera onto
+# the body (btnsolve.py): front button caps z 91.5 -> 82.0, rear button caps 78.0 -> 65.5, the cap line rising
+# from y 18.5 to 25.5 mm (tilt -0.27), pill height ~6.5 mm; the shared end at ~80 mm is split with a 1.4 mm gap.
+# (The stylised 'Left' panel put them ~10 mm further back but contradicts both angled photos.)
+BTN = [(87.75, 14.1), (70.8, 17.0)]          # (centre z, length)
+BY0, ZM = float(os.environ.get('BY0', 24.3)), 70.0   # line height at z = ZM
+BH, TILT = float(os.environ.get('BH', 6.6)), float(os.environ.get('TILT', -0.27))
+BY = lambda zz: BY0 + TILT * (zz - ZM)
+za0, za1, yb0, yb1 = 58.0, 98.0, 11.0, 32.0
+
+
+RC_BTN = 2.4           # corner radius: the close-up shows rounded-rectangle ends, not full half-circles
 
 
 def pill_sd(A, Bv):
-    """signed distance (mm, negative inside) to the nearest side button pill."""
+    """signed distance (mm, negative inside) to the nearest side button (rounded rectangle on the tilted line)."""
     best = np.full(A.shape, 1e9)
     for cz, ln in BTN:
-        r = BH / 2; hx = ln / 2 - r
-        dx = np.maximum(np.abs(A - cz) - hx, 0); dy = Bv - (BY + TILT * (A - cz))
-        best = np.minimum(best, np.sqrt(dx ** 2 + dy ** 2) - r)
+        qx = np.abs(A - cz) - (ln / 2 - RC_BTN); qy = np.abs(Bv - BY(A)) - (BH / 2 - RC_BTN)
+        sd = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - RC_BTN
+        best = np.minimum(best, sd)
     return best
 
 
@@ -343,7 +352,9 @@ def lip_curve(zmin):
 def side_seam(sgn, z0, y0, z1, n=60):
     proj = Projector(P, N, 'side+x' if sgn > 0 else 'side-x', nmin=0.2)
     zz = np.linspace(z0, z1, n); u = (zz - z0) / (z1 - z0)
-    yy = y0 - (y0 - YLIP) * u ** 1.8           # gentle at the rear, dropping to the lip at the front
+    # side seam heights back-projected from 'Left side (angled)' through its fitted camera (seamsolve.py):
+    # (85.5, 26.5), (97.5, 23.5), (112, 15.5) -> it runs ~3 mm above the side buttons, parallel to them
+    yy = PchipInterpolator([z0, 85.5, 97.5, 112.0, z1], [y0, 26.5, 23.5, 15.5, YLIP])(zz)
     return proj(zz, yy)
 
 
