@@ -11895,44 +11895,82 @@ function loadModelViewer() {
     .catch(e => { mvScript = null; throw e; });
   return mvScript;
 }
+// .glb ni o'zimiz yuklaymiz: kelgan MB ko'rinadi, 30 s hech narsa kelmasa to'xtaydi va sababi aytiladi
+const glbBlobCache = new Map();
+async function fetchGlb(url, onProg, signal) {
+  if (glbBlobCache.has(url)) return glbBlobCache.get(url);
+  const r = await fetch(url, { signal });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const total = Number(r.headers.get('X-Glb-Size')) || Number(r.headers.get('Content-Length')) || 0;
+  const parts = []; let got = 0;
+  if (r.body && r.body.getReader) {
+    const rd = r.body.getReader();
+    for (;;) {
+      let stall; const chunk = await Promise.race([rd.read(), new Promise((_, no) => { stall = setTimeout(() => no(new Error('stall')), 30000); })]).finally(() => clearTimeout(stall));
+      if (chunk.done) break;
+      parts.push(chunk.value); got += chunk.value.length; onProg(got, total);
+    }
+  } else { const b = new Uint8Array(await r.arrayBuffer()); parts.push(b); got = b.length; onProg(got, total); }
+  if (got < 1000) throw new Error('empty');
+  const u = URL.createObjectURL(new Blob(parts, { type: 'model/gltf-binary' }));
+  glbBlobCache.set(url, u);
+  return u;
+}
 async function v3dStartMV(p, session) {
+  const ru = uiLang === 'ru', hintEl = document.getElementById('v3dHintTxt');
+  const live = () => v3d.session === session && !v3d.mv && document.getElementById('v3d').classList.contains('open');
+  const say = (uz, rus) => { if (live()) hintEl.textContent = ru ? rus : uz; };
+  const mb = n => (n / 1048576).toFixed(1);
   v3dSetHint('loading');
+  const ctl = new AbortController(); v3d.abort = ctl;
+  let stage = 'file';
   try {
-    await loadModelViewer();
-    if (v3d.session !== session || !document.getElementById('v3d').classList.contains('open')) return;
+    // model fayli va 3D ko'ruvchi kutubxona parallel yuklanadi
+    let libReady = false;
+    const lib = loadModelViewer().then(() => { libReady = true; });
+    lib.catch(() => {});
+    const src = await fetchGlb(p.model3d, (got, total) =>
+      say(`3D model yuklanmoqda… ${mb(got)}${total ? ' / ' + mb(total) : ''} MB`, `Загрузка 3D-модели… ${mb(got)}${total ? ' / ' + mb(total) : ''} МБ`), ctl.signal);
+    if (!live()) return;
+    stage = 'lib';
+    if (!libReady) say("3D ko'ruvchi ishga tushmoqda…", 'Запуск 3D-просмотра…');
+    await lib;
+    if (!live()) return;
+    stage = 'render';
+    say("3D model ochilmoqda…", 'Открываем 3D-модель…');
     const host = document.getElementById('v3dMV');
     const mv = document.createElement('model-viewer');
-    const attrs = { src: p.model3d, alt: p.name, 'camera-controls': '', 'auto-rotate': '', 'auto-rotate-delay': '1200', 'rotation-per-second': '24deg',
+    const attrs = { src, alt: p.name, 'camera-controls': '', 'auto-rotate': '', 'auto-rotate-delay': '1200', 'rotation-per-second': '24deg',
       'shadow-intensity': '1.1', 'shadow-softness': '0.9', exposure: '1.05', 'environment-image': 'neutral', 'interaction-prompt': 'none',
       'touch-action': 'none', 'disable-pan': '', 'camera-orbit': '25deg 75deg auto', 'min-camera-orbit': 'auto auto 60%', 'max-camera-orbit': 'auto auto 160%' };
     Object.entries(attrs).forEach(([k, v]) => mv.setAttribute(k, v));
-    // Katta model mobil internetda sekin keladi: foizni ko'rsatamiz, 90 s da kelmasa — aniq xabar
-    const ru = uiLang === 'ru', hintEl = document.getElementById('v3dHintTxt');
-    mv.addEventListener('progress', e => {
-      if (v3d.session !== session || v3d.mv) return;
-      const pc = Math.round(((e.detail && e.detail.totalProgress) || 0) * 100);
-      if (pc > 0 && pc < 100) hintEl.textContent = (ru ? 'Загрузка 3D-модели… ' : '3D model yuklanmoqda… ') + pc + '%';
+    await new Promise((ok, no) => {
+      const t = setTimeout(() => no(new Error('render-timeout')), 30000);
+      mv.addEventListener('load', () => { clearTimeout(t); ok(); });
+      mv.addEventListener('error', e => { clearTimeout(t); no(new Error('render: ' + ((e.detail && e.detail.type) || 'error'))); });
+      host.appendChild(mv);
     });
-    const slow = setTimeout(() => {
-      if (v3d.session !== session || v3d.mv) return;
-      hintEl.textContent = ru ? 'Модель грузится долго — проверьте интернет' : "Model sekin yuklanyapti — internetni tekshiring";
-    }, 90000);
-    mv.addEventListener('load', () => {
-      clearTimeout(slow);
-      if (v3d.session !== session) return;
-      v3d.mv = true;
-      v3dGL.dispose();
-      host.classList.add('on');
-      document.getElementById('v3dObj').style.opacity = '0';
-      document.getElementById('v3dGLHost').classList.remove('on');
-      document.getElementById('v3dShadow').style.display = 'none';
-      document.getElementById('v3dLoad').style.display = 'none';
-      v3dSetHint(/[?&]m=1\b/.test(p.model3d) ? 'mvManual' : 'mv');
-    });
-    mv.addEventListener('error', () => { clearTimeout(slow); if (v3d.session === session) { v3dStopMV(); v3dSetHint('hand'); v3dFallbackGL(p, session); if (p.id === '__preview') showToast("3D modelni ochib bo'lmadi", '✗', 'var(--red)'); } });
-    host.appendChild(mv);
+    if (v3d.session !== session) return;
+    v3d.mv = true;
+    v3dGL.dispose();
+    host.classList.add('on');
+    document.getElementById('v3dObj').style.opacity = '0';
+    document.getElementById('v3dGLHost').classList.remove('on');
+    document.getElementById('v3dShadow').style.display = 'none';
+    document.getElementById('v3dLoad').style.display = 'none';
+    v3dSetHint(/[?&]m=1\b/.test(p.model3d) ? 'mvManual' : 'mv');
   } catch (e) {
-    if (v3d.session === session) { v3dSetHint('hand'); v3dFallbackGL(p, session); }
+    if (v3d.session !== session || (e && e.name === 'AbortError')) return;
+    v3dStopMV(); v3dSetHint('hand');
+    const m = String((e && e.message) || e);
+    const why = stage === 'lib' ? (ru ? '3D-просмотр не загрузился' : "3D ko'ruvchi yuklanmadi")
+      : stage === 'render' ? (ru ? 'модель не открылась на этом устройстве' : "model bu qurilmada ochilmadi")
+      : m === 'stall' ? (ru ? 'интернет слишком медленный' : 'internet juda sekin')
+      : /HTTP 404/.test(m) ? (ru ? 'файл модели не найден на сервере' : 'model fayli serverda topilmadi')
+      : /^HTTP/.test(m) ? (ru ? 'ошибка сервера' : 'server xatosi') : (ru ? 'нет соединения' : "aloqa yo'q");
+    hintEl.textContent = (ru ? '3D не открылась: ' : '3D ochilmadi: ') + why + ' (' + m.slice(0, 40) + ')';
+    if (!/[?&]m=1\b/.test(p.model3d)) v3dFallbackGL(p, session);      // o'zi yuklagan modelda xato yashirilmasin
+    if (p.id === '__preview') showToast("3D modelni ochib bo'lmadi: " + why, '✗', 'var(--red)');
   }
 }
 // AI modeli ochilmasa — chuqurlik xaritasi bo'yicha 3D ko'rinishga o'tamiz
@@ -11949,6 +11987,7 @@ function v3dStopMV() {
 }
 function close3dView() {
   document.getElementById('v3d').classList.remove('open');
+  if (v3d.abort) { try { v3d.abort.abort(); } catch (_) {} v3d.abort = null; }
   v3dStopMV(); v3d.session++;
   v3dGL.dispose(); v3dGL.token++;
   cancelAnimationFrame(v3d.raf); v3dGyroOff(); v3d.drag = null;

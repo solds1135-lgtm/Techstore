@@ -1265,6 +1265,7 @@ app.get('/api/model3d/:file', async (req, res) => {
   if (!f) return res.status(404).end();
   res.setHeader('Content-Type', 'model/gltf-binary');
   res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+  try { res.setHeader('X-Glb-Size', String(fs.statSync(f).size)); } catch (_) {}   // gzip'da ham to'g'ri foiz uchun
   res.sendFile(f);
 });
 // Tayyor 3D modelni (.glb) yuklash — raw binary, 40 MB gacha
