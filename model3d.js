@@ -27,6 +27,8 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
   let busy = false, pausedUntil = 0, timer = null, current = null;
 
   const token = () => (process.env.HF_TOKEN || '').trim();
+  // AI bilan avtomatik 3D yasash ixtiyoriy: egasi modellarni o'zi yuklaydi. Yoqish: Railway'da MODEL3D_AI=1
+  const aiOn = () => process.env.MODEL3D_AI === '1';
   const spaces = () => (process.env.TRELLIS_SPACE ? [process.env.TRELLIS_SPACE] : DEFAULT_SPACES);
   const save = () => {
     try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 1)); } catch (e) { console.warn('🧊 3D holatini saqlab bo\'lmadi:', e.message); }
@@ -39,6 +41,7 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
     const k = imageKey(p); const s = state[p.id];
     // Admin o'zi yuklagan model — rasm o'zgarsa ham saqlanadi
     if (s && s.manual && s.file && !s.hidden && fs.existsSync(path.join(dir, s.file))) return `/api/model3d/${encodeURIComponent(p.id)}.glb?v=${String(s.updatedAt || 0).slice(-10)}&m=1`;   // m=1: admin yuklagan (AI emas)
+    if (!aiOn()) return null;                       // AI modellari ko'rsatilmaydi — faqat admin yuklaganlari
     if (!k || !s || s.key !== k || !s.file || s.hidden) return null;
     const ok = s.status === 'ready' || s.approved === true;
     if (!ok) return null;
@@ -372,7 +375,7 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
   }
 
   async function sweep() {
-    if (busy || !token() || Date.now() < pausedUntil) return;
+    if (!aiOn() || busy || !token() || Date.now() < pausedUntil) return;
     busy = true;
     try {
       const list = (await getProducts()).filter(Boolean);
@@ -390,7 +393,7 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
   }
 
   function start(delay = 3 * 60e3) {
-    if (timer) return;
+    if (timer || !aiOn()) return;
     setTimeout(sweep, delay);
     timer = setInterval(sweep, SWEEP_MS);
   }
@@ -398,12 +401,16 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
   async function list() {
     const products = (await getProducts()).filter(Boolean);
     return {
+      ai: aiOn(),
       enabled: !!token(),
       pausedUntil: pausedUntil > Date.now() ? pausedUntil : null,
       working: current,
       items: products.map(p => {
         const s = state[p.id] || {};
         const fresh = s.manual || (s.key && s.key === imageKey(p));
+        if (!aiOn()) return { id: p.id, name: p.name, manual: !!s.manual, status: s.manual ? 'manual' : 'none',
+          hidden: !!(s.manual && s.hidden), visible: !!publicInfo(p),
+          preview: s.manual && s.file ? `/api/model3d/${encodeURIComponent(p.id)}.glb?v=${String(s.updatedAt || 0).slice(-10)}&m=1` : null };
         return {
           id: p.id, name: p.name,
           status: !imageKey(p) ? 'noimage' : fresh ? s.status : 'queued',
@@ -420,6 +427,7 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
 
   function action(pid, act) {
     const s = state[pid];
+    if (act === 'rebuild' && !aiOn()) return false;
     if (act === 'rebuild') { set(pid, { manual: false, status: 'rebuild', tries: 0, error: null, force: true, notify: true }); setTimeout(sweep, 1000); return true; }
     if (!s) return false;
     if (act === 'hide') set(pid, { hidden: true });
@@ -443,8 +451,8 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
     const s = state[pid];
     if (!s || !s.manual) return false;
     if (s.file) { try { fs.unlinkSync(path.join(dir, s.file)); } catch (_) {} }
-    set(pid, { manual: false, file: null, status: 'queued', key: null });
-    setTimeout(sweep, 2000);
+    set(pid, { manual: false, file: null, status: aiOn() ? 'queued' : 'none', key: null });
+    if (aiOn()) setTimeout(sweep, 2000);
     return true;
   }
 

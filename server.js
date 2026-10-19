@@ -1328,6 +1328,7 @@ app.get('/api/admin/models3d', apiRateLimiter, verifyAdmin, async (req, res) => 
 });
 app.post('/api/admin/models3d/:pid/:action(hide|show|rebuild)', apiRateLimiter, verifyAdmin, async (req, res) => {
   try {
+    if (req.params.action === 'rebuild' && process.env.MODEL3D_AI !== '1') return res.status(400).json({ error: "AI bilan 3D yasash o'chirilgan — modelni o'zingiz yuklang" });
     if (req.params.action === 'rebuild' && !process.env.HF_TOKEN) return res.status(400).json({ error: "Railway'da HF_TOKEN o'rnatilmagan" });
     const ok = model3d.action(req.params.pid, req.params.action);
     if (!ok) return res.status(404).json({ error: '3D model topilmadi' });
