@@ -1506,7 +1506,10 @@ async function restoreAllGlb() {
   await restoreGlbFromTelegram().catch(e => console.warn('🧊 3D zaxirani tiklash (Telegram):', e.message));
   await lightenExistingGlb().catch(e => console.warn('🧊 mavjud modellarni yengillatish:', e.message));
   const products = (await getProducts()).filter(Boolean);
-  for (const p of products) if (model3d.fileFor(p.id) && model3d.publicInfo(p) && !model3d.turnInfo(p)) queueTurntable(p.id);
+  const { TURN_VERSION } = require('./turntable');
+  const turnStale = p => { const t = model3d.turnInfo(p); if (!t) return true;
+    try { return JSON.parse(fs.readFileSync(path.join(model3d.dir, t.base.split('/').filter(Boolean).pop(), 'meta.json'), 'utf8')).v !== TURN_VERSION; } catch (_) { return true; } };
+  for (const p of products) if (model3d.fileFor(p.id) && model3d.publicInfo(p) && turnStale(p)) queueTurntable(p.id);
 }
 // Oldin yuklangan modellar ham: 2048 px dan katta tekstura bo'lsa kichraytiriladi va qayta zaxiralanadi
 async function lightenExistingGlb() {

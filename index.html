@@ -11978,7 +11978,7 @@ async function v3dThreeView(M, src, host, alive) {
   if (THREE.SRGBColorSpace !== undefined && 'outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
   else renderer.outputEncoding = THREE.sRGBEncoding;          // r150 (WebGL1 zaxira)
   renderer.toneMapping = THREE.NeutralToneMapping !== undefined ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = THREE.NeutralToneMapping !== undefined ? 1.05 : 0.95;
+  renderer.toneMappingExposure = THREE.NeutralToneMapping !== undefined ? 1.1 : 1.0;
   const W = () => host.clientWidth || window.innerWidth, H = () => host.clientHeight || window.innerHeight;
   renderer.setSize(W(), H(), false);
   host.appendChild(renderer.domElement);
@@ -12001,6 +12001,16 @@ async function v3dThreeView(M, src, host, alive) {
   const fitDist = radius / Math.sin(Math.min(vf, hf) / 2) * 0.98;
   const az = THREE.MathUtils.degToRad(25), el = THREE.MathUtils.degToRad(15);
   camera.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(fitDist);
+  // Studiya yorug'ligi kameraga biriktirilgan: model qanday aylantirilsa ham asosiy yorug'lik doim o'ng-tepadan,
+  // yumshoq to'ldiruvchi chapdan va orqadan kontur yorug'lik — qorong'i (masalan, to'q ranglı) modellar ham aniq ko'rinadi
+  const legacy = Number(THREE.REVISION) < 155;          // r150: eski yorug'lik birliklari (≈ π marta kam)
+  const k = legacy ? 1 / Math.PI : 1;
+  const key = new THREE.DirectionalLight(0xffffff, 2.3 * k); key.position.set(1.1, 1.6, 0.9).multiplyScalar(radius * 4);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.7 * k); fill.position.set(-1.4, 0.3, 0.8).multiplyScalar(radius * 4);
+  const rim = new THREE.DirectionalLight(0xffffff, 1.1 * k); rim.position.set(0.4, 0.9, -1.5).multiplyScalar(radius * 4);
+  [key, fill, rim].forEach(l => { camera.add(l); l.target.position.set(0, 0, -fitDist); camera.add(l.target); });
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2440, 0.5 * k));
+  scene.add(camera);
   const controls = new M.OrbitControls(camera, renderer.domElement);
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: fitDist * 0.6, maxDistance: fitDist * 1.6,
     autoRotate: false, autoRotateSpeed: 4 });
@@ -12017,6 +12027,7 @@ async function v3dThreeView(M, src, host, alive) {
     raf = requestAnimationFrame(tick);
   };
   const view = {
+    controls, camera,
     dispose() {
       if (stopped) return; stopped = true;
       cancelAnimationFrame(raf); clearTimeout(idleTimer); controls.dispose();

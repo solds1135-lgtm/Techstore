@@ -6,6 +6,8 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
+// yorug'lik/ko'rinish o'zgarsa oshiriladi — server eski kadrlarni qayta yasaydi
+const TURN_VERSION = 2;
 const FF = (() => { try { return require('ffmpeg-static'); } catch (_) { return null; } })();
 
 // ---------- kichik matematika ----------
@@ -180,7 +182,7 @@ function renderFrame(sc, azDeg, elDeg, S) {
   const zbuf = new Float32Array(S * S).fill(Infinity);
   const col = new Float32Array(S * S * 4);              // chiziqli rang + alfa
   // yorug'lik kamera fazosida (kadrdan kadrga bir xil): yuqori-chapdan asosiy, o'ngdan to'ldiruvchi
-  const L1 = norm3([-0.45, 0.75, 0.5]), L2 = norm3([0.7, 0.15, 0.6]);
+  const L1 = norm3([0.55, 0.8, 0.45]), L2 = norm3([-0.75, 0.2, 0.6]);   // asosiy — o'ng-tepadan, to'ldiruvchi — chapdan
   const shade = (m, N, V, uv, alphaOut) => {
     let b = m.base, a = b[3];
     let br = b[0], bg = b[1], bb = b[2];
@@ -191,7 +193,7 @@ function renderFrame(sc, azDeg, elDeg, S) {
     const metal = m.metal, rough = Math.max(0.04, m.rough);
     const d1 = Math.max(0, nx * L1[0] + ny * L1[1] + nz * L1[2]), d2 = Math.max(0, nx * L2[0] + ny * L2[1] + nz * L2[2]);
     const hemi = 0.42 + 0.22 * ny;                      // osmon / yer
-    const diff = (1 - metal) * (hemi + 0.85 * d1 + 0.35 * d2);
+    const diff = (1 - metal) * (hemi + 1.05 * d1 + 0.3 * d2);
     // Blinn yaltirash (V = (0,0,1) kamera fazosida)
     const spec = (L, d) => { if (d <= 0) return 0; const h = norm3([L[0], L[1], L[2] + 1]); const nh = Math.max(0, nx * h[0] + ny * h[1] + nz * h[2]);
       const e = 2 / (rough * rough * rough * rough) - 2; return Math.pow(nh, Math.min(e, 2048)) * (e + 8) / 8 * 0.25; };
@@ -286,10 +288,10 @@ async function renderTurntable(glbFile, outDir, { frames = 36, size = 600, ss = 
   fs.mkdirSync(outDir, { recursive: true });
   const S = Math.round(size * ss);
   for (let i = 0; i < frames; i++) encodeWebp(renderFrame(sc, az0 + i * 360 / frames, el, S), S, size, path.join(outDir, `${i}.webp`));
-  fs.writeFileSync(path.join(outDir, 'meta.json'), JSON.stringify({ frames, size, at: Date.now() }));
+  fs.writeFileSync(path.join(outDir, 'meta.json'), JSON.stringify({ v: TURN_VERSION, frames, size, at: Date.now() }));
 }
 
-module.exports = { renderTurntable };
+module.exports = { renderTurntable, TURN_VERSION };
 
 if (require.main === module) {
   const [glb, out, n] = process.argv.slice(2);
