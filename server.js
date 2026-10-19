@@ -1335,18 +1335,22 @@ app.get('/vendor/:dir(draco|basis)/:file', (req, res) => {
 // three.js o'zi (o'z 3D ko'ruvchimiz uchun): build/ va examples/jsm/ dan faqat .js/.wasm. Qo'shimcha modullardagi
 // `from 'three'` importi to'g'ridan-to'g'ri faylga almashtiriladi — importmap kerak bo'lmaydi (eski iOS ham).
 const THREE_ROOT = THREE_LIBS ? path.resolve(THREE_LIBS, '../../..') : null;
+// three150: WebGL2 bermaydigan qurilmalar uchun (r150 WebGL1 bilan ham ishlaydi)
+const THREE150_ROOT = (() => { try { let d = path.dirname(require.resolve('three150')); while (!fs.existsSync(path.join(d, 'package.json'))) d = path.dirname(d); return d; } catch (_) { return null; } })();
 const threeJsCache = new Map();
-app.get(/^\/vendor\/three\/((?:build|examples\/jsm)\/[\w./-]+\.(?:js|wasm))$/, (req, res) => {
-  const rel = req.params[0];
-  if (!THREE_ROOT || rel.includes('..')) return res.status(404).end();
-  const f = path.join(THREE_ROOT, rel);
+app.get(/^\/vendor\/(three|three150)\/((?:build|examples\/jsm)\/[\w./-]+\.(?:js|wasm))$/, (req, res) => {
+  const pkg = req.params[0], rel = req.params[1];
+  const root = pkg === 'three150' ? THREE150_ROOT : THREE_ROOT;
+  if (!root || rel.includes('..')) return res.status(404).end();
+  const f = path.join(root, rel);
   res.setHeader('Cache-Control', 'public, max-age=2592000');
   if (rel.endsWith('.wasm')) return res.sendFile(f);
   try {
-    let js = threeJsCache.get(rel);
+    const key = pkg + '/' + rel;
+    let js = threeJsCache.get(key);
     if (!js) {
-      js = fs.readFileSync(f, 'utf8').replace(/(from\s*|import\s*\(\s*)(['"])three\2/g, '$1$2/vendor/three/build/three.module.js$2');
-      threeJsCache.set(rel, js);
+      js = fs.readFileSync(f, 'utf8').replace(/(from\s*|import\s*\(\s*)(['"])three\2/g, `$1$2/vendor/${pkg}/build/three.module.js$2`);
+      threeJsCache.set(key, js);
     }
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
     res.end(js);

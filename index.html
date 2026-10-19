@@ -11658,7 +11658,15 @@ function toggleLang() {
 const v3dGL = {
   gl: null, canvas: null, prog: null, buf: null, ibuf: null, count: 0, tex: null, ready: false, size: [2, 2], token: 0,
   supported() {
-    try { const c = document.createElement('canvas'); return !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (e) { return false; }
+    // natija eslab qolinadi va sinov konteksti darhol bo'shatiladi: har chaqiruvda yangi kontekst ochilib qolsa,
+    // iPhone kontekstlar limitiga yetib, keyin 3D model uchun "Error creating WebGL context" berardi
+    if (this._ok !== undefined) return this._ok;
+    try {
+      const c = document.createElement('canvas'); const g = c.getContext('webgl') || c.getContext('experimental-webgl');
+      this._ok = !!g;
+      if (g) { const l = g.getExtension('WEBGL_lose_context'); l && l.loseContext(); }
+    } catch (e) { this._ok = false; }
+    return this._ok;
   },
   loadImg(src) {
     return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('img')); i.src = src; });
@@ -11928,9 +11936,16 @@ async function fetchGlb(url, onProg, signal) {
 // model-viewer iPhone'dagi Telegram'da modelni yuklab olib ham ekranga chiqarmay qolardi (render-timeout).
 // three.js bilan o'zimiz chizamiz: yuklash va chizish to'liq bizning nazoratda. Ishlamasa — model-viewer zaxira.
 let three3d = null;
+// Qurilma WebGL2 beradimi (bir marta tekshiriladi, sinov konteksti darhol bo'shatiladi)
+function glCaps() {
+  if (glCaps.v) return glCaps.v;
+  const t = k => { try { const c = document.createElement('canvas'); const g = c.getContext(k); if (g) { const l = g.getExtension('WEBGL_lose_context'); l && l.loseContext(); } return !!g; } catch (_) { return false; } };
+  return (glCaps.v = { gl2: t('webgl2'), gl1: t('webgl') || t('experimental-webgl') });
+}
 function loadThree3D() {
   if (!three3d) {
-    const b = '/vendor/three/';
+    // WebGL2 bo'lmasa — WebGL1 bilan ham ishlaydigan three r150
+    const b = glCaps().gl2 ? '/vendor/three/' : '/vendor/three150/';
     three3d = Promise.all([
       import(b + 'build/three.module.js'), import(b + 'examples/jsm/loaders/GLTFLoader.js'), import(b + 'examples/jsm/controls/OrbitControls.js'),
       import(b + 'examples/jsm/environments/RoomEnvironment.js'), import(b + 'examples/jsm/loaders/DRACOLoader.js'),
@@ -11941,13 +11956,28 @@ function loadThree3D() {
   }
   return three3d;
 }
+// Butun sahifa uchun BITTA WebGL renderer: har ochilishda yangisini yaratib, keyin majburan yopish iPhone'da
+// kontekst limitini tugatardi ("Error creating WebGL context"). Yaratib bo'lmasa — oddiyroq sozlamalar bilan.
+let three3dRenderer = null;
+function getThreeRenderer(THREE) {
+  if (three3dRenderer && !three3dRenderer.getContext().isContextLost()) return three3dRenderer;
+  three3dRenderer = null;
+  let last = null;
+  for (const o of [{ antialias: true, alpha: true }, { antialias: false, alpha: true }, { antialias: false, alpha: true, powerPreference: 'low-power' }]) {
+    try { three3dRenderer = new THREE.WebGLRenderer(o); break; } catch (e) { last = e; }
+  }
+  if (!three3dRenderer) throw last || new Error('webgl');
+  three3dRenderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); three3dRenderer = null; }, false);
+  return three3dRenderer;
+}
 async function v3dThreeView(M, src, host, alive) {
   const { THREE } = M;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  if (!renderer.getContext()) throw new Error('webgl');
+  const renderer = getThreeRenderer(THREE);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;
+  if (THREE.SRGBColorSpace !== undefined && 'outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
+  else renderer.outputEncoding = THREE.sRGBEncoding;          // r150 (WebGL1 zaxira)
+  renderer.toneMapping = THREE.NeutralToneMapping !== undefined ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = THREE.NeutralToneMapping !== undefined ? 1.05 : 0.95;
   const W = () => host.clientWidth || window.innerWidth, H = () => host.clientHeight || window.innerHeight;
   renderer.setSize(W(), H(), false);
   host.appendChild(renderer.domElement);
@@ -11959,7 +11989,7 @@ async function v3dThreeView(M, src, host, alive) {
   const draco = new M.DRACOLoader().setDecoderPath('/vendor/draco/');
   loader.setDRACOLoader(draco); loader.setMeshoptDecoder(M.MeshoptDecoder);
   let gltf;
-  try { gltf = await loader.loadAsync(src); } catch (e) { renderer.dispose(); renderer.domElement.remove(); draco.dispose(); throw e; }
+  try { gltf = await loader.loadAsync(src); } catch (e) { envTex.dispose(); pmrem.dispose(); renderer.domElement.remove(); draco.dispose(); throw e; }
   const root = gltf.scene;
   const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
   root.position.sub(center); scene.add(root);
@@ -11990,8 +12020,8 @@ async function v3dThreeView(M, src, host, alive) {
       if (stopped) return; stopped = true;
       cancelAnimationFrame(raf); clearTimeout(idleTimer); controls.dispose();
       scene.traverse(o => { if (o.geometry) o.geometry.dispose(); [].concat(o.material || []).forEach(m => { Object.values(m).forEach(v => v && v.isTexture && v.dispose()); m.dispose(); }); });
-      envTex.dispose(); pmrem.dispose(); draco.dispose(); renderer.dispose();
-      try { renderer.forceContextLoss(); } catch (_) {}
+      envTex.dispose(); pmrem.dispose(); draco.dispose();
+      renderer.renderLists.dispose();          // kontekst o'zi yopilmaydi — keyingi ochilishda qayta ishlatiladi
       renderer.domElement.remove();
     }
   };
@@ -12063,12 +12093,14 @@ async function v3dStartMV(p, session) {
     if (v3d.session !== session || (e && e.name === 'AbortError')) return;
     v3dStopMV(); v3dSetHint('hand');
     const m = String((e && e.message) || e);
-    const why = stage === 'lib' ? (ru ? '3D-просмотр не загрузился' : "3D ko'ruvchi yuklanmadi")
+    const why = /webgl/i.test(m) ? (ru ? 'телефон не дал 3D-графику — полностью закройте Telegram и откройте снова' : "telefon 3D grafikani bermadi — Telegram'ni to'liq yopib, qayta oching")
+      : stage === 'lib' ? (ru ? '3D-просмотр не загрузился' : "3D ko'ruvchi yuklanmadi")
       : stage === 'render' ? (ru ? 'модель не открылась на этом устройстве' : "model bu qurilmada ochilmadi")
       : m === 'stall' ? (ru ? 'интернет слишком медленный' : 'internet juda sekin')
       : /HTTP 404/.test(m) ? (ru ? 'файл модели не найден на сервере' : 'model fayli serverda topilmadi')
       : /^HTTP/.test(m) ? (ru ? 'ошибка сервера' : 'server xatosi') : (ru ? 'нет соединения' : "aloqa yo'q");
-    hintEl.textContent = (ru ? '3D не открылась: ' : '3D ochilmadi: ') + why + ' (' + m.slice(0, 40) + ')';
+    const caps = glCaps();
+    hintEl.textContent = (ru ? '3D не открылась: ' : '3D ochilmadi: ') + why + ' (' + m.slice(0, 40) + ' · gl2:' + (caps.gl2 ? 1 : 0) + ' gl1:' + (caps.gl1 ? 1 : 0) + ')';
     if (!/[?&]m=1\b/.test(p.model3d)) v3dFallbackGL(p, session);      // o'zi yuklagan modelda xato yashirilmasin
     if (p.id === '__preview') showToast("3D modelni ochib bo'lmadi: " + why, '✗', 'var(--red)');
   }
