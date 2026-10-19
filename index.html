@@ -4153,6 +4153,7 @@ body.in-tg .pd-topbar-title { padding-left: 4px; }
 .v3d-glhost.on { opacity: 1; }
 .v3d-mv { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
 .v3d-mv.on { opacity: 1; pointer-events: auto; }
+.v3d-mv canvas { width: 100% !important; height: 100% !important; display: block; touch-action: none; outline: none; }
 .v3d-mv model-viewer { width: 100%; height: 100%; background: transparent; --poster-color: transparent; --progress-bar-color: transparent; outline: none; }
 .v3d-glhost canvas { width: 100%; height: 100%; display: block; }
 .v3d-obj { transition: opacity .5s ease; }
@@ -11923,6 +11924,81 @@ async function fetchGlb(url, onProg, signal) {
   glbBlobCache.set(url, u);
   return u;
 }
+// ===== O'z 3D ko'ruvchimiz (three.js) =====
+// model-viewer iPhone'dagi Telegram'da modelni yuklab olib ham ekranga chiqarmay qolardi (render-timeout).
+// three.js bilan o'zimiz chizamiz: yuklash va chizish to'liq bizning nazoratda. Ishlamasa — model-viewer zaxira.
+let three3d = null;
+function loadThree3D() {
+  if (!three3d) {
+    const b = '/vendor/three/';
+    three3d = Promise.all([
+      import(b + 'build/three.module.js'), import(b + 'examples/jsm/loaders/GLTFLoader.js'), import(b + 'examples/jsm/controls/OrbitControls.js'),
+      import(b + 'examples/jsm/environments/RoomEnvironment.js'), import(b + 'examples/jsm/loaders/DRACOLoader.js'),
+      import(b + 'examples/jsm/libs/meshopt_decoder.module.js'),
+    ]).then(([THREE, g, o, r, d, m]) => ({ THREE, GLTFLoader: g.GLTFLoader, OrbitControls: o.OrbitControls, RoomEnvironment: r.RoomEnvironment,
+      DRACOLoader: d.DRACOLoader, MeshoptDecoder: m.MeshoptDecoder }))
+      .catch(e => { three3d = null; throw e; });
+  }
+  return three3d;
+}
+async function v3dThreeView(M, src, host, alive) {
+  const { THREE } = M;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  if (!renderer.getContext()) throw new Error('webgl');
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;
+  const W = () => host.clientWidth || window.innerWidth, H = () => host.clientHeight || window.innerHeight;
+  renderer.setSize(W(), H(), false);
+  host.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new M.RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  const loader = new M.GLTFLoader();
+  const draco = new M.DRACOLoader().setDecoderPath('/vendor/draco/');
+  loader.setDRACOLoader(draco); loader.setMeshoptDecoder(M.MeshoptDecoder);
+  let gltf;
+  try { gltf = await loader.loadAsync(src); } catch (e) { renderer.dispose(); renderer.domElement.remove(); draco.dispose(); throw e; }
+  const root = gltf.scene;
+  const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+  root.position.sub(center); scene.add(root);
+  const radius = Math.max(size.length() / 2, 1e-4);
+  const camera = new THREE.PerspectiveCamera(32, W() / H(), radius / 50, radius * 50);
+  // butun model (shar) tor tomondagi ko'rish burchagiga sig'sin — tik ekranda gorizontal burchak kichikroq
+  const vf = THREE.MathUtils.degToRad(32), hf = 2 * Math.atan(Math.tan(vf / 2) * (W() / H()));
+  const fitDist = radius / Math.sin(Math.min(vf, hf) / 2) * 0.98;
+  const az = THREE.MathUtils.degToRad(25), el = THREE.MathUtils.degToRad(15);
+  camera.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(fitDist);
+  const controls = new M.OrbitControls(camera, renderer.domElement);
+  Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: fitDist * 0.6, maxDistance: fitDist * 1.6,
+    autoRotate: false, autoRotateSpeed: 4 });
+  let idleTimer = setTimeout(() => { controls.autoRotate = true; }, 1200);
+  controls.addEventListener('start', () => { controls.autoRotate = false; clearTimeout(idleTimer); });
+  controls.addEventListener('end', () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => { controls.autoRotate = true; }, 3000); });
+  let raf = 0, w0 = 0, h0 = 0, stopped = false;
+  const tick = () => {
+    if (stopped) return;
+    if (!alive()) { view.dispose(); return; }
+    const w = W(), h = H();
+    if (w !== w0 || h !== h0) { w0 = w; h0 = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    controls.update(); renderer.render(scene, camera);
+    raf = requestAnimationFrame(tick);
+  };
+  const view = {
+    dispose() {
+      if (stopped) return; stopped = true;
+      cancelAnimationFrame(raf); clearTimeout(idleTimer); controls.dispose();
+      scene.traverse(o => { if (o.geometry) o.geometry.dispose(); [].concat(o.material || []).forEach(m => { Object.values(m).forEach(v => v && v.isTexture && v.dispose()); m.dispose(); }); });
+      envTex.dispose(); pmrem.dispose(); draco.dispose(); renderer.dispose();
+      try { renderer.forceContextLoss(); } catch (_) {}
+      renderer.domElement.remove();
+    }
+  };
+  renderer.render(scene, camera);           // birinchi kadr darhol — 'ochildi' deb hisoblaymiz
+  raf = requestAnimationFrame(tick);
+  return view;
+}
 async function v3dStartMV(p, session) {
   const ru = uiLang === 'ru', hintEl = document.getElementById('v3dHintTxt');
   const live = () => v3d.session === session && !v3d.mv && document.getElementById('v3d').classList.contains('open');
@@ -11933,15 +12009,32 @@ async function v3dStartMV(p, session) {
   let stage = 'file';
   try {
     // model fayli va 3D ko'ruvchi kutubxona parallel yuklanadi
-    let libReady = false;
-    const lib = loadModelViewer().then(() => { libReady = true; });
-    lib.catch(() => {});
     const src = await fetchGlb(p.model3d, (got, total) =>
       say(`3D model yuklanmoqda… ${mb(got)}${total ? ' / ' + mb(total) : ''} MB`, `Загрузка 3D-модели… ${mb(got)}${total ? ' / ' + mb(total) : ''} МБ`), ctl.signal);
     if (!live()) return;
     stage = 'lib';
-    if (!libReady) say("3D ko'ruvchi ishga tushmoqda…", 'Запуск 3D-просмотра…');
-    await lib;
+    say("3D ko'ruvchi ishga tushmoqda…", 'Запуск 3D-просмотра…');
+    let M = null;
+    try { M = await loadThree3D(); } catch (e) { console.warn('three.js yuklanmadi, model-viewer bilan urinamiz', e); }
+    if (M) {
+      if (!live()) return;
+      stage = 'render';
+      say("3D model ochilmoqda…", 'Открываем 3D-модель…');
+      const host = document.getElementById('v3dMV');
+      const view = await v3dThreeView(M, src, host, () => v3d.session === session && document.getElementById('v3d').classList.contains('open'));
+      if (v3d.session !== session) { view.dispose(); return; }
+      v3d.three = view; v3d.mv = true;
+      v3dGL.dispose();
+      host.classList.add('on');
+      document.getElementById('v3dObj').style.opacity = '0';
+      document.getElementById('v3dGLHost').classList.remove('on');
+      document.getElementById('v3dShadow').style.display = 'none';
+      document.getElementById('v3dLoad').style.display = 'none';
+      v3dSetHint(/[?&]m=1\b/.test(p.model3d) ? 'mvManual' : 'mv');
+      return;
+    }
+    stage = 'lib';
+    await loadModelViewer();          // zaxira: three.js yuklanmasa
     if (!live()) return;
     stage = 'render';
     say("3D model ochilmoqda…", 'Открываем 3D-модель…');
@@ -11989,6 +12082,7 @@ function v3dFallbackGL(p, session) {
 }
 function v3dStopMV() {
   v3d.mv = false;
+  if (v3d.three) { try { v3d.three.dispose(); } catch (_) {} v3d.three = null; }
   const host = document.getElementById('v3dMV');
   if (host) { host.classList.remove('on'); host.innerHTML = ''; }
 }

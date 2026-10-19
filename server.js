@@ -1332,6 +1332,26 @@ app.get('/vendor/:dir(draco|basis)/:file', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=2592000');
   res.sendFile(path.join(THREE_LIBS, req.params.dir, req.params.file));
 });
+// three.js o'zi (o'z 3D ko'ruvchimiz uchun): build/ va examples/jsm/ dan faqat .js/.wasm. Qo'shimcha modullardagi
+// `from 'three'` importi to'g'ridan-to'g'ri faylga almashtiriladi — importmap kerak bo'lmaydi (eski iOS ham).
+const THREE_ROOT = THREE_LIBS ? path.resolve(THREE_LIBS, '../../..') : null;
+const threeJsCache = new Map();
+app.get(/^\/vendor\/three\/((?:build|examples\/jsm)\/[\w./-]+\.(?:js|wasm))$/, (req, res) => {
+  const rel = req.params[0];
+  if (!THREE_ROOT || rel.includes('..')) return res.status(404).end();
+  const f = path.join(THREE_ROOT, rel);
+  res.setHeader('Cache-Control', 'public, max-age=2592000');
+  if (rel.endsWith('.wasm')) return res.sendFile(f);
+  try {
+    let js = threeJsCache.get(rel);
+    if (!js) {
+      js = fs.readFileSync(f, 'utf8').replace(/(from\s*|import\s*\(\s*)(['"])three\2/g, '$1$2/vendor/three/build/three.module.js$2');
+      threeJsCache.set(rel, js);
+    }
+    res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+    res.end(js);
+  } catch (_) { res.status(404).end(); }
+});
 let meshoptJs = null;
 app.get('/vendor/meshopt_decoder.js', (req, res) => {
   try {
