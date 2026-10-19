@@ -26,17 +26,12 @@ for k in ['left_ang']:
     dr = ImageDraw.Draw(im)
     pr = lambda P: project(np.asarray(P), d['cams'][k], H) * S
     # buttons: zero level of pill_sd, lifted by the displacement
-    for cz, ln in g['BTN']:
-        r = g['BH'] / 2; hx = ln / 2 - r
-        ang = np.linspace(-np.pi / 2, np.pi / 2, 40)
-        zz = np.concatenate([cz + hx + r * np.cos(ang), cz - hx - r * np.cos(ang[::-1])[::-1] * 0 - r * np.cos(ang), [cz + hx]])
-        yo = np.concatenate([r * np.sin(ang), -r * np.sin(ang), [-r]])
-        # pill in (z, dy) about the tilted line: dy measured from BY(z)
-        zz = np.concatenate([cz + hx + r * np.cos(ang), cz - hx - r * np.cos(ang)])
-        yo = np.concatenate([r * np.sin(ang), -r * np.sin(ang)])
-        yy = g['BY'](zz) + yo
-        zz = np.append(zz, zz[0]); yy = np.append(yy, yy[0])
-        P, Nr = g['side_proj'](zz, yy); P = P + Nr * 0.6
-        dr.line([tuple(p) for p in pr(P)], fill=(255, 40, 40), width=3)
+    for pts in g['BTN_TRACE'].values():
+        Q = np.asarray(pts, float); Q = np.vstack([Q, Q[:1]]); P, Nr = g['side_proj'](Q[:, 0], Q[:, 1])
+        dr.line([tuple(p) for p in pr(P + Nr * 0.6)], fill=(40, 200, 40), width=1)
+    for pts in g['BTN_OUTLINE'].values():
+        Q = np.asarray(pts, float); Q = np.vstack([Q, Q[:1]])
+        P, Nr = g['side_proj'](Q[:, 0], Q[:, 1]); P = P + Nr * 0.6
+        dr.line([tuple(p) for p in pr(P)], fill=(255, 40, 40), width=2)
     dr.line([tuple(p) for p in pr(g['loop_P'])], fill=(40, 120, 255), width=2)
     im.save('proj_' + k + '.png')

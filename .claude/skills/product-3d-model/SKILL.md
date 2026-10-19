@@ -73,6 +73,13 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
   flat panel of the sheet had been trusted over the angled photos. Buttons on one tilted line
   (`BY(z)`, rear higher) and rounded-rectangle ends match the close-up better than full pills; the side seam
   runs ~3 mm above them, parallel (pchip through back-projected seam points).
+- **Button SHAPE and border, not just position ("tugma shakliga … va chegaralarga etibor bermayapsan"):**
+  trace each button outline point by point on the clearest photo (centre of the dark gap), back-project the
+  points (`btnshape.py`), low-pass the closed curve (keep ~6 Fourier harmonics) and build the face from its
+  signed-distance field. Generic pills/rounded rectangles were rejected: the real ends were slanted and
+  parallel, the front button tapered, the rear end rounder. Border: near-black gap texture ring ~0.35 mm,
+  about twice as wide on the lower edge (shadow); face 0.85 mm proud with a 0.45 mm rounded edge and a slight
+  crown. Do NOT sink the gap below the shell with negative displacement: it disappears under the body.
 - **`pkill -f <pattern>` / `pgrep -f` inside a Bash command match that command's own shell** and kill it.
   Use a PID (`$!`) or a pattern that cannot appear in the command line.
 - **The preview's ground shadow (`sh`)** can draw radial streak lines near a deep undercut; it is the

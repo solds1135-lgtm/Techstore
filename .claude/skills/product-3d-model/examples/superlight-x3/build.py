@@ -225,41 +225,81 @@ meshes['Bottom'] = (bcap, 'bottom')
 
 # ---------------- side buttons (left side, +x) ----------------
 side_proj = Projector(P, N, 'side+x', nmin=0.3)
-# Measured by back-projecting the button caps of 'Left side (angled)' through that view's fitted camera onto
-# the body (btnsolve.py): front button caps z 91.5 -> 82.0, rear button caps 78.0 -> 65.5, the cap line rising
-# from y 18.5 to 25.5 mm (tilt -0.27), pill height ~6.5 mm; the shared end at ~80 mm is split with a 1.4 mm gap.
-# (The stylised 'Left' panel put them ~10 mm further back but contradicts both angled photos.)
-BTN = [(87.75, 14.1), (70.8, 17.0)]          # (centre z, length)
-BY0, ZM = float(os.environ.get('BY0', 24.3)), 70.0   # line height at z = ZM
-BH, TILT = float(os.environ.get('BH', 6.6)), float(os.environ.get('TILT', -0.27))
-BY = lambda zz: BY0 + TILT * (zz - ZM)
+# Outlines traced point by point on the 'Left side (angled)' photo (centre of the dark gap, sheet px) and
+# back-projected through that view's fitted camera onto the body (btnshape.py), in (z, y) mm. They are NOT
+# pills: the ends are cut on a slant (parallel to each other across the 1.3 mm gap), the front button tapers
+# to a narrow nose, the rear button's rear end is the roundest corner ('Side buttons (left)' close-up).
+BTN_TRACE = {   # raw back-projected points (kept for reference / projcmp.py)
+    'front': [(93.7, 17.5), (92.7, 19.0), (88.8, 21.1), (84.8, 23.2), (82.1, 24.1), (81.1, 23.4), (80.5, 22.0), (80.4, 20.0),
+              (81.2, 18.9), (85.0, 17.6), (88.9, 16.2), (91.5, 15.3), (93.1, 16.2)],
+    'rear': [(79.1, 24.8), (76.9, 25.7), (72.8, 26.7), (68.7, 27.4), (65.3, 27.3), (63.7, 26.3), (63.6, 25.1), (64.4, 23.9),
+             (68.8, 22.4), (72.9, 21.2), (76.6, 20.3), (78.2, 20.8), (79.1, 22.4)],
+}
+# The trace is ~0.8 mm/px noisy: resample it evenly and keep the low Fourier harmonics of the closed curve.
+# That keeps what the photo shows (slanted parallel ends, a tapering front nose, a round rear end, straight
+# long edges) and gives smooth corners instead of facets.
+def _btn_poly(pts, keep=6, n=240):
+    P = np.vstack([np.asarray(pts, float), pts[0]])
+    dl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    t = np.linspace(0, dl[-1], n, endpoint=False)
+    c = np.interp(t, dl, P[:, 0]) + 1j * np.interp(t, dl, P[:, 1])
+    F = np.fft.fft(c); k = np.fft.fftfreq(n, 1 / n); F[np.abs(k) > keep] = 0
+    c = np.fft.ifft(F); return np.stack([c.real, c.imag], 1)
+
+
+BTN_OUTLINE = {k: _btn_poly(v) for k, v in BTN_TRACE.items()}
 za0, za1, yb0, yb1 = 58.0, 98.0, 11.0, 32.0
 
 
-RC_BTN = 2.4           # corner radius: the close-up shows rounded-rectangle ends, not full half-circles
+def _chaikin(P, n=4):
+    P = np.asarray(P, float)
+    for _ in range(n):
+        Q = np.roll(P, -1, 0); P = np.stack([0.75 * P + 0.25 * Q, 0.25 * P + 0.75 * Q], 1).reshape(-1, 2)
+    return P
+
+
+def _btn_sd_grid(res=0.02, r_round=0.0):
+    """signed distance (mm) to the button faces on a fine (z, y) grid; corners rounded by r_round."""
+    from scipy.ndimage import distance_transform_edt
+    nz, ny = int((za1 - za0) / res) + 1, int((yb1 - yb0) / res) + 1
+    im = Image.new('L', (nz, ny), 0); dr = ImageDraw.Draw(im)
+    for pts in BTN_OUTLINE.values():
+        Q = np.asarray(pts, float)              # traced corners kept; rounding below
+        dr.polygon([((z - za0) / res, (y - yb0) / res) for z, y in Q], fill=255)
+    m = np.asarray(im) > 127                                  # rows = y, cols = z
+    sd = (distance_transform_edt(~m) - distance_transform_edt(m)) * res
+    return sd + 0.18                                          # traced line = gap centre; face edge 0.18 mm inside
+
+
+_SD = _btn_sd_grid()
 
 
 def pill_sd(A, Bv):
-    """signed distance (mm, negative inside) to the nearest side button (rounded rectangle on the tilted line)."""
-    best = np.full(A.shape, 1e9)
-    for cz, ln in BTN:
-        qx = np.abs(A - cz) - (ln / 2 - RC_BTN); qy = np.abs(Bv - BY(A)) - (BH / 2 - RC_BTN)
-        sd = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - RC_BTN
-        best = np.minimum(best, sd)
-    return best
+    """signed distance (mm, negative inside) to the nearest side-button face."""
+    from scipy.ndimage import map_coordinates
+    return map_coordinates(_SD, [(np.asarray(Bv) - yb0) / 0.02, (np.asarray(A) - za0) / 0.02], order=1, mode='nearest')
 
 
 def btn_disp(A, Bv):
     s = pill_sd(A, Bv)
-    return 1.1 * np.clip(-s / 1.3, 0, 1) ** 0.6           # 1.1 mm proud, rounded edge
+    t = np.clip(-s / 0.45, 0, 1); face = 0.85 * t * t * (3 - 2 * t)      # face 0.85 mm proud, 0.45 mm rounded edge
+    face = face + 0.3 * np.sqrt(np.clip(-s / 2.2, 0, 1))                   # slightly crowned face (highlight on top)
+    return face                                       # the gap itself is the near-black texture ring (a sunk gap
+                                                      # would drop under the shell and vanish)
 
 
-btn = surface_patch(side_proj, za0, za1, yb0, yb1, step=0.22, offset=0.06, disp=btn_disp, flip_v=True)
+btn = surface_patch(side_proj, za0, za1, yb0, yb1, step=0.12, offset=0.1, disp=btn_disp, flip_v=True)
 nb = 512
 AA, BB = np.meshgrid(np.linspace(za0, za1, nb * 4), np.linspace(yb1, yb0, int(nb * 4 * (yb1 - yb0) / (za1 - za0))))
 sd = pill_sd(AA, BB)
-alpha = (sd < 0.32).astype(np.uint8) * 255
-col = np.where(np.abs(sd - 0.12) < 0.14, 95, 255).astype(np.uint8)     # thin dark gap around each pill
+alpha = (sd < 0.85).astype(np.uint8) * 255                              # face + gap + a thin halo
+# near-black gap as in the close-up: thin along the top edge, about twice as wide along the lower edge where
+# the raised button shades it (outward normal of the outline pointing down = image rows going down)
+from scipy.ndimage import gaussian_filter
+sds = gaussian_filter(sd, 6); gy = np.gradient(sds, axis=0); gz = np.gradient(sds, axis=1); down = np.clip(gy / (np.hypot(gy, gz) + 1e-9), 0, 1)
+w = 0.17 + 0.22 * down
+gap = np.clip(1 - np.abs(sd - w) / w, 0, 1) ** 0.6
+col = (255 - 238 * gap).astype(np.uint8)
 btn_tex = Image.merge('RGBA', [Image.fromarray(col)] * 3 + [Image.fromarray(alpha)]).resize((nb * 4 // 2, AA.shape[0] // 2), Image.LANCZOS)
 meshes['Side buttons'] = (btn, 'buttons')
 
