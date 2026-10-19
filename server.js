@@ -1263,12 +1263,57 @@ app.post('/api/admin/products/:pid/model3d', apiRateLimiter, verifyAdmin, expres
     const p = (await getProducts()).find(x => String(x.id) === String(req.params.pid));
     if (!p) return res.status(404).json({ error: 'Mahsulot topilmadi' });
     model3d.upload(p.id, req.body);
+    backupGlb(p.id, req.body).catch(e => console.warn('🧊 3D zaxira (Firebase) xatosi:', e.message));
     res.json({ ok: true, url: model3d.publicInfo(p) });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.delete('/api/admin/products/:pid/model3d', apiRateLimiter, verifyAdmin, async (req, res) => {
+  dropGlbBackup(req.params.pid).catch(() => {});
   res.json({ ok: model3d.removeManual(req.params.pid) });
 });
+
+// Volume ulanmagan bo'lsa models3d papkasi vaqtinchalik diskda: har deploy'da admin yuklagan .glb o'chib
+// ketardi. Shuning uchun u Firebase'ga bo'laklab (2 MB matn) zaxiralanadi va server ishga tushganda tiklanadi.
+// Bu yozuvlar umumiy firebasePut orqali emas: katta yozuv xatosi butun do'konni vaqtinchalik rejimga o'tkazmasin.
+const GLB_CHUNK = 2000000;
+const glbKey = pid => String(pid).replace(/[^\w-]/g, '_');
+const glbBackupOn = () => !VOLUME_DIR && storageMode === 'firebase';
+async function fbRaw(method, pth, body) {
+  const r = await fetch(`${DB_URL}/${pth}.json`, { method, headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+async function backupGlb(pid, buf) {
+  if (!glbBackupOn()) return;
+  const b64 = buf.toString('base64'); const n = Math.ceil(b64.length / GLB_CHUNK); const k = glbKey(pid);
+  await fbRaw('DELETE', `models3d_meta/${k}`);
+  await fbRaw('DELETE', `models3d_data/${k}`);
+  for (let i = 0; i < n; i++) await fbRaw('PUT', `models3d_data/${k}/${i}`, b64.slice(i * GLB_CHUNK, (i + 1) * GLB_CHUNK));
+  await fbRaw('PUT', `models3d_meta/${k}`, { pid: String(pid), n, size: buf.length, at: Date.now() });   // meta oxirida: chala zaxira tiklanmaydi
+  console.log(`🧊 3D model (${pid}) Firebase'ga zaxiralandi: ${(buf.length / 1048576).toFixed(1)} MB, ${n} bo'lak`);
+}
+async function dropGlbBackup(pid) {
+  if (!glbBackupOn()) return;
+  const k = glbKey(pid);
+  await fbRaw('DELETE', `models3d_meta/${k}`); await fbRaw('DELETE', `models3d_data/${k}`);
+}
+async function restoreGlbBackups() {
+  if (!glbBackupOn()) return;
+  const metas = await fbRaw('GET', 'models3d_meta').catch(() => null);
+  for (const [k, m] of Object.entries(metas || {})) {
+    if (!m || !m.pid || !m.n) continue;
+    if (model3d.fileFor(m.pid)) continue;                       // disk hali o'chmagan
+    try {
+      let b64 = '';
+      for (let i = 0; i < m.n; i++) b64 += await fbRaw('GET', `models3d_data/${k}/${i}`);
+      const buf = Buffer.from(b64, 'base64');
+      if (buf.length !== m.size) throw new Error(`hajm mos emas (${buf.length} != ${m.size})`);
+      model3d.upload(m.pid, buf);
+      console.log(`🧊 3D model (${m.pid}) Firebase zaxirasidan tiklandi`);
+    } catch (e) { console.warn(`🧊 3D model (${m.pid}) tiklanmadi:`, e.message); }
+  }
+}
 app.get('/api/admin/models3d', apiRateLimiter, verifyAdmin, async (req, res) => {
   try { res.json(await model3d.list()); } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -1800,7 +1845,8 @@ function fmtSom(n) {
 app.get('/api/products/:id/image', async (req, res) => {
   try {
     const p = (await getProducts()).find(x => String(x.id) === String(req.params.id));
-    const src = p && ((p.images && p.images[0]) || p.image);
+    const i = Math.max(0, Math.min(4, parseInt(req.query.i) || 0));   // ?i=N — galereyadagi N-rasm (zaxira yo'l)
+    const src = p && ((p.images && p.images[i]) || (i === 0 && p.image));
     if (!src) return res.status(404).end();
     const m = String(src).match(/^data:(image\/[a-z+]+);base64,(.+)$/i);
     let buf, type;
@@ -3019,7 +3065,8 @@ const botFeatures = createBotFeatures({
   getChannel: () => SHOP_CHANNEL,
   getAssistantContact: () => assistant.publicContact(),
   welcomeImagePath: path.join(__dirname, 'welcome.jpg'),
-  getBackupData: () => firebaseGet(''),
+  // .glb zaxira bo'laklari (o'nlab MB) kunlik JSON zaxiraga kirmaydi
+  getBackupData: async () => { const d = await firebaseGet(''); if (d && typeof d === 'object') delete d.models3d_data; return d; },
 });
 
 for (const fn of ['addReview', 'deleteReview']) {
@@ -3559,6 +3606,7 @@ app.listen(PORT, async () => {
   setInterval(sweepConfirmedOrders, 60000);
   setTimeout(prewarmCutouts, 30000);
   model3d.start();
+  setTimeout(() => restoreGlbBackups().catch(e => console.warn('🧊 3D zaxirani tiklash xatosi:', e.message)), 3000);
   setInterval(() => restoreExpiredDiscounts().catch(() => {}), 60000);
   botFeatures.startSchedulers();
   

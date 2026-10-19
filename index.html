@@ -6841,6 +6841,18 @@ function filterCat(el, cat) {
 }
 
 // ===== PRODUCT DETAIL =====
+// Galereya rasmi ochilmasa ("?" belgisi o'rniga): 1) kichraytirilmagan asl rasm, 2) server orqali
+// (tashqi havola bo'lsa ham), 3) mahsulot belgisi. Har bosqich faqat bir marta sinab ko'riladi.
+function galImgFallback(img) {
+  const step = Number(img.dataset.fb || 0) + 1; img.dataset.fb = step;
+  const pid = img.dataset.pid, i = img.dataset.i || 0, cur = img.getAttribute('src') || '';
+  if (step === 1 && /^\/api\/img\//.test(cur) && /[?&]w=/.test(cur)) { img.src = cur.replace(/([?&])w=\d+&?/, '$1').replace(/[?&]$/, ''); return; }
+  if (step <= 2 && pid) { img.dataset.fb = 2; img.src = `/api/products/${encodeURIComponent(pid)}/image?i=${i}&r=${Date.now() % 1e6}`; return; }
+  const p = products.find(x => String(x.id) === String(pid));
+  const slide = img.closest('.detail-gallery-slide');
+  if (slide) { slide.style.userSelect = 'none'; slide.innerHTML = prodIcon(p || {}, 'ph-ico ph-big'); }
+  else img.remove();
+}
 function openDetail(id) {
   const p = products.find(x=>x.id===id);
   if(!p) return;
@@ -6867,8 +6879,8 @@ function openDetail(id) {
 
   if(allImgs.length > 0) {
     // Rasmlar bor
-    track.innerHTML = allImgs.map(src =>
-      `<div class="detail-gallery-slide"><img src="${src}" alt="${p.name}"></div>`
+    track.innerHTML = allImgs.map((src, i) =>
+      `<div class="detail-gallery-slide"><img src="${src}" alt="${escText(p.name)}" data-pid="${escText(String(p.id))}" data-i="${i}" onerror="galImgFallback(this)"></div>`
     ).join('');
     // Track kengligi = rasmlar soni * 100% (to'g'ri sliding uchun)
     track.style.width = (allImgs.length * 100) + '%';
