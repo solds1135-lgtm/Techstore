@@ -408,7 +408,7 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
       items: products.map(p => {
         const s = state[p.id] || {};
         const fresh = s.manual || (s.key && s.key === imageKey(p));
-        if (!aiOn()) return { id: p.id, name: p.name, manual: !!s.manual, status: s.manual ? 'manual' : 'none',
+        if (!aiOn()) return { id: p.id, name: p.name, manual: !!s.manual, status: s.manual ? 'manual' : 'none', info: s.manual ? s.info || { size: s.size } : null,
           hidden: !!(s.manual && s.hidden), visible: !!publicInfo(p),
           preview: s.manual && s.file ? `/api/model3d/${encodeURIComponent(p.id)}.glb?v=${String(s.updatedAt || 0).slice(-10)}&m=1` : null };
         return {
@@ -437,14 +437,14 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
   }
 
   // Admin tayyor .glb faylni yuklaydi (Meshy, Tripo va h.k.) — darhol mijozga ko'rsatiladi
-  function upload(pid, buf) {
+  function upload(pid, buf, info = null) {
     if (!Buffer.isBuffer(buf) || buf.length < 1000 || buf.slice(0, 4).toString() !== 'glTF') throw new Error("Fayl .glb (binary glTF) formatida emas");
     fs.mkdirSync(dir, { recursive: true });
     const prev = state[pid] || {};
     const file = `${String(pid).replace(/[^\w-]/g, '_')}_manual_${Date.now().toString(36)}.glb`;
     fs.writeFileSync(path.join(dir, file), buf);
     if (prev.file && prev.file !== file) { try { fs.unlinkSync(path.join(dir, prev.file)); } catch (_) {} }
-    set(pid, { manual: true, file, status: 'ready', approved: true, hidden: false, score: null, reason: "Admin yuklagan", error: null, size: buf.length, space: 'yuklangan', tries: 0 });
+    set(pid, { manual: true, file, status: 'ready', approved: true, hidden: false, score: null, reason: "Admin yuklagan", error: null, size: buf.length, space: 'yuklangan', tries: 0, info: info || prev.info || null });
     return true;
   }
   function removeManual(pid) {

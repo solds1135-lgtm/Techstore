@@ -8472,7 +8472,7 @@ async function uploadGlb(pid, pfx) {
     clearGlb(pfx);
     const bk = d.backup || {};
     if (bk.volume || bk.firebase === 'ok' || bk.telegram === 'ok')
-      showToast('3D model yuklandi ✓ · ' + (bk.volume ? 'doimiy diskda' : 'zaxiralandi' + (bk.telegram === 'ok' ? ' (Telegram)' : '')), '🧊', 'var(--green)');
+      showToast('3D model yuklandi ✓ · ' + (bk.volume ? 'doimiy diskda' : 'zaxiralandi' + (bk.telegram === 'ok' ? ' (Telegram)' : '')) + (d.lightened ? ' · ' + d.lightened + ' ta tekstura iPhone uchun kichraytirildi' : ''), '🧊', 'var(--green)');
     else showToast("3D model yuklandi, lekin ZAXIRALANMADI — server yangilanganda o'chishi mumkin. Railway'da Volume ulang.", '⚠️', 'var(--orange)');
     return true;
   } catch (e) { showToast('3D model: ' + e.message, '✗', 'var(--red)'); return false; }
@@ -9103,7 +9103,11 @@ async function loadModels3d() {
     if (!d.ai) d.items.sort((a, b) => (b.manual - a.manual));      // yuklanganlar tepada
     el.innerHTML = d.items.map(i => {
       const [cls, label] = i.hidden ? ['m3-off', 'Siz yashirgansiz'] : (i.status === 'rejected' && i.approved) ? ['m3-ok', 'Siz tasdiqlagansiz'] : (M3_STATUS[i.status] || ['m3-off', i.status || '—']);
-      const extra = [i.photos != null ? `📸 ${i.photos} ta rasm${i.photos < 4 ? ' (3D uchun 4 tomondan qo\'shing)' : ''}` : '', i.views > 1 ? `${i.views} tomondan yasalgan` : '', i.score != null ? `Baho: ${i.score}/10` : '', i.reason || i.error || ''].filter(Boolean).join(' · ');
+      const inf = i.info || null;
+      const infoTxt = inf ? [inf.size ? (inf.size / 1048576).toFixed(1) + ' MB' : '', inf.tris ? Math.round(inf.tris / 1000) + 'k uchburchak' : '',
+        inf.images && inf.images.length ? 'tekstura ' + Math.max(...inf.images.map(x => Math.max(x.w || 0, x.h || 0))) + 'px' : '',
+        (inf.ext || []).map(e => e.replace(/^KHR_|^EXT_/, '')).join(', ')].filter(Boolean).join(' · ') : '';
+      const extra = [infoTxt, i.photos != null ? `📸 ${i.photos} ta rasm${i.photos < 4 ? ' (3D uchun 4 tomondan qo\'shing)' : ''}` : '', i.views > 1 ? `${i.views} tomondan yasalgan` : '', i.score != null ? `Baho: ${i.score}/10` : '', i.reason || i.error || ''].filter(Boolean).join(' · ');
       const btns = [
         i.preview ? `<div class="m3-btn" title="Ko'rish" onclick="previewModel3d('${i.preview}', ${JSON.stringify(escHtml(i.name)).replace(/"/g, '&quot;')})"><i class="ti ti-eye"></i></div>` : '',
         i.preview ? (i.visible ? `<div class="m3-btn" title="Yashirish" onclick="model3dAction(${JSON.stringify(String(i.id)).replace(/"/g, '&quot;')},'hide')"><i class="ti ti-x"></i></div>`
@@ -11882,6 +11886,9 @@ async function v3dStartGL(p, colorSrc, session) {
 let mvScript = null;
 function loadModelViewer() {
   if (window.customElements && customElements.get('model-viewer')) return Promise.resolve();
+  // Siqilgan (Draco / KTX2 / meshopt) modellar dekoderlari ham o'z serverimizdan — Google CDN ochilmasa jim osilib qolardi
+  self.ModelViewerElement = Object.assign(self.ModelViewerElement || {}, { dracoDecoderLocation: '/vendor/draco/',
+    ktx2TranscoderLocation: '/vendor/basis/', meshoptDecoderLocation: '/vendor/meshopt_decoder.js' });
   // Avval o'z serverimizdan (tez, har tarmoqda ochiladi), bo'lmasa CDN; har urinishga 25 s
   const tryLoad = (src) => new Promise((res, rej) => {
     const sc = document.createElement('script'); sc.type = 'module'; sc.src = src;
@@ -11945,7 +11952,7 @@ async function v3dStartMV(p, session) {
       'touch-action': 'none', 'disable-pan': '', 'camera-orbit': '25deg 75deg auto', 'min-camera-orbit': 'auto auto 60%', 'max-camera-orbit': 'auto auto 160%' };
     Object.entries(attrs).forEach(([k, v]) => mv.setAttribute(k, v));
     await new Promise((ok, no) => {
-      const t = setTimeout(() => no(new Error('render-timeout')), 30000);
+      const t = setTimeout(() => no(new Error('render-timeout')), 60000);
       mv.addEventListener('load', () => { clearTimeout(t); ok(); });
       mv.addEventListener('error', e => { clearTimeout(t); no(new Error('render: ' + ((e.detail && e.detail.type) || 'error'))); });
       host.appendChild(mv);

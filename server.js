@@ -1250,6 +1250,97 @@ const model3d = createModel3D({
   crop: (buf, box) => cropToSquare(buf, box),
   notify: async text => { if (botInstance) await Promise.all(ADMIN_IDS.map(id => botInstance.sendMessage(id, text).catch(() => {}))); },
 });
+// ===== .glb tekshiruv va iPhone uchun yengillatish =====
+// iPhone (Telegram WebView) katta teksturalarni ochishda jim to'xtab qoladi: 2048 px dan kattasi kichraytiriladi.
+function parseGlb(buf) {
+  if (buf.slice(0, 4).toString() !== 'glTF') throw new Error('glb emas');
+  const jl = buf.readUInt32LE(12); const J = JSON.parse(buf.slice(20, 20 + jl).toString());
+  const o = 20 + jl; const bl = o + 8 <= buf.length ? buf.readUInt32LE(o) : 0;
+  return { J, bin: bl ? buf.slice(o + 8, o + 8 + bl) : Buffer.alloc(0) };
+}
+function imgDims(b) {
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), mime: 'image/png' };
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i + 9 < b.length;) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1], len = b.readUInt16BE(i + 2);
+      if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7), mime: 'image/jpeg' };
+      i += 2 + len;
+    }
+  }
+  return { w: 0, h: 0, mime: '' };
+}
+function inspectGlb(buf) {
+  const { J, bin } = parseGlb(buf);
+  let tris = 0;
+  for (const m of J.meshes || []) for (const pr of m.primitives || []) {
+    const a = J.accessors[pr.indices ?? pr.attributes.POSITION]; tris += pr.indices != null ? a.count / 3 : a.count / 3;
+  }
+  const images = (J.images || []).map(im => {
+    const v = im.bufferView != null ? J.bufferViews[im.bufferView] : null;
+    const b = v ? bin.slice(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength) : Buffer.alloc(0);
+    return { ...imgDims(b), bytes: b.length, mimeType: im.mimeType || '' };
+  });
+  return { size: buf.length, tris: Math.round(tris), images, ext: J.extensionsRequired || [], extUsed: J.extensionsUsed || [] };
+}
+function ffResize(buf, max, fmt) {
+  return new Promise((resolve, reject) => {
+    const ffPath = (() => { try { return require('ffmpeg-static'); } catch (_) { return null; } })();
+    if (!ffPath) return reject(new Error('ffmpeg yo\'q'));
+    const vf = `scale='if(gte(iw,ih),min(${max},iw),-2)':'if(gte(iw,ih),-2,min(${max},ih))'`;
+    const codec = fmt === 'png' ? ['-c:v', 'png'] : ['-c:v', 'mjpeg', '-q:v', '3'];
+    const ff = require('child_process').spawn(ffPath, ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-vf', vf, '-frames:v', '1', ...codec, '-f', 'image2pipe', 'pipe:1']);
+    const out = []; ff.stdout.on('data', d => out.push(d)); ff.on('error', reject);
+    ff.on('close', code => code === 0 && out.length ? resolve(Buffer.concat(out)) : reject(new Error('ffmpeg ' + code)));
+    ff.stdin.on('error', () => {}); ff.stdin.end(buf);
+  });
+}
+async function lightenGlb(buf, max = 2048) {
+  const { J, bin } = parseGlb(buf);
+  if ((J.buffers || []).length !== 1 || J.buffers[0].uri) return { buf, changed: 0 };
+  const repl = new Map();
+  for (const im of J.images || []) {
+    if (im.bufferView == null) continue;
+    const v = J.bufferViews[im.bufferView]; const b = bin.slice(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength);
+    const d = imgDims(b); if (!d.w || Math.max(d.w, d.h) <= max) continue;
+    try { repl.set(im.bufferView, await ffResize(b, max, d.mime === 'image/png' ? 'png' : 'jpg')); } catch (e) { console.warn('🧊 tekstura kichraymadi:', e.message); }
+  }
+  if (!repl.size) return { buf, changed: 0 };
+  const parts = []; let off = 0;
+  J.bufferViews.forEach((v, i) => {
+    const data = repl.get(i) || bin.slice(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength);
+    const pad = (4 - (off % 4)) % 4; if (pad) { parts.push(Buffer.alloc(pad)); off += pad; }
+    v.byteOffset = off; v.byteLength = data.length; parts.push(data); off += data.length;
+  });
+  const pad = (4 - (off % 4)) % 4; if (pad) { parts.push(Buffer.alloc(pad)); off += pad; }
+  J.buffers[0].byteLength = off;
+  let js = Buffer.from(JSON.stringify(J)); js = Buffer.concat([js, Buffer.alloc((4 - (js.length % 4)) % 4, 0x20)]);
+  const head = Buffer.alloc(12); head.write('glTF'); head.writeUInt32LE(2, 4); head.writeUInt32LE(12 + 8 + js.length + 8 + off, 8);
+  const c1 = Buffer.alloc(8); c1.writeUInt32LE(js.length, 0); c1.write('JSON', 4);
+  const c2 = Buffer.alloc(8); c2.writeUInt32LE(off, 0); c2.write('BIN\0', 4);
+  return { buf: Buffer.concat([head, c1, js, c2, ...parts]), changed: repl.size };
+}
+
+// Draco / KTX2 / meshopt bilan siqilgan modellar dekoderni Google/jsdelivr'dan olardi — ular ochilmasa model
+// jim osilib qolardi. Endi o'z serverimizdan (three paketidagi fayllar).
+const THREE_LIBS = (() => {   // 'three/package.json' eksport qilinmagan — paket ildizini asosiy fayldan topamiz
+  try { let d = path.dirname(require.resolve('three')); while (!fs.existsSync(path.join(d, 'package.json'))) d = path.dirname(d); return path.join(d, 'examples/jsm/libs'); } catch (_) { return null; }
+})();
+app.get('/vendor/:dir(draco|basis)/:file', (req, res) => {
+  const ok = { draco: ['draco_decoder.js', 'draco_decoder.wasm', 'draco_wasm_wrapper.js'], basis: ['basis_transcoder.js', 'basis_transcoder.wasm'] }[req.params.dir];
+  if (!THREE_LIBS || !ok.includes(req.params.file)) return res.status(404).end();
+  res.setHeader('Cache-Control', 'public, max-age=2592000');
+  res.sendFile(path.join(THREE_LIBS, req.params.dir, req.params.file));
+});
+let meshoptJs = null;
+app.get('/vendor/meshopt_decoder.js', (req, res) => {
+  try {
+    if (!meshoptJs) meshoptJs = fs.readFileSync(path.join(THREE_LIBS, 'meshopt_decoder.module.js'), 'utf8').replace(/export\s*\{\s*MeshoptDecoder\s*\};?/, 'self.MeshoptDecoder = MeshoptDecoder;');
+    res.setHeader('Content-Type', 'text/javascript; charset=utf-8'); res.setHeader('Cache-Control', 'public, max-age=2592000');
+    res.end(meshoptJs);
+  } catch (_) { res.status(404).end(); }
+});
+
 // 3D ko'ruvchi kutubxona o'z serverimizdan: chet el CDN'i (jsdelivr) ba'zi tarmoqlarda sekin yoki ochilmaydi —
 // shunda 3D oyna abadiy "tayyorlanmoqda"da qolardi
 const MV_FILE = (() => { try { return require.resolve('@google/model-viewer/dist/model-viewer.min.js'); } catch (_) { return null; } })();
@@ -1273,13 +1364,17 @@ app.post('/api/admin/products/:pid/model3d', apiRateLimiter, verifyAdmin, expres
   try {
     const p = (await getProducts()).find(x => String(x.id) === String(req.params.pid));
     if (!p) return res.status(404).json({ error: 'Mahsulot topilmadi' });
-    model3d.upload(p.id, req.body);
+    let glb = req.body, info = null, lightened = 0;
+    try { const r = await lightenGlb(glb); glb = r.buf; lightened = r.changed; } catch (e) { console.warn('🧊 glb yengillatilmadi:', e.message); }
+    try { info = inspectGlb(glb); } catch (_) {}
+    model3d.upload(p.id, glb, info);
+    req.body = glb;
     // Ikki mustaqil zaxira: Firebase bo'laklari + Telegram fayli (ID mahsulot yozuvida). Natija adminga aytiladi.
     const [fb, tg] = await Promise.all([
       backupGlb(p.id, req.body).then(() => glbBackupOn() ? 'ok' : 'off').catch(e => { console.warn('🧊 3D zaxira (Firebase) xatosi:', e.message); return 'err'; }),
       backupGlbTelegram(p, req.body).catch(e => { console.warn('🧊 3D zaxira (Telegram) xatosi:', e.message); return 'err'; }),
     ]);
-    res.json({ ok: true, url: model3d.publicInfo(p), backup: { firebase: fb, telegram: tg, volume: !!VOLUME_DIR } });
+    res.json({ ok: true, url: model3d.publicInfo(p), backup: { firebase: fb, telegram: tg, volume: !!VOLUME_DIR }, info, lightened });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.delete('/api/admin/products/:pid/model3d', apiRateLimiter, verifyAdmin, async (req, res) => {
@@ -1340,16 +1435,33 @@ async function restoreGlbFromTelegram() {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const buf = Buffer.from(await r.arrayBuffer());
       if (t.size && buf.length !== t.size) throw new Error('hajm mos emas');
-      model3d.upload(p.id, buf); n++;
+      model3d.upload(p.id, buf, safeInspect(buf)); n++;
       console.log(`🧊 3D model (${p.id}) Telegram zaxirasidan tiklandi`);
     } catch (e) { console.warn(`🧊 3D model (${p.id}) Telegram'dan tiklanmadi:`, e.message); }
   }
   return n;
 }
+const safeInspect = b => { try { return inspectGlb(b); } catch (_) { return null; } };
 async function restoreAllGlb() {
   await restoreGlbBackups().catch(e => console.warn('🧊 3D zaxirani tiklash (Firebase):', e.message));
   for (let i = 0; i < 6 && !botInstance; i++) await new Promise(r => setTimeout(r, 10000));   // bot ulanishini kutamiz
   await restoreGlbFromTelegram().catch(e => console.warn('🧊 3D zaxirani tiklash (Telegram):', e.message));
+  await lightenExistingGlb().catch(e => console.warn('🧊 mavjud modellarni yengillatish:', e.message));
+}
+// Oldin yuklangan modellar ham: 2048 px dan katta tekstura bo'lsa kichraytiriladi va qayta zaxiralanadi
+async function lightenExistingGlb() {
+  const products = (await getProducts()).filter(Boolean);
+  for (const it of (await model3d.list()).items.filter(i => i.manual)) {
+    const f = model3d.fileFor(it.id); if (!f) continue;
+    const buf = fs.readFileSync(f);
+    const r = await lightenGlb(buf).catch(() => ({ changed: 0 }));
+    if (!r.changed) { if (!it.info || !it.info.tris) model3d.upload(it.id, buf, safeInspect(buf)); continue; }
+    model3d.upload(it.id, r.buf, safeInspect(r.buf));
+    console.log(`🧊 3D model (${it.id}): ${r.changed} ta tekstura kichraytirildi (${(buf.length / 1048576).toFixed(1)} → ${(r.buf.length / 1048576).toFixed(1)} MB)`);
+    const p = products.find(x => String(x.id) === String(it.id));
+    await backupGlb(it.id, r.buf).catch(() => {});
+    if (p) await backupGlbTelegram(p, r.buf).catch(() => {});
+  }
 }
 async function restoreGlbBackups() {
   if (!glbBackupOn()) return;
@@ -1362,7 +1474,7 @@ async function restoreGlbBackups() {
       for (let i = 0; i < m.n; i++) b64 += await fbRaw('GET', `models3d_data/${k}/${i}`);
       const buf = Buffer.from(b64, 'base64');
       if (buf.length !== m.size) throw new Error(`hajm mos emas (${buf.length} != ${m.size})`);
-      model3d.upload(m.pid, buf);
+      model3d.upload(m.pid, buf, safeInspect(buf));
       console.log(`🧊 3D model (${m.pid}) Firebase zaxirasidan tiklandi`);
     } catch (e) { console.warn(`🧊 3D model (${m.pid}) tiklanmadi:`, e.message); }
   }
