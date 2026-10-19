@@ -47,35 +47,50 @@ import json
 FIT = json.load(open(os.path.join(HERE, 'fit_params.json')))['shape']
 S_CTRL = np.array([0, .05, .15, .3, .45, .6, .75, .88, .95, 1.0])
 H_CTRL = np.clip(np.array(FIT[:10]), 0.05, 1.2); H_CTRL = H_CTRL / H_CTRL.max()
-# The silhouette fit pulled the very tip down into a sloping "nose" (only a few pixels in the sheet's
-# views). The front 15 mm of the centre line is read off the 'Back edge' side profile instead (mask rows,
-# 0.58 mm/px vertically, 0.65 mm/px along): the deck falls 28.4 -> 23.2 mm, then a rounded nose down to the
-# most forward point at ~13 mm (the buttons' lip); below it the chin is set back (see chin_recess).
-NOSE_Z = np.array([110.0, 116.0, 118.6, 119.8, 121.1, 122.4, 123.7, 125.0])
-NOSE_Y = np.array([28.4, 25.0, 23.2, 22.0, 19.7, 18.0, 15.7, 13.0])
+# Front half of the centre line refitted (nosefit.py) to the 5 reliably-fitted silhouettes (Left/Right side
+# angled, Front, Top-Right, Back edge) with the nose wall and chin in place: IoU left_ang 0.912 -> 0.931,
+# backedge 0.963 -> 0.971. The deck falls steadily to a ~12.4 mm tip (a wedge, as the side photos show).
+NOSE_Z = np.array([80.0, 87.0, 93.75, 100.0, 106.0, 110.0, 116.0, 118.6, 120.5, 122.4, 123.7, 125.0])
+NOSE_Y = np.array([38.13, 36.45, 33.95, 30.52, 27.17, 24.38, 21.27, 19.01, 17.43, 15.54, 14.0, 12.4])
 _fit = lambda zz: HMAX * np.interp(np.asarray(zz) / L, S_CTRL, H_CTRL)
-# one smooth monotone curve from the fitted deck (z <= 94) through the measured nose: no kink / crease
 from scipy.interpolate import PchipInterpolator
-_kz = np.concatenate([[80.0, 87.0, 93.75], NOSE_Z]); _nose = PchipInterpolator(_kz, np.concatenate([_fit([80.0, 87.0, 93.75]), NOSE_Y]))
+_kz = NOSE_Z; _nose = PchipInterpolator(NOSE_Z, NOSE_Y)
 
 
 P_CTRL = np.clip(np.array(FIT[10:15]), 1.5, 12)
 Q_X, HW, FIL = float(np.clip(FIT[15], 1.2, 6)), float(np.clip(FIT[16], 2, 14)), float(np.clip(FIT[17], 1, 8))
-P_X = lambda zz: np.interp(zz, [0, 40, 70, 100, 125], P_CTRL)
+REAR_P = float(os.environ.get('REAR_P', 2.4))
+_P_fit = lambda zz: np.interp(zz, [0, 40, 70, 100, 125], P_CTRL)
+# rear 25 mm: a softer cross-section (p ~2.4 instead of the fitted 4.2) so the back rolls round in one curve
+# instead of a flat top that drops in a near-vertical band (seen as a flat facet from the rear-side)
+P_X = lambda zz: _P_fit(zz) + (REAR_P - _P_fit(zz)) * np.clip((28.0 - np.asarray(zz)) / 24.0, 0, 1) ** 1.5
+
+
+HEEL = float(os.environ.get('HEEL', 18.0))   # heel rounding length (mm)
 
 
 def Hlong(zz):
     zz = np.asarray(zz, float)
-    return np.where(zz < 80.0, _fit(zz), _nose(np.clip(zz, 80.0, 125.0)))
+    h = np.where(zz < 80.0, _fit(zz), _nose(np.clip(zz, 80.0, 125.0)))
+    # rounded heel: the fitted curve starts at 16 mm right at z = 0, which left a flat vertical face at the
+    # back (seen from the rear-side); a quarter ellipse down to the wall height instead
+    hh = _fit(HEEL); u = np.clip((HEEL - zz) / HEEL, 0, 1)
+    heel = HW + (hh - HW) * np.sqrt(np.clip(1 - u * u, 0, 1))
+    return np.where(zz < HEEL, np.minimum(h, heel), h)
 
 
 YLIP = 12.0            # buttons' lower edge at the front = the most forward point of the side profile
-FRONT_HW = YLIP + 0.4  # the front face runs vertical down to the lip (front view: boxy front, flat face)
+FRONT_HW = 13.12  # the front face runs vertical down to the lip (front view: boxy front, flat face)
+
+
+REAR_HW = float(os.environ.get('REAR_HW', FIL + 0.3))   # no vertical wall at the back: the rear is one curve
+REAR_Q = float(os.environ.get('REAR_Q', 2.2))
 
 
 def HWZ(zz):
     s = np.clip((zz - 98.0) / 16.0, 0, 1); s = s * s * (3 - 2 * s)
-    return HW + (FRONT_HW - HW) * s
+    r = np.clip((30.0 - zz) / 22.0, 0, 1); r = r * r * (3 - 2 * r)
+    return HW + (FRONT_HW - HW) * s + (REAR_HW - HW) * r
 
 
 def hfun(x, zz):
@@ -88,7 +103,8 @@ def Q_Z(zz):
     # the fitted q (3.5) keeps a tall vertical-tangent rim; at the nose the deck runs down to the lip over
     # a tight rounded edge instead ('Front angled' / 'Left side angled' close-ups)
     s = np.clip((zz - 104.0) / 14.0, 0, 1); s = s * s * (3 - 2 * s)
-    return Q_X + (1.7 - Q_X) * s
+    r = np.clip((30.0 - zz) / 22.0, 0, 1); r = r * r * (3 - 2 * r)      # rounder 'pillow' rear (Back views)
+    return Q_X + (3.62 - Q_X) * s + (REAR_Q - Q_X) * r
 
 
 CHIN = 2.0             # chin set back below the lip (side profile: 1.3 mm at 2 mm under the tip, ~2.6 at 4 mm)
@@ -297,8 +313,8 @@ alpha = (sd < 0.85).astype(np.uint8) * 255                              # face +
 # the raised button shades it (outward normal of the outline pointing down = image rows going down)
 from scipy.ndimage import gaussian_filter
 sds = gaussian_filter(sd, 6); gy = np.gradient(sds, axis=0); gz = np.gradient(sds, axis=1); down = np.clip(gy / (np.hypot(gy, gz) + 1e-9), 0, 1)
-w = 0.17 + 0.22 * down
-gap = np.clip(1 - np.abs(sd - w) / w, 0, 1) ** 0.6
+gw = 0.17 + 0.22 * down
+gap = np.clip(1 - np.abs(sd - gw) / gw, 0, 1) ** 0.6
 col = (255 - 238 * gap).astype(np.uint8)
 btn_tex = Image.merge('RGBA', [Image.fromarray(col)] * 3 + [Image.fromarray(alpha)]).resize((nb * 4 // 2, AA.shape[0] // 2), Image.LANCZOS)
 meshes['Side buttons'] = (btn, 'buttons')
@@ -363,7 +379,7 @@ meshes['Wheel hub'] = (hub, 'hub')
 # side (top view x = 26.6 mm), into the lip at YLIP and across the front face; plus the centre split.
 P, N, _, _ = body.arrays(); N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)
 ptop = Projector(P, N, 'top', nmin=0.12)
-XS, RC = 26.6, 3.3
+XS, RC = 27.2, 2.0                             # top view: side seams at x 31 / 157.5 px, corner r ~4.5 px
 nr, nt = rings.shape[0], rings.shape[1]
 NR = N[:nr * nt].reshape(nr, nt, 3)
 
@@ -408,12 +424,83 @@ arc = lambda sg, rev: [(sg * (XS - RC + RC * math.cos(a)), ZS + RC - RC * math.s
 rear = [*arc(-1, False)[::-1], *[(x, ZS) for x in np.linspace(-(XS - RC), XS - RC, 60)], *arc(1, True)[::-1]]
 rP, rN = on_top(rear)
 loop_P = np.vstack([sP, lP, mP[::-1], rP]); loop_N = np.vstack([sN, lN, mN[::-1], rN])
-seams = ribbon(loop_P, loop_N, width=0.32, lift=0.07)
-seams.merge(ribbon(lP, lN, width=0.6, lift=0.06))   # the lip gap reads wider: the buttons overhang the chin
+
+
+def smooth_on_body(Pl, sig_fn, step=0.25):
+    """Closed polyline -> even spacing, Gaussian smoothing with a per-point sigma (mm of arc), snapped back
+    onto the body (nearest shell vertex + its tangent plane). The 'Left/Right buttons (detail)' close-ups show
+    the side seam rolling into the front lip as ONE smooth curve, not the corner where two curves meet."""
+    from scipy.spatial import cKDTree
+    Q = np.vstack([Pl, Pl[:1]]); dl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]
+    t = np.arange(0, dl[-1], step); C = np.stack([np.interp(t, dl, Q[:, k]) for k in range(3)], 1); n = len(C)
+    sig = sig_fn(C); out = np.empty_like(C); idx = np.arange(n)
+    for i in range(n):
+        k = int(3 * sig[i] / step) + 1; j = (idx[:2 * k + 1] - k + i) % n
+        wgt = np.exp(-0.5 * ((idx[:2 * k + 1] - k) * step / sig[i]) ** 2); out[i] = (C[j] * wgt[:, None]).sum(0) / wgt.sum()
+    ok = ~((P[:, 2] > 105) & (P[:, 1] < YLIP - 0.2))          # never snap onto the recessed chin
+    Pk, Nk = P[ok], N[ok]; tree = cKDTree(Pk); _, nn = tree.query(out); nv = Nk[nn]
+    out = out - nv * ((out - Pk[nn]) * nv).sum(1)[:, None]
+    # nearest-vertex normals jump where the lip runs along the overhang edge (front face vs deck): smooth them
+    # along the curve (~2 mm), or the strips offset along N x T jump sideways (a visible notch in the gap)
+    from scipy.ndimage import gaussian_filter1d
+    nv = gaussian_filter1d(nv, 2.0 / step, axis=0, mode='wrap'); nv /= np.linalg.norm(nv, axis=1, keepdims=True)
+    return out, nv
+
+
+# big radius where the side seam rolls into the lip (front corners), the measured 2 mm corners at the rear
+loop_P, loop_N = smooth_on_body(loop_P, lambda C: np.where(C[:, 2] > 100, 0.6 + 4.5 * np.clip((C[:, 2] - 100) / 10, 0, 1), 0.6))
+lip_sel = loop_P[:, 2] > 112
+lP, lN = loop_P[lip_sel], loop_N[lip_sel]
+
+
+def _frame(Pp, Nn):
+    Pp = np.asarray(Pp, float); Nn = np.asarray(Nn, float); Nn = Nn / (np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-12)
+    T = np.gradient(Pp, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-12
+    B = np.cross(Nn, T); B /= np.linalg.norm(B, axis=1, keepdims=True) + 1e-12
+    return Pp, Nn, B
+
+
+def _strip(Pp, Nn, B, o0, o1, n0, n1, lift, k=4):
+    """strip between offsets o0..o1 (mm along B) whose normals turn from n0 to n1 (angles, rad, towards -B)."""
+    rows, nrm = [], []
+    o0 = np.broadcast_to(np.asarray(o0, float), (len(Pp), 1)) if np.ndim(o0) else o0
+    o1 = np.broadcast_to(np.asarray(o1, float), (len(Pp), 1)) if np.ndim(o1) else o1
+    for t in np.linspace(0, 1, k):
+        o = o0 + (o1 - o0) * t; a = n0 + (n1 - n0) * t
+        rows.append(Pp + B * o + Nn * lift); nn = Nn * np.cos(a) - B * np.sin(a); nrm.append(nn)
+    V = np.vstack(rows); NN = np.vstack(nrm); n = len(Pp); I = []
+    for r in range(k - 1):
+        for i in range(n - 1):
+            a0 = r * n + i; I += [(a0, a0 + 1, a0 + n + 1), (a0, a0 + n + 1, a0 + n)]
+    m = Mesh(); m.add(V, NN, fix_winding(V, NN, np.array(I))); return m
+
+
+def parting(Pp, Nn, gap, both=False, centre=np.array([0.0, 32.0, 100.0]), bev=0.6, bev_body=0.35, extra=0.0):
+    """A main-button border as the close-ups show it: a near-black gap, the button's rounded edge rolling
+    down into it (a strip whose normals tilt ~65 deg towards the gap -> the bright edge line) and a smaller
+    rounded edge on the shell side. B is flipped per point so +B points into the button."""
+    Pp, Nn, B = _frame(Pp, Nn)
+    if not both:
+        B = B * np.sign(((centre - Pp) * B).sum(1))[:, None]
+    ex = np.broadcast_to(np.asarray(extra, float), (len(Pp),))[:, None]   # gap widened towards the shell
+    gapm = _strip(Pp, Nn, B, -gap / 2 - ex, gap / 2, 0, 0, 0.075, k=2)
+    edge = _strip(Pp, Nn, B, gap / 2 + bev, gap / 2, 0.0, 1.15, 0.085)
+    other = (_strip(Pp, Nn, -B, gap / 2 + bev, gap / 2, 0.0, 1.15, 0.085) if both else
+             _strip(Pp, Nn, -B, gap / 2 + ex + bev_body, gap / 2 + ex, 0.0, 0.8, 0.08))
+    edge.merge(other)
+    return gapm, edge
+
+
+# widths read off the top view (rear seam / centre split ~1.3 px = 0.55 mm) and the 'Left / Right buttons
+# (detail)' close-ups (the front lip gap is the widest, ~1.3 mm, a deep black band under the overhanging buttons)
+# the gap opens up towards the front: ~1.6 mm (incl. the 0.5 mm line) under the overhanging lip, rolling
+# smoothly into the 0.5 mm side seam ('Left / Right buttons (detail)')
+seams, bevels = parting(loop_P, loop_N, 0.5, extra=1.1 * np.clip((loop_P[:, 2] - 106.0) / 12.0, 0, 1) ** 1.5)
 # centre split: along the top from the rear seam to the front face, then down the front to the lip
 c0 = rings[:, 0]; cn = NR[:, 0]                 # theta = 0 column: x = 0, from the pole to the front
 kc = (c0[:, 2] >= ZS) & (c0[:, 1] >= YLIP)
-seams.merge(ribbon(c0[kc], cn[kc], width=0.42, lift=0.07))
+g3, b3 = parting(c0[kc], cn[kc], 0.5, both=True); seams.merge(g3); bevels.merge(b3)
+meshes['Button edges'] = (bevels, 'bevel')
 meshes['Button seams'] = (seams, 'seam')
 
 # ---------------- materials ----------------
@@ -424,7 +511,8 @@ MAT = {
     'print':   dict(c=[1, 1, 1], m=0.0, r=0.5, tex=3, mask=True),
     'usb':     dict(c=[1, 1, 1], m=0.2, r=0.4, tex=4, mask=True),
     'rubber':  dict(c=[0.02, 0.02, 0.022], m=0.0, r=0.75),
-    'seam':    dict(c=[0.09, 0.09, 0.095], m=0.0, r=0.8),
+    'seam':    dict(c=[0.012, 0.012, 0.014], m=0.0, r=0.9),
+    'bevel':   dict(c=[0.86, 0.86, 0.85], m=0.0, r=0.3, cc=0.4, cc_r=0.2),
     'hub':     dict(c=[0.62, 0.62, 0.62], m=0.1, r=0.35),
 }
 top_img.save('dbg_top.png'); bot_img.save('dbg_bot.png'); btn_tex.save('dbg_btn.png')

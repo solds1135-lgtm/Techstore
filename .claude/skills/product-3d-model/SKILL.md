@@ -80,6 +80,19 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
   parallel, the front button tapered, the rear end rounder. Border: near-black gap texture ring ~0.35 mm,
   about twice as wide on the lower edge (shadow); face 0.85 mm proud with a 0.45 mm rounded edge and a slight
   crown. Do NOT sink the gap below the shell with negative displacement: it disappears under the body.
+- **Main-button borders ("asosiy tugmalar chegarasi"):** model the parting line like the close-ups, not as a
+  flat dark line: `parting()` = near-black gap strip + the button's rounded edge (a strip whose normals tilt
+  ~65 deg into the gap -> bright rim) + a smaller shell-side edge. The gap widens towards the front lip
+  (~1.6 mm under the overhang) and the side seam rolls into the lip as ONE smooth curve: Gaussian-smooth the
+  loop with a large sigma at the front corners, snap it back onto the body, and smooth the snapped normals
+  along the curve (nearest-vertex normals jump at the overhang edge -> notches). Never let the KD-tree snap
+  onto the recessed chin. Flat ribbons on the 90-degree lip edge broke up into stripes.
+- **Re-check silhouettes after every local shape edit** (`silhcmp.py`: current body through each fitted
+  camera vs the sheet mask, IoU + red/green outlines). Hand-made nose changes had silently dropped the side
+  view IoU 0.946 -> 0.912; `nosefit.py` refits just the front centre-line knots with everything else fixed.
+  Use only the views whose camera fit is trustworthy (here back_ang / top_ang / back were mirrored minima).
+- **A module-level variable reused later in build.py** (`w` for a texture width) silently broke `halfw`,
+  which closes over the footprint `w`; keep footprint names unique.
 - **`pkill -f <pattern>` / `pgrep -f` inside a Bash command match that command's own shell** and kill it.
   Use a PID (`$!`) or a pattern that cannot appear in the command line.
 - **The preview's ground shadow (`sh`)** can draw radial streak lines near a deep undercut; it is the
