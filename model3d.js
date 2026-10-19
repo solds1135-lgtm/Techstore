@@ -38,7 +38,7 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
   function publicInfo(p) {
     const k = imageKey(p); const s = state[p.id];
     // Admin o'zi yuklagan model — rasm o'zgarsa ham saqlanadi
-    if (s && s.manual && s.file && !s.hidden && fs.existsSync(path.join(dir, s.file))) return `/api/model3d/${encodeURIComponent(p.id)}.glb?v=${String(s.updatedAt || 0).slice(-10)}`;
+    if (s && s.manual && s.file && !s.hidden && fs.existsSync(path.join(dir, s.file))) return `/api/model3d/${encodeURIComponent(p.id)}.glb?v=${String(s.updatedAt || 0).slice(-10)}&m=1`;   // m=1: admin yuklagan (AI emas)
     if (!k || !s || s.key !== k || !s.file || s.hidden) return null;
     const ok = s.status === 'ready' || s.approved === true;
     if (!ok) return null;

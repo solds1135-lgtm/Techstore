@@ -208,7 +208,11 @@ For the most detailed result, also look at the iPhone 18 Pro Max techniques desc
   - Only put a brand mark on a model of that brand's genuine product.
 - **Textures from AI models:** crop off baked bezels and white corners before reusing them.
 - **The Mini App viewer:** it is model-viewer, loaded from the jsdelivr CDN. If the CDN is blocked in the sandbox, verify with `render.js` and tell the owner that the in-app view still needs a look.
-- **Keep it light:** ~30k triangles and ~1.4 MB is plenty for a phone.
+- **Keep it light:** ~30k triangles and ~1.4 MB is plenty for a phone; never ship more than ~3–4 MB. The
+  owner opens the 3D view on LTE: the 7.5 MB mouse v6 sat on "3D model tayyorlanmoqda…" for ages. The bytes
+  were geometry, not textures: an alpha-masked detail patch kept its whole fine grid (crop it to the
+  triangles the mask shows), a 480-step outline (360 is enough), and 32-bit indices (`write_glb` now writes
+  16-bit when a mesh has < 65536 vertices). Check `len(gzip.compress(glb))` too — that is what travels.
 
 ## Communication
 

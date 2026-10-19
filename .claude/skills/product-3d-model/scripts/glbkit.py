@@ -251,7 +251,9 @@ def write_glb(out, meshes, MAT, textures=(), generator='TechStore product builde
                  'NORMAL': acc(N.astype(np.float32), 'VEC3', 5126, 34962)}
         if any(k in MAT[mat] for k in ('tex', 'normal', 'etex')):
             attrs['TEXCOORD_0'] = acc((UV * MAT[mat].get('uvs', 1.0)).astype(np.float32), 'VEC2', 5126, 34962)
-        ind = acc(I.astype(np.uint32).reshape(-1), 'SCALAR', 5125, 34963)
+        # 16-bit indices whenever the mesh allows it: half the index bytes (a phone downloads the file over LTE)
+        ind = (acc(I.astype(np.uint16).reshape(-1), 'SCALAR', 5123, 34963) if len(P) < 65536 else
+               acc(I.astype(np.uint32).reshape(-1), 'SCALAR', 5125, 34963))
         gl_meshes.append({'name': name, 'primitives': [{'attributes': attrs, 'indices': ind,
                                                          'material': mat_names.index(mat)}]})
         nodes.append({'name': name, 'mesh': len(gl_meshes) - 1})

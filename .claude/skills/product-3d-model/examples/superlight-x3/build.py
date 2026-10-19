@@ -31,7 +31,7 @@ w = w * (W / 2 / w.max())
 halfw = lambda zz: np.interp(zz, z, w, left=0, right=0)
 
 ZC = 55.0                      # hump / dome centre, from the rear
-th, R = polar_outline(z, w, ZC, n=480)
+th, R = polar_outline(z, w, ZC, n=360)
 # R is NOT smoothed: the rim must sit exactly on w(z) (smooth w instead), or the vertical-tangent
 # dome jumps by millimetres near the edge
 
@@ -317,6 +317,17 @@ gw = 0.17 + 0.22 * down
 gap = np.clip(1 - np.abs(sd - gw) / gw, 0, 1) ** 0.6
 col = (255 - 238 * gap).astype(np.uint8)
 btn_tex = Image.merge('RGBA', [Image.fromarray(col)] * 3 + [Image.fromarray(alpha)]).resize((nb * 4 // 2, AA.shape[0] // 2), Image.LANCZOS)
+# keep only the triangles the alpha mask shows (buttons + gap + halo): the rest of the 0.12 mm grid is invisible
+# and was ~45 % of the whole file (a phone downloads it over LTE)
+def crop_patch(m, keep_v):
+    Pm, Nm, Um, Im = m.arrays()
+    tri = Im[np.any(keep_v[Im], axis=1)]
+    idx = np.unique(tri); rm = -np.ones(len(Pm), int); rm[idx] = np.arange(len(idx))
+    out = Mesh(); out.add(Pm[idx], Nm[idx], rm[tri], Um[idx]); return out
+
+
+_Pb, _Nb, _Ub, _Ib = btn.arrays()
+btn = crop_patch(btn, pill_sd(za0 + _Ub[:, 0] * (za1 - za0), yb1 - _Ub[:, 1] * (yb1 - yb0)) < 1.0)
 meshes['Side buttons'] = (btn, 'buttons')
 
 # ---------------- "SUPERLIGHT" on the right side (-x), z 17.5..46 ----------------
@@ -351,7 +362,7 @@ ys, _ = tproj(np.array([0.0]), np.array([100.6]))
 WR, WW = 10.2, 7.0
 wcy = ys[0, 1] + 3.8 - WR
 tire = Mesh()
-phi = np.linspace(0, 2 * np.pi, 545)[:-1]
+phi = np.linspace(0, 2 * np.pi, 401)[:-1]
 rings_w = []
 for t in np.linspace(-1, 1, 21):
     # two staggered rows of rectangular tread blocks with a centre groove (wheel close-up)

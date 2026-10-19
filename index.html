@@ -11853,6 +11853,7 @@ function v3dSetHint(kind) {
   const el = document.getElementById('v3dHintTxt');
   el.textContent = kind === 'loading' ? (ru ? 'Создаём 3D-модель…' : '3D model tayyorlanmoqda…')
     : kind === 'mv' ? (ru ? '360° — вращайте пальцем · ИИ-модель, задняя сторона примерная' : "360° aylantiring · AI modeli, orqa tomoni taxminiy")
+    : kind === 'mvManual' ? (ru ? '360° — вращайте пальцем · щипок — масштаб' : "360° aylantiring · ikki barmoq — kattalashtirish")
     : kind === 'gl' ? (ru ? 'Вращайте пальцем · щипок — масштаб' : 'Barmoq bilan aylantiring · ikki barmoq — kattalashtirish')
     : (ru ? 'Вращайте пальцем' : 'Barmoq bilan aylantiring');
   document.getElementById('v3dHint').classList.toggle('loading', kind === 'loading');
@@ -11894,7 +11895,19 @@ async function v3dStartMV(p, session) {
       'shadow-intensity': '1.1', 'shadow-softness': '0.9', exposure: '1.05', 'environment-image': 'neutral', 'interaction-prompt': 'none',
       'touch-action': 'none', 'disable-pan': '', 'camera-orbit': '25deg 75deg auto', 'min-camera-orbit': 'auto auto 60%', 'max-camera-orbit': 'auto auto 160%' };
     Object.entries(attrs).forEach(([k, v]) => mv.setAttribute(k, v));
+    // Katta model mobil internetda sekin keladi: foizni ko'rsatamiz, 90 s da kelmasa — aniq xabar
+    const ru = uiLang === 'ru', hintEl = document.getElementById('v3dHintTxt');
+    mv.addEventListener('progress', e => {
+      if (v3d.session !== session || v3d.mv) return;
+      const pc = Math.round(((e.detail && e.detail.totalProgress) || 0) * 100);
+      if (pc > 0 && pc < 100) hintEl.textContent = (ru ? 'Загрузка 3D-модели… ' : '3D model yuklanmoqda… ') + pc + '%';
+    });
+    const slow = setTimeout(() => {
+      if (v3d.session !== session || v3d.mv) return;
+      hintEl.textContent = ru ? 'Модель грузится долго — проверьте интернет' : "Model sekin yuklanyapti — internetni tekshiring";
+    }, 90000);
     mv.addEventListener('load', () => {
+      clearTimeout(slow);
       if (v3d.session !== session) return;
       v3d.mv = true;
       v3dGL.dispose();
@@ -11903,9 +11916,9 @@ async function v3dStartMV(p, session) {
       document.getElementById('v3dGLHost').classList.remove('on');
       document.getElementById('v3dShadow').style.display = 'none';
       document.getElementById('v3dLoad').style.display = 'none';
-      v3dSetHint('mv');
+      v3dSetHint(/[?&]m=1\b/.test(p.model3d) ? 'mvManual' : 'mv');
     });
-    mv.addEventListener('error', () => { if (v3d.session === session) { v3dStopMV(); v3dSetHint('hand'); v3dFallbackGL(p, session); if (p.id === '__preview') showToast("3D modelni ochib bo'lmadi", '✗', 'var(--red)'); } });
+    mv.addEventListener('error', () => { clearTimeout(slow); if (v3d.session === session) { v3dStopMV(); v3dSetHint('hand'); v3dFallbackGL(p, session); if (p.id === '__preview') showToast("3D modelni ochib bo'lmadi", '✗', 'var(--red)'); } });
     host.appendChild(mv);
   } catch (e) {
     if (v3d.session === session) { v3dSetHint('hand'); v3dFallbackGL(p, session); }
