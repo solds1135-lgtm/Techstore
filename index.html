@@ -4134,7 +4134,7 @@ body.in-tg .pd-topbar-title { padding-left: 4px; }
 .v3d { position: fixed; inset: 0; z-index: 9000; display: none; flex-direction: column; background: radial-gradient(120% 80% at 50% 38%, #2a1b5e 0%, #120d2b 45%, #07060f 100%); touch-action: none; user-select: none; -webkit-user-select: none; }
 .v3d.open { display: flex; animation: v3dIn .35s ease; }
 @keyframes v3dIn { from { opacity: 0; } to { opacity: 1; } }
-.v3d-top { display: flex; align-items: center; gap: 12px; padding: calc(14px + var(--tg-safe-top, 0px)) 16px 8px; color: #fff; }
+.v3d-top { display: flex; align-items: center; gap: 12px; padding: calc(14px + max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px)) 16px 8px; color: #fff; }
 .v3d-top b { flex: 1; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v3d-close { width: 40px; height: 40px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #fff; cursor: pointer; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18); }
 .v3d-stage { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; perspective: 1100px; overflow: hidden; }
@@ -11876,12 +11876,17 @@ async function v3dStartGL(p, colorSrc, session) {
 let mvScript = null;
 function loadModelViewer() {
   if (window.customElements && customElements.get('model-viewer')) return Promise.resolve();
-  if (!mvScript) mvScript = new Promise((res, rej) => {
-    const sc = document.createElement('script'); sc.type = 'module';
-    sc.src = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js';
-    sc.onload = () => customElements.whenDefined('model-viewer').then(res); sc.onerror = () => { mvScript = null; rej(new Error('model-viewer')); };
+  // Avval o'z serverimizdan (tez, har tarmoqda ochiladi), bo'lmasa CDN; har urinishga 25 s
+  const tryLoad = (src) => new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.type = 'module'; sc.src = src;
+    const t = setTimeout(() => rej(new Error('timeout')), 25000);
+    sc.onload = () => customElements.whenDefined('model-viewer').then(() => { clearTimeout(t); res(); });
+    sc.onerror = () => { clearTimeout(t); sc.remove(); rej(new Error('model-viewer')); };
     document.head.appendChild(sc);
   });
+  if (!mvScript) mvScript = tryLoad('/vendor/model-viewer.min.js')
+    .catch(() => customElements.get('model-viewer') ? null : tryLoad('https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js'))
+    .catch(e => { mvScript = null; throw e; });
   return mvScript;
 }
 async function v3dStartMV(p, session) {
@@ -11926,7 +11931,10 @@ async function v3dStartMV(p, session) {
 }
 // AI modeli ochilmasa — chuqurlik xaritasi bo'yicha 3D ko'rinishga o'tamiz
 function v3dFallbackGL(p, session) {
-  if (p.cutout && p.depth && v3dGL.supported() && !v3dGL.ready) v3dStartGL(p, p.cutout, session);
+  if (p.cutout && p.depth && v3dGL.supported() && !v3dGL.ready) { v3dStartGL(p, p.cutout, session); return; }
+  // zaxira yo'q — spinner abadiy aylanib turmasin
+  const load = document.getElementById('v3dLoad'), ru = uiLang === 'ru';
+  if (load && !v3dGL.ready) load.innerHTML = '<span>' + (ru ? '3D не открылась. Проверьте интернет и откройте снова.' : "3D ochilmadi. Internetni tekshirib, qayta oching.") + '</span>';
 }
 function v3dStopMV() {
   v3d.mv = false;

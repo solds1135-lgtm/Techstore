@@ -1249,13 +1249,22 @@ const model3d = createModel3D({
   crop: (buf, box) => cropToSquare(buf, box),
   notify: async text => { if (botInstance) await Promise.all(ADMIN_IDS.map(id => botInstance.sendMessage(id, text).catch(() => {}))); },
 });
+// 3D ko'ruvchi kutubxona o'z serverimizdan: chet el CDN'i (jsdelivr) ba'zi tarmoqlarda sekin yoki ochilmaydi —
+// shunda 3D oyna abadiy "tayyorlanmoqda"da qolardi
+const MV_FILE = (() => { try { return require.resolve('@google/model-viewer/dist/model-viewer.min.js'); } catch (_) { return null; } })();
+app.get('/vendor/model-viewer.min.js', (req, res) => {
+  if (!MV_FILE) return res.status(404).end();
+  res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=2592000');
+  res.sendFile(MV_FILE);
+});
 app.get('/api/model3d/:file', async (req, res) => {
   const pid = String(req.params.file).replace(/\.glb$/i, '');
   const f = model3d.fileFor(pid);
   if (!f) return res.status(404).end();
   res.setHeader('Content-Type', 'model/gltf-binary');
   res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
-  fs.createReadStream(f).pipe(res);
+  res.sendFile(f);
 });
 // Tayyor 3D modelni (.glb) yuklash — raw binary, 40 MB gacha
 app.post('/api/admin/products/:pid/model3d', apiRateLimiter, verifyAdmin, express.raw({ type: () => true, limit: '40mb' }), async (req, res) => {
