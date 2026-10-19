@@ -4153,6 +4153,7 @@ body.in-tg .pd-topbar-title { padding-left: 4px; }
 .v3d-glhost.on { opacity: 1; }
 .v3d-mv { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
 .v3d-mv.on { opacity: 1; pointer-events: auto; }
+.v3d-turn { width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
 .v3d-mv canvas { width: 100% !important; height: 100% !important; display: block; touch-action: none; outline: none; }
 .v3d-mv model-viewer { width: 100%; height: 100%; background: transparent; --poster-color: transparent; --progress-bar-color: transparent; outline: none; }
 .v3d-glhost canvas { width: 100%; height: 100%; display: block; }
@@ -12029,12 +12030,76 @@ async function v3dThreeView(M, src, host, alive) {
   raf = requestAnimationFrame(tick);
   return view;
 }
+// ===== WebGL'siz 360°: server tayyorlagan 36 kadr, barmoq bilan aylantiriladi =====
+// Ba'zi iPhone'larda Telegram ichida WebGL umuman yo'q (gl2:0 gl1:0) — 3D model shu yo'l bilan ko'rsatiladi.
+function v3dStartTurn(p, session) {
+  const T = p.model3dTurn, ru = uiLang === 'ru';
+  const host = document.getElementById('v3dMV'), hintEl = document.getElementById('v3dHintTxt');
+  const live = () => v3d.session === session && document.getElementById('v3d').classList.contains('open');
+  host.innerHTML = '';
+  const img = document.createElement('img'); img.className = 'v3d-turn'; img.alt = p.name || ''; img.draggable = false;
+  host.appendChild(img);
+  const n = T.frames, frames = new Array(n).fill(null);
+  let loaded = 0, shown = false, idx = 0, cur = -1, raf = 0, drag = null, idleAt = 0, stopped = false, last = performance.now();
+  const show = () => {
+    let i = ((Math.round(idx) % n) + n) % n;
+    for (let k = 0; k < n && !frames[i]; k++) i = (i + 1) % n;        // hali kelmagan bo'lsa — eng yaqin tayyori
+    if (frames[i] && i !== cur) { cur = i; img.src = frames[i].src; }
+  };
+  const order = [0]; for (let k = 1; k <= n / 2; k++) { order.push(k % n); if (n - k !== k) order.push(n - k); }
+  const loadOne = j => new Promise(res => { const im = new Image(); im.onload = () => { frames[j] = im; loaded++; res(); }; im.onerror = () => res(); im.src = T.base + j + '.webp'; });
+  (async () => {
+    for (let k = 0; k < order.length && !stopped; k += 6) {
+      await Promise.all(order.slice(k, k + 6).map(loadOne));
+      if (!live() || stopped) return;
+      if (!shown && frames[0]) {
+        shown = true; v3d.mv = true; v3dGL.dispose();
+        host.classList.add('on');
+        document.getElementById('v3dObj').style.opacity = '0';
+        document.getElementById('v3dGLHost').classList.remove('on');
+        document.getElementById('v3dShadow').style.display = 'none';
+        document.getElementById('v3dLoad').style.display = 'none';
+        v3dSetHint('hand');
+        show();
+      }
+      if (shown && loaded < n) hintEl.textContent = (ru ? '360° загружается… ' : '360° yuklanmoqda… ') + loaded + '/' + n;
+    }
+    if (shown && live()) hintEl.textContent = ru ? '360° — вращайте пальцем' : "360° — barmoq bilan aylantiring";
+    if (!shown && live()) hintEl.textContent = ru ? '3D-кадры не загрузились' : "3D kadrlar yuklanmadi";
+  })();
+  const W = () => host.clientWidth || window.innerWidth;
+  const down = e => { drag = { x: e.clientX, i: idx }; idleAt = 0; try { img.setPointerCapture(e.pointerId); } catch (_) {} };
+  const move = e => { if (!drag) return; idx = drag.i - (e.clientX - drag.x) / (W() * 0.9) * n; show(); e.preventDefault(); };
+  const up = () => { if (drag) { drag = null; idleAt = performance.now() + 2500; } };
+  img.addEventListener('pointerdown', down); img.addEventListener('pointermove', move);
+  img.addEventListener('pointerup', up); img.addEventListener('pointercancel', up);
+  idleAt = performance.now() + 1200;
+  const tick = t => {
+    if (stopped) return;
+    if (!live()) { view.dispose(); return; }
+    const dt = Math.min(0.1, (t - last) / 1000); last = t;
+    if (!drag && idleAt && t > idleAt && shown) { idx += dt * n / 8; show(); }     // 8 s da bir aylanish
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  const view = { dispose() { stopped = true; cancelAnimationFrame(raf); host.innerHTML = ''; } };
+  v3d.three = view;
+}
 async function v3dStartMV(p, session) {
   const ru = uiLang === 'ru', hintEl = document.getElementById('v3dHintTxt');
   const live = () => v3d.session === session && !v3d.mv && document.getElementById('v3d').classList.contains('open');
   const say = (uz, rus) => { if (live()) hintEl.textContent = ru ? rus : uz; };
   const mb = n => (n / 1048576).toFixed(1);
   v3dSetHint('loading');
+  // WebGL umuman yo'q bo'lsa — faylni yuklab o'tirmaymiz, server tayyorlagan 360° kadrlar
+  const caps0 = glCaps();
+  if (!caps0.gl1 && !caps0.gl2) {
+    if (p.model3dTurn) { v3dStartTurn(p, session); return; }
+    v3dSetHint('hand');
+    hintEl.textContent = ru ? '3D-графика на этом телефоне недоступна, а 360°-кадры ещё готовятся — попробуйте через минуту'
+      : "Bu telefonda 3D grafika yo'q, 360° kadrlar esa hali tayyorlanmoqda — bir daqiqadan keyin qayta oching";
+    return;
+  }
   const ctl = new AbortController(); v3d.abort = ctl;
   let stage = 'file';
   try {
@@ -12092,6 +12157,7 @@ async function v3dStartMV(p, session) {
   } catch (e) {
     if (v3d.session !== session || (e && e.name === 'AbortError')) return;
     v3dStopMV(); v3dSetHint('hand');
+    if (p.model3dTurn) { v3dStartTurn(p, session); return; }       // WebGL ishlamadi — 360° kadrlar
     const m = String((e && e.message) || e);
     const why = /webgl/i.test(m) ? (ru ? 'телефон не дал 3D-графику — полностью закройте Telegram и откройте снова' : "telefon 3D grafikani bermadi — Telegram'ni to'liq yopib, qayta oching")
       : stage === 'lib' ? (ru ? '3D-просмотр не загрузился' : "3D ko'ruvchi yuklanmadi")

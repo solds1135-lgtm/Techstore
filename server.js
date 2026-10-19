@@ -705,7 +705,7 @@ app.use(compression());
 app.use(express.json({ limit: '10mb' }));
 
 // Server fayllari va maxfiy ma'lumotlar statik tarzda berilmasin
-const PRIVATE_FILES = new Set(['/server.js', '/assistant.js', '/bot-features.js', '/cutout.js', '/cutout-worker.js', '/model3d.js', '/db.json', '/package.json', '/package-lock.json']);
+const PRIVATE_FILES = new Set(['/server.js', '/assistant.js', '/bot-features.js', '/cutout.js', '/cutout-worker.js', '/model3d.js', '/turntable.js', '/db.json', '/package.json', '/package-lock.json']);
 app.use((req, res, next) => {
   if (PRIVATE_FILES.has(req.path) || req.path.startsWith('/.') || req.path.startsWith('/node_modules')) {
     return res.status(404).end();
@@ -1018,6 +1018,7 @@ function publicProduct(p, now = Date.now(), ratings = null) {
     out.depth = out.view3d.depth;
   }
   out.model3d = model3d.publicInfo(p);
+  out.model3dTurn = out.model3d ? model3d.turnInfo(p) : null;
   delete out.model3dTg;
   const bk = bannerKey(p);
   out.banner = bk ? `/api/banner-img/${encodeURIComponent(p.id)}?v=${bk.key.split('_b').pop()}` : null;
@@ -1374,6 +1375,38 @@ app.get('/vendor/model-viewer.min.js', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=2592000');
   res.sendFile(MV_FILE);
 });
+// ----- WebGL'siz telefonlar uchun 360° kadrlar: alohida jarayonda, navbat bilan (protsessorni band qilmasin) -----
+const turnQueue = []; let turnBusy = false;
+function queueTurntable(pid) {
+  if (!turnQueue.includes(String(pid))) turnQueue.push(String(pid));
+  if (!turnBusy) runTurnQueue();
+}
+async function runTurnQueue() {
+  turnBusy = true;
+  while (turnQueue.length) {
+    const pid = turnQueue.shift(); const f = model3d.fileFor(pid);
+    if (!f) continue;
+    const name = `turn_${String(pid).replace(/[^\w-]/g, '_')}_${Date.now().toString(36)}`;
+    const out = path.join(model3d.dir, name);
+    const t0 = Date.now();
+    const ok = await new Promise(resolve => {
+      const ch = require('child_process').spawn(process.execPath, [path.join(__dirname, 'turntable.js'), f, out, '36'], { stdio: ['ignore', 'pipe', 'pipe'] });
+      let err = ''; ch.stderr.on('data', d => { err += d; });
+      const kill = setTimeout(() => ch.kill('SIGKILL'), 5 * 60e3);
+      ch.on('close', code => { clearTimeout(kill); if (code !== 0) console.warn(`🧊 360° kadrlar (${pid}) yasalmadi:`, err.trim().slice(0, 200)); resolve(code === 0); });
+    });
+    if (ok && model3d.fileFor(pid) === f) { model3d.setTurn(pid, name, 36); console.log(`🧊 360° kadrlar (${pid}) tayyor: ${((Date.now() - t0) / 1000).toFixed(0)} s`); }
+    else { try { fs.rmSync(out, { recursive: true, force: true }); } catch (_) {} }
+  }
+  turnBusy = false;
+}
+app.get('/api/model3d/:pid/turn/:name/:i.webp', (req, res) => {
+  const d = model3d.turnDir(req.params.pid, req.params.name);
+  const i = parseInt(req.params.i);
+  if (!d || !(i >= 0 && i < 360)) return res.status(404).end();
+  res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+  res.sendFile(path.join(d, `${i}.webp`), e => { if (e && !res.headersSent) res.status(404).end(); });
+});
 app.get('/api/model3d/:file', async (req, res) => {
   const pid = String(req.params.file).replace(/\.glb$/i, '');
   const f = model3d.fileFor(pid);
@@ -1392,6 +1425,7 @@ app.post('/api/admin/products/:pid/model3d', apiRateLimiter, verifyAdmin, expres
     try { const r = await lightenGlb(glb); glb = r.buf; lightened = r.changed; } catch (e) { console.warn('🧊 glb yengillatilmadi:', e.message); }
     try { info = inspectGlb(glb); } catch (_) {}
     model3d.upload(p.id, glb, info);
+    queueTurntable(p.id);
     req.body = glb;
     // Ikki mustaqil zaxira: Firebase bo'laklari + Telegram fayli (ID mahsulot yozuvida). Natija adminga aytiladi.
     const [fb, tg] = await Promise.all([
@@ -1471,6 +1505,8 @@ async function restoreAllGlb() {
   for (let i = 0; i < 6 && !botInstance; i++) await new Promise(r => setTimeout(r, 10000));   // bot ulanishini kutamiz
   await restoreGlbFromTelegram().catch(e => console.warn('🧊 3D zaxirani tiklash (Telegram):', e.message));
   await lightenExistingGlb().catch(e => console.warn('🧊 mavjud modellarni yengillatish:', e.message));
+  const products = (await getProducts()).filter(Boolean);
+  for (const p of products) if (model3d.fileFor(p.id) && model3d.publicInfo(p) && !model3d.turnInfo(p)) queueTurntable(p.id);
 }
 // Oldin yuklangan modellar ham: 2048 px dan katta tekstura bo'lsa kichraytiriladi va qayta zaxiralanadi
 async function lightenExistingGlb() {

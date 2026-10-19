@@ -47,6 +47,23 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
     if (!ok) return null;
     return `/api/model3d/${encodeURIComponent(p.id)}.glb?v=${k.slice(-12)}`;
   }
+  // WebGL'siz telefonlar uchun 360° kadrlar (turntable.js) — modelga bog'langan papka
+  function turnInfo(p) {
+    const s = state[p.id];
+    if (!s || !s.manual || s.hidden || !s.turn || !s.file) return null;
+    if (!fs.existsSync(path.join(dir, s.turn, 'meta.json'))) return null;
+    return { base: `/api/model3d/${encodeURIComponent(p.id)}/turn/${s.turn}/`, frames: s.turnFrames || 36 };
+  }
+  function turnDir(pid, name) {
+    const s = state[pid];
+    if (!s || !name || !/^[\w-]+$/.test(name) || name !== s.turn) return null;
+    return path.join(dir, name);
+  }
+  function setTurn(pid, name, frames) {
+    const s = state[pid] || {};
+    if (s.turn && s.turn !== name) { try { fs.rmSync(path.join(dir, s.turn), { recursive: true, force: true }); } catch (_) {} }
+    set(pid, { turn: name, turnFrames: frames });
+  }
   function fileFor(pid) {
     const s = state[pid];
     if (!s || !s.file) return null;
@@ -444,19 +461,21 @@ function createModel3D({ dir, getProducts, imageKey, loadImageSource, loadImages
     const file = `${String(pid).replace(/[^\w-]/g, '_')}_manual_${Date.now().toString(36)}.glb`;
     fs.writeFileSync(path.join(dir, file), buf);
     if (prev.file && prev.file !== file) { try { fs.unlinkSync(path.join(dir, prev.file)); } catch (_) {} }
-    set(pid, { manual: true, file, status: 'ready', approved: true, hidden: false, score: null, reason: "Admin yuklagan", error: null, size: buf.length, space: 'yuklangan', tries: 0, info: info || prev.info || null });
+    if (prev.turn) { try { fs.rmSync(path.join(dir, prev.turn), { recursive: true, force: true }); } catch (_) {} }
+    set(pid, { turn: null, manual: true, file, status: 'ready', approved: true, hidden: false, score: null, reason: "Admin yuklagan", error: null, size: buf.length, space: 'yuklangan', tries: 0, info: info || prev.info || null });
     return true;
   }
   function removeManual(pid) {
     const s = state[pid];
     if (!s || !s.manual) return false;
     if (s.file) { try { fs.unlinkSync(path.join(dir, s.file)); } catch (_) {} }
-    set(pid, { manual: false, file: null, status: aiOn() ? 'queued' : 'none', key: null });
+    if (s.turn) { try { fs.rmSync(path.join(dir, s.turn), { recursive: true, force: true }); } catch (_) {} }
+    set(pid, { turn: null, manual: false, file: null, status: aiOn() ? 'queued' : 'none', key: null });
     if (aiOn()) setTimeout(sweep, 2000);
     return true;
   }
 
-  return { start, sweep, list, action, publicInfo, fileFor, watch, upload, removeManual };
+  return { start, sweep, list, action, publicInfo, fileFor, watch, upload, removeManual, turnInfo, turnDir, setTurn, dir };
 }
 
 module.exports = { createModel3D };
