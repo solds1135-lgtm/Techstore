@@ -1018,6 +1018,7 @@ function publicProduct(p, now = Date.now(), ratings = null) {
     out.depth = out.view3d.depth;
   }
   out.model3d = model3d.publicInfo(p);
+  delete out.model3dTg;
   const bk = bannerKey(p);
   out.banner = bk ? `/api/banner-img/${encodeURIComponent(p.id)}?v=${bk.key.split('_b').pop()}` : null;
   out.bannerReady = bannerReady(p);
@@ -1272,12 +1273,17 @@ app.post('/api/admin/products/:pid/model3d', apiRateLimiter, verifyAdmin, expres
     const p = (await getProducts()).find(x => String(x.id) === String(req.params.pid));
     if (!p) return res.status(404).json({ error: 'Mahsulot topilmadi' });
     model3d.upload(p.id, req.body);
-    backupGlb(p.id, req.body).catch(e => console.warn('🧊 3D zaxira (Firebase) xatosi:', e.message));
-    res.json({ ok: true, url: model3d.publicInfo(p) });
+    // Ikki mustaqil zaxira: Firebase bo'laklari + Telegram fayli (ID mahsulot yozuvida). Natija adminga aytiladi.
+    const [fb, tg] = await Promise.all([
+      backupGlb(p.id, req.body).then(() => glbBackupOn() ? 'ok' : 'off').catch(e => { console.warn('🧊 3D zaxira (Firebase) xatosi:', e.message); return 'err'; }),
+      backupGlbTelegram(p, req.body).catch(e => { console.warn('🧊 3D zaxira (Telegram) xatosi:', e.message); return 'err'; }),
+    ]);
+    res.json({ ok: true, url: model3d.publicInfo(p), backup: { firebase: fb, telegram: tg, volume: !!VOLUME_DIR } });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.delete('/api/admin/products/:pid/model3d', apiRateLimiter, verifyAdmin, async (req, res) => {
   dropGlbBackup(req.params.pid).catch(() => {});
+  setProductFields(req.params.pid, { model3dTg: null }).catch(() => {});
   res.json({ ok: model3d.removeManual(req.params.pid) });
 });
 
@@ -1306,6 +1312,43 @@ async function dropGlbBackup(pid) {
   if (!glbBackupOn()) return;
   const k = glbKey(pid);
   await fbRaw('DELETE', `models3d_meta/${k}`); await fbRaw('DELETE', `models3d_data/${k}`);
+}
+// Telegram zaxirasi: bot faylni birinchi adminga (ovozsiz) yuboradi, file_id mahsulot yozuviga yoziladi —
+// Firebase'ning boshqa bo'limlariga yozish taqiqlangan bo'lsa ham saqlanib qoladi. Bot API 20 MB gacha qaytaradi.
+async function backupGlbTelegram(p, buf) {
+  if (VOLUME_DIR) return 'off';
+  if (!botInstance || !ADMIN_IDS.length) return 'nobot';
+  if (buf.length > 20 * 1024 * 1024) return 'big';
+  const m = await botInstance.sendDocument(ADMIN_IDS[0], buf,
+    { caption: `🧊 3D model zaxirasi: ${String(p.name || p.id).slice(0, 80)}\nBu xabarni o'chirmang — server yangilanganda model shundan tiklanadi.`, disable_notification: true },
+    { filename: `${glbKey(p.id)}.glb`, contentType: 'model/gltf-binary' });
+  const fileId = m && m.document && m.document.file_id;
+  if (!fileId) return 'err';
+  await setProductFields(p.id, { model3dTg: { fileId, size: buf.length, at: Date.now() } });
+  return 'ok';
+}
+async function restoreGlbFromTelegram() {
+  if (VOLUME_DIR || !botInstance) return 0;
+  let n = 0;
+  for (const p of (await getProducts()).filter(Boolean)) {
+    const t = p.model3dTg;
+    if (!t || !t.fileId || model3d.fileFor(p.id)) continue;
+    try {
+      const link = await botInstance.getFileLink(t.fileId);
+      const r = await fetch(link, { signal: AbortSignal.timeout(60000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (t.size && buf.length !== t.size) throw new Error('hajm mos emas');
+      model3d.upload(p.id, buf); n++;
+      console.log(`🧊 3D model (${p.id}) Telegram zaxirasidan tiklandi`);
+    } catch (e) { console.warn(`🧊 3D model (${p.id}) Telegram'dan tiklanmadi:`, e.message); }
+  }
+  return n;
+}
+async function restoreAllGlb() {
+  await restoreGlbBackups().catch(e => console.warn('🧊 3D zaxirani tiklash (Firebase):', e.message));
+  for (let i = 0; i < 6 && !botInstance; i++) await new Promise(r => setTimeout(r, 10000));   // bot ulanishini kutamiz
+  await restoreGlbFromTelegram().catch(e => console.warn('🧊 3D zaxirani tiklash (Telegram):', e.message));
 }
 async function restoreGlbBackups() {
   if (!glbBackupOn()) return;
@@ -3616,7 +3659,7 @@ app.listen(PORT, async () => {
   setInterval(sweepConfirmedOrders, 60000);
   setTimeout(prewarmCutouts, 30000);
   model3d.start();
-  setTimeout(() => restoreGlbBackups().catch(e => console.warn('🧊 3D zaxirani tiklash xatosi:', e.message)), 3000);
+  setTimeout(() => restoreAllGlb().catch(e => console.warn('🧊 3D zaxirani tiklash xatosi:', e.message)), 3000);
   setInterval(() => restoreExpiredDiscounts().catch(() => {}), 60000);
   botFeatures.startSchedulers();
   

@@ -8470,7 +8470,10 @@ async function uploadGlb(pid, pfx) {
     if (!r.ok) throw new Error(d.error || 'Yuklab bo\'lmadi');
     const p = products.find(x => String(x.id) === String(pid)); if (p && d.url) p.model3d = d.url;
     clearGlb(pfx);
-    showToast('3D model yuklandi ✓', '🧊', 'var(--green)');
+    const bk = d.backup || {};
+    if (bk.volume || bk.firebase === 'ok' || bk.telegram === 'ok')
+      showToast('3D model yuklandi ✓ · ' + (bk.volume ? 'doimiy diskda' : 'zaxiralandi' + (bk.telegram === 'ok' ? ' (Telegram)' : '')), '🧊', 'var(--green)');
+    else showToast("3D model yuklandi, lekin ZAXIRALANMADI — server yangilanganda o'chishi mumkin. Railway'da Volume ulang.", '⚠️', 'var(--orange)');
     return true;
   } catch (e) { showToast('3D model: ' + e.message, '✗', 'var(--red)'); return false; }
 }
