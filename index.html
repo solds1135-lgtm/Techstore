@@ -2908,6 +2908,22 @@ input[type="datetime-local"].form-input::-webkit-datetime-edit { padding: 0; }
 .oc-alert-blue { background: rgba(107,127,255,0.1); color: #a5b4fc; border: 1px solid rgba(107,127,255,0.22); }
 .oc-alert-red { background: rgba(245,91,91,0.1); color: var(--red); border: 1px solid rgba(245,91,91,0.22); }
 .oc-info { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px dashed rgba(255,255,255,0.1); }
+.bts-box { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,0.04); border: 1px solid var(--glass-border); }
+.bts-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text2); font-weight: 600; }
+.bts-head > span { display: flex; align-items: center; gap: 5px; }
+.bts-id { background: rgba(255,255,255,0.06); border: 1px solid var(--glass-border); color: var(--text); border-radius: 8px; padding: 3px 8px; font: 600 11.5px 'Manrope', sans-serif; cursor: pointer; display: flex; align-items: center; gap: 4px; }
+.bts-now { margin-top: 9px; display: flex; flex-direction: column; gap: 2px; }
+.bts-now b { font-size: 14px; color: var(--text); }
+.bts-now small, .bts-upd, .bts-empty { font-size: 11.5px; color: var(--text2); }
+.bts-empty { margin-top: 8px; line-height: 1.45; }
+.bts-upd { margin-top: 8px; opacity: .8; }
+.bts-ev { margin-top: 10px; display: flex; flex-direction: column; gap: 9px; border-left: 2px solid var(--glass-border); margin-left: 4px; padding-left: 12px; }
+.bts-e { position: relative; display: flex; }
+.bts-e > i { position: absolute; left: -17px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--text2); }
+.bts-e.cur > i { background: var(--accent); box-shadow: 0 0 0 3px rgba(107,127,255,0.25); }
+.bts-e b { display: block; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.bts-e:not(.cur) b { color: var(--text2); font-weight: 500; }
+.bts-e small { display: block; font-size: 11px; color: var(--text2); margin-top: 1px; }
 .oc-info-row { display: flex; gap: 8px; font-size: 12.5px; color: var(--text2); line-height: 1.45; }
 .oc-info-row i { color: var(--accent); font-size: 15px; flex-shrink: 0; margin-top: 1px; }
 .oc-review { padding: 11px 12px; border-radius: 14px; background: rgba(245,166,35,0.08); border: 1px solid rgba(245,166,35,0.18); margin-bottom: 12px; }
@@ -7787,6 +7803,16 @@ function copyDevPhone() {
   };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, fallback); else fallback();
 }
+function copyText(v) {
+  const done = () => showToast('Nusxalandi', '✓', 'var(--green)');
+  const fallback = () => {
+    const t = document.createElement('textarea'); t.value = v; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, v.length);
+    try { document.execCommand('copy'); done(); } catch (e) { showToast(v, '📋', 'var(--accent)'); }
+    t.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, fallback); else fallback();
+}
 function closeDevModal() {
   closeModal('devModal');
 }
@@ -7949,9 +7975,46 @@ async function showOrdersHistory() {
     if (!res.ok) throw new Error('http ' + res.status);
     myOrdersCache = await res.json();
     renderServerOrders();
+    refreshOrdersTracking();
   } catch (e) {
     showLocalOrdersHistory();
   }
+}
+
+// BTS holatini serverdan yangilaydi: sahifa ochilganda va ochiq turganida har daqiqada
+let ordersTrackTimer = null;
+async function refreshOrdersTracking() {
+  clearTimeout(ordersTrackTimer);
+  const initData = window.Telegram?.WebApp?.initData;
+  const el = document.getElementById('ordersHistContent');
+  if (!initData || !el || !el.offsetParent) return;
+  const list = myOrdersCache.filter(o => o.status === 'shipped' && o.bts && o.bts.id && o.bts.live);
+  if (!list.length) return;
+  let changed = false;
+  for (const o of list) {
+    try {
+      const res = await fetch(`/api/me/orders/${encodeURIComponent(o.id)}/track`, { method: 'POST', headers: { 'X-Telegram-Init-Data': initData } });
+      if (!res.ok) continue;
+      const d = await res.json();
+      if (d.bts && JSON.stringify(d.bts) !== JSON.stringify(o.bts)) { o.bts = d.bts; changed = true; }
+    } catch (e) {}
+  }
+  if (changed && el.offsetParent) renderServerOrders();
+  ordersTrackTimer = setTimeout(refreshOrdersTracking, 60000);
+}
+
+function btsTrackHtml(b, fmtDate) {
+  if (!b || !b.id) return '';
+  const head = `<div class="bts-head"><span><i class="ti ti-map-pin"></i> BTS kuzatuv</span><button class="bts-id" onclick="copyText('${escText(b.id)}')">${escText(b.id)} <i class="ti ti-copy"></i></button></div>`;
+  if (!b.live) return `<div class="bts-box">${head}</div>`;
+  if (!b.status) return `<div class="bts-box">${head}<div class="bts-empty">${b.error ? "BTS'dan ma'lumot olib bo'lmadi, birozdan keyin yana tekshiriladi." : "BTS tizimida hali holat yo'q — jo'natma ro'yxatga olingach shu yerda ko'rinadi."}</div></div>`;
+  const ev = (b.events || []).slice().reverse().slice(0, 6);
+  const rows = ev.length ? `<div class="bts-ev">${ev.map((e, i) => `<div class="bts-e${i === 0 ? ' cur' : ''}"><i></i><div><b>${escText(e.status)}</b>${e.place || e.at ? `<small>${[e.place ? escText(e.place) : '', e.at ? fmtDate(e.at) : ''].filter(Boolean).join(' · ')}</small>` : ''}</div></div>`).join('')}</div>` : '';
+  return `<div class="bts-box">${head}
+    <div class="bts-now"><b>${escText(b.status)}</b>${b.place ? `<small>${escText(b.place)}</small>` : ''}</div>
+    ${rows}
+    ${b.checkedAt ? `<div class="bts-upd">Yangilandi: ${fmtDate(b.checkedAt)}</div>` : ''}
+  </div>`;
 }
 
 const ORDER_STEPS = [
@@ -8059,6 +8122,7 @@ function renderServerOrders() {
         track += `<div class="oc-alert oc-alert-green"><i class="ti ti-package"></i><div><b>Jo'natishga tayyorlanmoqda</b><small>BTS orqali jo'natilgach, chek shu yerda ko'rinadi.</small></div></div>`;
       } else if (o.status === 'shipped') {
         track += `<div class="oc-alert oc-alert-blue"><i class="ti ti-truck"></i><div><b>Buyurtmangiz yo'lda</b><small>Qo'lingizga tekkach, "Yetib keldi" tugmasini bosing.</small></div></div>`;
+        track += btsTrackHtml(o.bts, fmtDate);
       }
     }
     const info = [];
@@ -8867,8 +8931,14 @@ function openChek(name, prod, price, time, status, userId, chekImg, userUsername
         <div class="ship-title"><i class="ti ti-truck"></i> Jo'natish (BTS)</div>
         <label class="rv-photo" for="shipImgInput" id="shipImgPrev"><i class="ti ti-camera-plus"></i><span>BTS cheki rasmi</span></label>
         <input type="file" accept="image/*" id="shipImgInput" style="display:none" onchange="pickShipImg(this)">
-        <input class="form-input" id="shipNote" maxlength="300" placeholder="Izoh: trek raqami va h.k. (ixtiyoriy)">
+        <input class="form-input" id="shipBtsId" maxlength="40" inputmode="text" placeholder="BTS jo'natma raqami (kuzatish uchun)">
+        <input class="form-input" id="shipNote" maxlength="300" placeholder="Izoh (ixtiyoriy)">
         <button class="btn-approve" id="shipBtn" style="width:100%" onclick="shipFromPanel('${extra.id}')"><i class="ti ti-truck"></i> Jo'natildi — xaridorga xabar berish</button>
+      </div>` : ''}
+      ${(status==='shipped' || status==='delivered') && extra?.id ? `<div class="ship-form">
+        <div class="ship-title"><i class="ti ti-map-pin"></i> BTS kuzatuv</div>
+        <input class="form-input" id="btsIdInput" maxlength="40" value="${escHtml(extra?.order?.fulfillment?.btsId || '')}" placeholder="BTS jo'natma raqami">
+        <button class="btn-approve" id="btsSaveBtn" style="width:100%" onclick="saveOrderBts('${extra.id}')"><i class="ti ti-refresh"></i> Saqlash va holatni yangilash</button>
       </div>` : ''}
       ${extra?.order?.shipProof ? `<button class="ot-btn" style="width:100%;margin-bottom:10px;height:46px" onclick="openZoomFromSrc('${extra.order.shipProof}')"><i class="ti ti-file-invoice"></i> BTS chekini ko'rish</button>` : ''}
       ${uid ? `<button onclick="openTgUserDirect('${uid}','${uname||''}')" style="width:100%;height:50px;border-radius:14px;background:linear-gradient(135deg,#29a8eb,#0088cc);border:none;color:#fff;font-family:'Manrope',sans-serif;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 16px rgba(0,136,204,0.4);margin-bottom:10px">
@@ -8887,7 +8957,11 @@ function adminOrderTimeline(o) {
     ["To'lov tasdiqlandi", o.confirmedAt], ["Adminga xabar", f.adminNotifiedAt], ["Jo'natildi", f.shippedAt], ['Yetib keldi', f.deliveredAt],
   ].filter(r => r[1]);
   const review = o.review ? `<div class="chek-row"><span>Baho</span><span style="color:#f5a623">${'★'.repeat(o.review.rating)}${o.review.text ? ` <small style="color:var(--text2)">“${escHtml(decodeEntities(o.review.text)).slice(0, 80)}”</small>` : ''}</span></div>` : '';
-  return rows.map(r => `<div class="chek-row"><span>${r[0]}</span><span>${fmt(r[1])}</span></div>`).join('') +
+  const b = f.bts || {};
+  const btsRows = f.btsId ? `<div class="chek-row"><span>BTS raqami</span><span>${escHtml(f.btsId)}</span></div>` +
+    (b.status ? `<div class="chek-row"><span>BTS holati</span><span>${escHtml(b.status)}${b.place ? ' — ' + escHtml(b.place) : ''}${b.checkedAt ? ` <small style="color:var(--text2)">(${fmt(b.checkedAt)})</small>` : ''}</span></div>` : '') +
+    (b.error ? `<div class="chek-row"><span>BTS xato</span><span style="color:var(--red)">${escHtml(String(b.error)).slice(0, 160)}</span></div>` : '') : '';
+  return rows.map(r => `<div class="chek-row"><span>${r[0]}</span><span>${fmt(r[1])}</span></div>`).join('') + btsRows +
     (f.shipNote ? `<div class="chek-row"><span>Izoh</span><span>${escHtml(decodeEntities(f.shipNote))}</span></div>` : '') + review;
 }
 
@@ -8922,7 +8996,7 @@ async function shipFromPanel(id) {
     const res = await fetch(`/api/admin/orders/${encodeURIComponent(id)}/ship`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' },
-      body: JSON.stringify({ image: shipImgData, note: document.getElementById('shipNote').value.trim() })
+      body: JSON.stringify({ image: shipImgData, note: document.getElementById('shipNote').value.trim(), btsId: document.getElementById('shipBtsId').value.trim() })
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error || 'Xatolik');
@@ -8934,6 +9008,28 @@ async function shipFromPanel(id) {
     showToast(e.message, '✗', 'var(--red)');
   } finally {
     setBtnLoading('shipBtn', false);
+  }
+}
+
+async function saveOrderBts(id) {
+  setBtnLoading('btsSaveBtn', true, 'Tekshirilmoqda...');
+  try {
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(id)}/bts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' },
+      body: JSON.stringify({ btsId: document.getElementById('btsIdInput').value.trim() })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Xatolik');
+    if (!d.configured) showToast("Raqam saqlandi. Kuzatish uchun Railway'ga BTS kalitlarini qo'shing", '⚠️', 'var(--orange)');
+    else if (d.bts?.error) showToast("Saqlandi, BTS javobi: " + d.bts.error, '⚠️', 'var(--orange)');
+    else showToast(d.bts?.status ? 'BTS: ' + d.bts.status : 'Saqlandi', '✓', 'var(--green)');
+    closeModal('chekModal');
+    loadAdminOrders();
+  } catch (e) {
+    showToast(e.message, '✗', 'var(--red)');
+  } finally {
+    setBtnLoading('btsSaveBtn', false);
   }
 }
 

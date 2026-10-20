@@ -8,6 +8,7 @@ const compression = require('compression');
 const { createAssistant, CATEGORY_ENUM } = require('./assistant');
 const PRODUCT_TYPES = require('./product-types');
 const { createModel3D } = require('./model3d');
+const bts = require('./bts');
 
 // ===== SAQLASH JOYI =====
 // Railway'da Volume (doimiy disk) ulangan bo'lsa, barcha ma'lumotlar o'sha yerda saqlanadi va
@@ -495,6 +496,7 @@ async function cancelOrderByCustomer(orderId, userId, reason = '') {
 const plain = (v) => String(v ?? '').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 const escStored = (v) => escHtml(plain(v));
 const awaitingShipProof = new Map();   // adminChatId -> orderId
+const awaitingBtsId = new Map();       // adminChatId -> orderId (chekdan keyin BTS raqami so'raladi)
 const fulfillmentLocks = new Set();
 
 function fmtOrderTime(ts) {
@@ -614,6 +616,7 @@ async function startShipFlow(bot, query) {
   const order = await firebaseGet(`orders/${orderId}`);
   if (!order) return bot.answerCallbackQuery(query.id, { text: 'Buyurtma topilmadi', show_alert: true });
   if (order.status === 'shipped') return bot.answerCallbackQuery(query.id, { text: 'Bu buyurtma allaqachon yuborilgan ✅', show_alert: true });
+  awaitingBtsId.delete(String(query.message.chat.id));
   awaitingShipProof.set(String(query.message.chat.id), orderId);
   await bot.answerCallbackQuery(query.id);
   await bot.sendMessage(query.message.chat.id,
@@ -646,16 +649,128 @@ async function handleShipProofMessage(bot, msg) {
   } catch (e) {
     console.warn('Chek rasmini yuklab bo\'lmadi:', e.message);
   }
-  const r = await shipOrder(orderId, { photoFileId: photo.file_id, buffer, note: (msg.caption || '').trim(), shippedBy: String(msg.from?.id || '') });
+  // Izohda "BTS: 123456" yoki faqat raqam bo'lsa — kuzatish raqami sifatida olinadi
+  const cap = (msg.caption || '').trim();
+  const capId = parseBtsId(cap);
+  const r = await shipOrder(orderId, { photoFileId: photo.file_id, buffer, note: capId && /^\s*(bts[:\s#№]*)?[A-Za-z0-9-]+\s*$/i.test(cap) ? '' : cap, btsId: capId, shippedBy: String(msg.from?.id || '') });
   if (r.error) { await bot.sendMessage(chatId, r.error); return true; }
   await bot.sendMessage(chatId, r.via
     ? `✅ ${r.num}: xaridorga chek bilan "buyurtma jo'natildi" xabari yuborildi${r.via === 'bot' ? ' (bot orqali)' : ''}.`
     : `⚠️ ${r.num} "yuborildi" deb belgilandi, lekin xaridorga xabar yetkazib bo'lmadi (u botni bloklagan yoki yozishmani boshlamagan bo'lishi mumkin). Telefon: ${r.phone || '—'}`);
+  if (!capId) {
+    awaitingBtsId.set(chatId, orderId);
+    await bot.sendMessage(chatId,
+      `🔎 <b>${escStored(r.num)}</b> uchun BTS jo'natma raqamini yuboring — xaridor buyurtmasi qayerdaligini ilovada real vaqtda ko'radi.\n\nRaqam yo'q bo'lsa: /skip`,
+      { parse_mode: 'HTML', reply_markup: { force_reply: true, input_field_placeholder: 'BTS raqami' } });
+  } else {
+    await bot.sendMessage(chatId, btsSetReply(r.num, capId, r.bts));
+  }
   return true;
 }
 
+// BTS jo'natma raqamini matndan ajratadi ("BTS: 12345678", "№12345678", "12345678")
+function parseBtsId(text) {
+  const m = String(text || '').trim().match(/^(?:bts[:\s#№]*)?([A-Za-z]{0,4}\d{5,20}[A-Za-z]{0,4})$/i)
+    || String(text || '').match(/bts[:\s#№]*([A-Za-z]{0,4}\d{5,20}[A-Za-z]{0,4})/i);
+  return m ? m[1].toUpperCase() : '';
+}
+
+function btsSetReply(num, id, st) {
+  if (!bts.configured()) return `📌 ${num}: BTS raqami ${id} saqlandi. Kuzatish ishlashi uchun Railway Variables'ga BTS_USERNAME, BTS_PASSWORD, BTS_INN qo'shing.`;
+  if (st?.error) return `📌 ${num}: BTS raqami ${id} saqlandi, lekin BTS'dan holat olib bo'lmadi: ${st.error}`;
+  return `📌 ${num}: BTS raqami ${id} saqlandi.${st?.status ? `\nHozirgi holat: ${st.status}${st.place ? ' — ' + st.place : ''}` : ''}`;
+}
+
+// Chekdan keyin admin BTS raqamini yuboradi
+async function handleBtsIdMessage(bot, msg) {
+  const chatId = String(msg.chat.id);
+  const orderId = awaitingBtsId.get(chatId);
+  if (!orderId || !msg.text) return false;
+  if (/^\/(skip|cancel)/.test(msg.text)) {
+    awaitingBtsId.delete(chatId);
+    await bot.sendMessage(chatId, "BTS raqamisiz qoldirildi. Keyin admin paneldan qo'shishingiz mumkin.");
+    return true;
+  }
+  if (msg.text.startsWith('/')) return false;
+  const id = parseBtsId(msg.text);
+  if (!id) { await bot.sendMessage(chatId, "Raqam tushunarsiz. BTS chekidagi jo'natma raqamini yuboring (yoki /skip)."); return true; }
+  awaitingBtsId.delete(chatId);
+  const r = await setOrderBtsId(orderId, id);
+  await bot.sendMessage(chatId, r.error || btsSetReply(r.num, id, r.bts));
+  return true;
+}
+
+// Buyurtmaga BTS raqamini biriktiradi va darhol holatni so'raydi
+async function setOrderBtsId(orderId, id) {
+  const order = await firebaseGet(`orders/${orderId}`);
+  if (!order) return { error: 'Buyurtma topilmadi.' };
+  id = String(id || '').trim().toUpperCase().slice(0, 40);
+  await firebasePatch(`orders/${orderId}/fulfillment`, { btsId: id || null, bts: null, btsRaw: null });
+  const st = id ? await refreshBts(orderId, { notify: false }) : null;
+  return { num: orderLines(order, orderId).num, bts: st };
+}
+
+// ===== BTS KUZATISH =====
+const btsBusy = new Set();
+async function refreshBts(orderId, { notify = true } = {}) {
+  if (btsBusy.has(orderId)) return null;
+  btsBusy.add(orderId);
+  try {
+    const order = await firebaseGet(`orders/${orderId}`);
+    const f = order?.fulfillment || {};
+    if (!f.btsId) return null;
+    const prev = f.bts || {};
+    if (!bts.configured()) return { error: 'BTS kalitlari kiritilmagan' };
+    let st;
+    try {
+      st = await bts.track(f.btsId);
+    } catch (e) {
+      const err = String(e.message || e).slice(0, 300);
+      await firebasePatch(`orders/${orderId}/fulfillment`, { bts: { ...prev, error: err, checkedAt: Date.now() } });
+      return { ...prev, error: err };
+    }
+    const next = { status: st.status, place: st.place, at: st.at, events: st.events, checkedAt: Date.now(), error: null,
+      changedAt: st.status && st.status !== prev.status ? Date.now() : (prev.changedAt || Date.now()) };
+    await firebasePatch(`orders/${orderId}/fulfillment`, { bts: next, btsRaw: st.raw });
+    // Holat o'zgarsa xaridorga qisqa xabar (birinchi tekshiruvda emas — u "jo'natildi" xabari bilan birga keladi)
+    if (notify && prev.status && st.status && st.status !== prev.status && order.status === 'shipped') {
+      const o = orderLines(order, orderId);
+      const text = `📍 ${o.num} buyurtmangiz holati (BTS): ${st.status}${st.place ? ' — ' + st.place : ''}\n\nBatafsil: Profil → Buyurtmalarim`;
+      const html = `📍 <b>${escStored(o.num)}</b> buyurtmangiz holati (BTS):\n<b>${escHtml(st.status)}</b>${st.place ? ' — ' + escHtml(st.place) : ''}\n\nBatafsil: Profil → Buyurtmalarim`;
+      messageCustomer(order, { text, html }).catch(() => {});
+    }
+    return next;
+  } finally {
+    btsBusy.delete(orderId);
+  }
+}
+
+// Yo'ldagi buyurtmalarni har 10 daqiqada BTS'dan tekshiradi
+async function sweepBts() {
+  if (!bts.configured()) return;
+  try {
+    const all = (await firebaseGet('orders')) || {};
+    for (const [id, o] of Object.entries(all)) {
+      const f = o?.fulfillment;
+      if (!f?.btsId || o.status !== 'shipped') continue;
+      if (f.bts?.checkedAt && Date.now() - f.bts.checkedAt < 9 * 60e3) continue;
+      await refreshBts(id).catch(e => console.warn('BTS kuzatish:', e.message));
+    }
+  } catch (e) {
+    console.warn('BTS sweep xatosi:', e.message);
+  }
+}
+
+function publicBts(o) {
+  const f = o?.fulfillment || {};
+  if (!f.btsId) return null;
+  const b = f.bts || {};
+  return { id: f.btsId, status: b.status || '', place: b.place || '', at: b.at || 0, events: Array.isArray(b.events) ? b.events : [],
+    checkedAt: b.checkedAt || 0, error: b.error ? true : false, live: bts.configured() };
+}
+
 // Buyurtmani "jo'natildi" qilish (bot va admin panel uchun umumiy): xaridorga chek bilan xabar
-async function shipOrder(orderId, { photoFileId = null, buffer = null, imgData = null, note = '', shippedBy = '' }) {
+async function shipOrder(orderId, { photoFileId = null, buffer = null, imgData = null, note = '', btsId = '', shippedBy = '' }) {
   const order = await firebaseGet(`orders/${orderId}`);
   if (!order) return { error: 'Buyurtma topilmadi.' };
   if (!['confirmed', 'paid', 'shipped'].includes(order.status)) return { error: "Faqat to'lovi tasdiqlangan buyurtmani jo'natish mumkin." };
@@ -665,19 +780,22 @@ async function shipOrder(orderId, { photoFileId = null, buffer = null, imgData =
     if (m) buffer = Buffer.from(m[1], 'base64');
   }
   note = String(note || '').trim().slice(0, 300);
+  btsId = String(btsId || '').trim().toUpperCase().slice(0, 40);
+  const trackLine = btsId ? `\n🔎 BTS raqami: ${btsId} — holatini Profil → Buyurtmalarim bo'limida kuzatasiz` : '';
+  const trackHtml = btsId ? `\n🔎 BTS raqami: <code>${escHtml(btsId)}</code> — holatini <b>Profil → Buyurtmalarim</b> bo'limida kuzatasiz` : '';
   const text =
     `🚚 Buyurtmangiz yo'lga chiqdi!\n\n` +
     `📦 ${o.num} — ${o.products}\n` +
     `BTS pochta orqali muvaffaqiyatli jo'natildi${buffer || photoFileId ? ', chek rasmda 👆' : '.'}` +
     (o.addr ? `\n📍 ${o.addr}` : '') +
-    (note ? `\n📝 ${note}` : '') +
+    (note ? `\n📝 ${note}` : '') + trackLine +
     `\n\nBuyurtmangiz qo'lingizga yetib borgach, iltimos, mahsulot rasmini va qisqa fikringizni shu yerga yozib yuboring — biz uchun juda muhim 🙏\n\nTechStore'ni tanlaganingiz uchun rahmat! 💜`;
   const html =
     `🚚 <b>Buyurtmangiz yo'lga chiqdi!</b>\n\n` +
     `📦 <b>${escStored(o.num)}</b> — ${escStored(o.products)}\n` +
     `BTS pochta orqali muvaffaqiyatli jo'natildi${buffer || photoFileId ? ', chek rasmda 👆' : '.'}` +
     (o.addr ? `\n📍 ${escStored(o.addr)}` : '') +
-    (note ? `\n📝 ${escStored(note)}` : '') +
+    (note ? `\n📝 ${escStored(note)}` : '') + trackHtml +
     `\n\nBuyurtmangiz yetib borgach, iltimos, mahsulot rasmini va qisqa fikringizni yozib yuboring 🙏\n\n<i>TechStore'ni tanlaganingiz uchun rahmat!</i> 💜`;
   const via = await messageCustomer(order, { text, html, photoBuffer: buffer, photoFileId, sticker: 'shipping' });
 
@@ -687,8 +805,10 @@ async function shipOrder(orderId, { photoFileId = null, buffer = null, imgData =
       ...(order.fulfillment || {}), shippedAt: Date.now(), shipProofFileId: photoFileId || null,
       shipProofImg: !photoFileId && imgData ? imgData : (order.fulfillment?.shipProofImg || null),
       shippedBy, shipNote: note || null, customerShipNotifiedVia: via || null,
+      ...(btsId ? { btsId, bts: null, btsRaw: null } : {}),
     },
   });
+  const btsState = btsId ? await refreshBts(orderId, { notify: false }).catch(() => null) : null;
   botFeatures.sendArrivedPrompt(order, orderId).catch(() => {});
   if (botInstance) {
     for (const m of order.fulfillment?.adminMessages || []) {
@@ -696,7 +816,7 @@ async function shipOrder(orderId, { photoFileId = null, buffer = null, imgData =
     }
   }
   console.log(`🚚 Buyurtma ${o.num} jo'natildi, xaridorga: ${via || 'yetkazilmadi'}`);
-  return { via, num: o.num, phone: o.phone };
+  return { via, num: o.num, phone: o.phone, bts: btsState };
 }
 
 // ===== EXPRESS =====
@@ -705,7 +825,7 @@ app.use(compression());
 app.use(express.json({ limit: '10mb' }));
 
 // Server fayllari va maxfiy ma'lumotlar statik tarzda berilmasin
-const PRIVATE_FILES = new Set(['/server.js', '/assistant.js', '/bot-features.js', '/cutout.js', '/cutout-worker.js', '/model3d.js', '/turntable.js', '/db.json', '/package.json', '/package-lock.json']);
+const PRIVATE_FILES = new Set(['/server.js', '/assistant.js', '/bot-features.js', '/cutout.js', '/cutout-worker.js', '/model3d.js', '/turntable.js', '/bts.js', '/db.json', '/package.json', '/package-lock.json']);
 app.use((req, res, next) => {
   if (PRIVATE_FILES.has(req.path) || req.path.startsWith('/.') || req.path.startsWith('/node_modules')) {
     return res.status(404).end();
@@ -2287,9 +2407,23 @@ app.get('/api/admin/orders', apiRateLimiter, verifyAdmin, async (req, res) => {
 app.post('/api/admin/orders/:orderId/ship', apiRateLimiter, verifyAdmin, async (req, res) => {
   try {
     const img = typeof req.body?.image === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(req.body.image) && req.body.image.length < 3e6 ? req.body.image : null;
-    const r = await shipOrder(req.params.orderId, { imgData: img, note: req.body?.note || '', shippedBy: String(req.adminUser?.id || 'panel') });
+    const r = await shipOrder(req.params.orderId, { imgData: img, note: req.body?.note || '', btsId: parseBtsId(req.body?.btsId || ''), shippedBy: String(req.adminUser?.id || 'panel') });
     if (r.error) return res.status(400).json({ error: r.error });
-    res.json({ success: true, via: r.via || null });
+    res.json({ success: true, via: r.via || null, bts: r.bts || null });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Admin panel: BTS jo'natma raqamini qo'shish/o'zgartirish va holatni yangilash
+app.post('/api/admin/orders/:orderId/bts', apiRateLimiter, verifyAdmin, async (req, res) => {
+  try {
+    const raw = String(req.body?.btsId ?? '').trim();
+    const id = raw ? parseBtsId(raw) : '';
+    if (raw && !id) return res.status(400).json({ error: "BTS raqami noto'g'ri" });
+    const r = await setOrderBtsId(req.params.orderId, id);
+    if (r.error) return res.status(400).json({ error: r.error });
+    res.json({ success: true, bts: r.bts || null, configured: bts.configured() });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -3350,9 +3484,28 @@ app.get('/api/me/orders', apiRateLimiter, async (req, res) => {
         createdAt: o.createdAt || 0, confirmedAt: o.confirmedAt || 0,
         shippedAt: o.fulfillment?.shippedAt || 0, deliveredAt: o.fulfillment?.deliveredAt || 0,
         shipNote: plainText(o.fulfillment?.shipNote || ''), shipProof: proofUrl(id, o), review: o.review || null,
+        bts: publicBts(o),
       }))
       .sort((a, b) => b.createdAt - a.createdAt);
     res.json(list);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Xaridor buyurtmani ochganda BTS holatini yangilaydi (1 daqiqada ko'pi bilan bir marta)
+app.post('/api/me/orders/:id/track', apiRateLimiter, async (req, res) => {
+  const user = userFromInitData(req);
+  if (!user) return res.status(401).json({ error: 'auth' });
+  try {
+    const o = await firebaseGet(`orders/${req.params.id}`);
+    if (!o || String(o.userId) !== String(user.id)) return res.status(404).json({ error: 'not found' });
+    const f = o.fulfillment || {};
+    if (f.btsId && bts.configured() && o.status === 'shipped' && !(f.bts?.checkedAt && Date.now() - f.bts.checkedAt < 60e3)) {
+      await refreshBts(req.params.id);
+      return res.json({ bts: publicBts(await firebaseGet(`orders/${req.params.id}`)) });
+    }
+    res.json({ bts: publicBts(o) });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -3685,9 +3838,10 @@ function initializeTelegramBot() {
 
     bot.on('message', async (msg) => {
       if (msg.chat && msg.chat.type === 'private') trackUser(msg.from, 'bot');
-      if (msg.chat?.type === 'private' && awaitingShipProof.has(String(msg.chat.id))) {
+      if (msg.chat?.type === 'private' && (awaitingShipProof.has(String(msg.chat.id)) || awaitingBtsId.has(String(msg.chat.id)))) {
         try {
           if (await handleShipProofMessage(bot, msg)) return;
+          if (await handleBtsIdMessage(bot, msg)) return;
         } catch (e) {
           console.error('Chekni qayta ishlashda xato:', e.message);
           bot.sendMessage(msg.chat.id, '⚠️ Xatolik yuz berdi: ' + e.message).catch(() => {});
@@ -3833,6 +3987,8 @@ app.listen(PORT, async () => {
   await assistant.init();
   setTimeout(sweepConfirmedOrders, 20000);
   setInterval(sweepConfirmedOrders, 60000);
+  setTimeout(sweepBts, 45000);
+  setInterval(sweepBts, 10 * 60e3);
   setTimeout(prewarmCutouts, 30000);
   model3d.start();
   setTimeout(() => restoreAllGlb().catch(e => console.warn('🧊 3D zaxirani tiklash xatosi:', e.message)), 3000);
