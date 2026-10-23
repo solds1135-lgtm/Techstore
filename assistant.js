@@ -2212,8 +2212,9 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
     if (w && !/["“«”»]/.test(w[1])) t = w[1].trim();
     // Bir xil javob ikki marta ketma-ket yozilgan bo'lsa (bo'shliqsiz ham)
     const flat = t.replace(/\s+/g, ' ');
-    for (let n = Math.floor(flat.length / 2); n >= 4; n--) {
-      if (flat.length >= 2 * n && flat.slice(0, n).trim() === flat.slice(n, 2 * n).trim() && !flat.slice(2 * n).trim()) { t = flat.slice(0, n).trim(); break; }
+    for (let n = Math.ceil(flat.length / 2); n >= 4; n--) {
+      const head = flat.slice(0, n).trim();
+      if (head.length >= 4 && head === flat.slice(n).trim()) { t = head; break; }
     }
     // Ketma-ket takrorlangan jumlalar
     const sents = t.match(/[^.!?…]+[.!?…]+["”»)]*\s*|[^.!?…]+$/g) || [t];
