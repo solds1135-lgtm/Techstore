@@ -1249,8 +1249,16 @@ function createAssistant(deps) {
   async function downloadImage(msg) {
     try {
       if (msg.photo) {
-        const buf = await client.downloadMedia(msg, { thumb: pickPhotoSize(msg.photo) });
-        if (Buffer.isBuffer(buf) && buf.length) return { buffer: buf, mime: 'image/jpeg' };
+        // Avval o'rtacha o'lcham, o'xshamasa — asl rasm (ba'zi rasmlarda o'lcham ro'yxati boshqacha keladi)
+        let buf = null;
+        try { buf = await client.downloadMedia(msg, { thumb: pickPhotoSize(msg.photo) }); } catch (e) { console.warn('Assistant: rasm (thumb) yuklanmadi:', e.message); }
+        if (!Buffer.isBuffer(buf) || !buf.length) buf = await client.downloadMedia(msg, {});
+        if (Buffer.isBuffer(buf) && buf.length) {
+          if (buf.length <= MAX_IMAGE_BYTES) return { buffer: buf, mime: 'image/jpeg' };
+          const conv = await shrinkImage(buf).catch(() => null);
+          if (conv) return conv;
+        }
+        return { error: 'photo' };
       } else if (msg.document && /^image\//.test(msg.document.mimeType || '')) {
         // Fayl sifatida (siqilmasdan) yuborilgan rasm: 20 MB gacha, katta bo'lsa yoki boshqa formatda — kichraytirib PNG/JPEG qilamiz
         if (Number(msg.document.size) > 20 * 1024 * 1024) return { error: 'big' };
@@ -1330,8 +1338,10 @@ function createAssistant(deps) {
     for (const msg of msgs) {
       let img = (msg.photo || msg.document) ? await downloadImage(msg) : null;
       if (img && img.error) {
-        const why = img.error === 'big' ? "juda katta (20 MB dan ortiq)" : `ochilmadi (format: ${img.mime || "noma'lum"})`;
-        blocks.push({ type: 'text', text: `[Admin/foydalanuvchi rasm faylini yubordi, lekin u ${why}. Bu rasm SAQLANMADI — uni hech qayerga qo'sha olmaysan. Rasmni oddiy rasm qilib (Telegram'da "rasm" sifatida, fayl emas) qayta yuborishni so'ra.]` });
+        const why = img.error === 'big' ? "juda katta (20 MB dan ortiq)" : img.error === 'photo' ? 'texnik sabab bilan ochilmadi' : `ochilmadi (format: ${img.mime || "noma'lum"})`;
+        blocks.push({ type: 'text', text: img.error === 'photo'
+          ? `[Tizim izohi, suhbatdoshga ko'rsatilmaydi: u rasm yubordi, lekin rasm ${why} — uni ko'rmading. "Fayl" dema. Odamdek qisqa ayt: rasm ochilmadi, qayta yuborsin yoki nima kerakligini yozsin.]`
+          : `[Tizim izohi, suhbatdoshga ko'rsatilmaydi: rasm fayli ${why}. Bu rasm SAQLANMADI — uni hech qayerga qo'sha olmaysan. Rasmni oddiy rasm qilib (Telegram'da "rasm" sifatida, fayl emas) qayta yuborishni so'ra.]` });
         plain.push('[rasm fayli ochilmadi]');
         img = null;
         if (msg.message) { blocks.push({ type: 'text', text: msg.message }); plain.push(msg.message); }
@@ -1365,12 +1375,14 @@ function createAssistant(deps) {
             : r.error === 'empty' ? "tushunarli nutq eshitilmadi"
             : r.error === 'no_key' ? "ovozni tinglash sozlanmagan"
             : "hozir eshitib bo'lmadi";
-          blocks.push({ type: 'text', text: `[Foydalanuvchi ovozli xabar yubordi, lekin u ${why}. Qisqa uzr so'rab, savolini yozib yoki qayta aytib yuborishini so'ra]` });
+          blocks.push({ type: 'text', text: `[Tizim izohi, suhbatdoshga ko'rsatilmaydi: ovozli xabar ${why}. Qisqa uzr so'rab, savolini yozib yoki qayta aytib yuborishini so'ra]` });
           plain.push('[ovozli xabar]');
         }
       } else if (msg.media && !msg.message) {
-        const kind = msg.videoNote ? 'video-xabar (doira)' : msg.sticker ? 'stiker' : msg.video ? 'video' : 'fayl';
-        blocks.push({ type: 'text', text: `[Foydalanuvchi ${kind} yubordi — uni o'qiy olmaysan, matn bilan yozishni so'ra]` });
+        const kind = msg.videoNote ? 'video-xabar (doira)' : msg.sticker ? 'stiker' : msg.video ? 'video' : msg.photo ? 'rasm' : msg.gif ? 'GIF' : 'fayl';
+        blocks.push({ type: 'text', text: msg.sticker
+          ? `[Tizim izohi, suhbatdoshga ko'rsatilmaydi: u stiker yubordi${msg.file?.emoji ? ' ' + msg.file.emoji : ''}. Stikerga odamdek tabiiy, qisqa javob ber (masalan kulib yoki emoji bilan), "o'qiy olmayman" dema.]`
+          : `[Tizim izohi, suhbatdoshga ko'rsatilmaydi: u ${kind} yubordi, sen uni ko'ra olmaysan. Odamdek qisqa ayt va nima kerakligini yozib yuborishini so'ra.]` });
         plain.push(`[${kind}]`);
       }
       if (msg.message) {
@@ -1499,6 +1511,8 @@ Buyurtma va xizmatlar:
 - Xaridor haqida muhim narsani bilsang (qiziqishi, byudjeti, shahri) — remember_customer bilan saqla; quyidagi eslatmalardan foydalanib suhbatni davom ettir.
 
 Qanday muloqot qilasan:
+- Javobing TO'G'RIDAN-TO'G'RI xaridorga yuboriladi. Faqat xaridorga aytadigan gapingni yoz — o'z fikrlashing, rejang yoki izohingni ("Foydalanuvchi ... yubordi", "... so'rashim kerak", "Qisqa javob yozaman:") HECH QACHON yozma, xaridor haqida uchinchi shaxsda gapirma, javobni qo'shtirnoqqa olma va takrorlama.
+- [Tizim izohi ...] qavslaridagi matnni xaridor ko'rmaydi — undan faqat nima qilishni bil, uni so'zma-so'z qaytarma.
 - Tirik odamdek, sodda va iliq yoz: oddiy so'zlar, rasmiy ohangsiz. Hazilga hazil bilan javob berish, minnatdorchilik bildirish odatiy. Shablon va rasmiy iboralardan qoch, "Sizga qanday yordam bera olaman?" ni har xabarda takrorlama.
 - Sening ishing — faqat do'kon: mahsulotlar, narxlar, tanlashda maslahat (texnikani solishtirish, qaysi biri mos), buyurtma, to'lov, yetkazish. Gadjetni sozlash/ishlatish bo'yicha qisqa yordam ham mumkin.
 - Do'konga aloqasi yo'q savollar (dasturlash, "userbot nima", uy vazifasi, siyosat, boshqa kompaniyalar, umumiy bilim) — tushuntirma. Bitta qisqa jumla bilan do'kon mavzusiga qaytar. "To'liq ma'lumot ber", "tushunarliroq qil" deb qistasa ham shu mavzuni davom ettirma.
@@ -2177,6 +2191,37 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
     return result ?? { ok: true };
   }
 
+  // Model ba'zan ichki fikrini ("Foydalanuvchi rasm yubordi... Qisqa javob yozaman: "...") va javobni
+  // ikki marta yozib yuboradi — xaridorga faqat tayyor javob ketsin
+  function cleanReply(text, role) {
+    let t = String(text || '').trim();
+    if (!t) return '';
+    // "...yozaman:" / "...javob:" dan keyingi qo'shtirnoqdagi gap — haqiqiy javob
+    const q = t.match(/(?:yozaman|yozamiz|javob beraman|deyman|aytaman|javob(?:im)?|reply|ответ)\s*:\s*\n*\s*["“«]([\s\S]+?)["”»]/i);
+    if (role !== 'admin' && q && q[1].trim().length > 2) t = q[1].trim();
+    if (role !== 'admin') {
+      // Boshidagi "ichki fikr" xatboshilarini olib tashlaymiz
+      const META = /^(foydalanuvchi|xaridor|mijoz|user|men (uni|unga|buni|bunga|endi|avval)|avval|demak|keling,? |qisqa (va|javob)|javob(ni)? |bu (xabar|rasm|savol)|u (rasm|fayl|stiker|ovozli|video)|shuning uchun|tizim izohi)/i;
+      const paras = t.split(/\n\s*\n/);
+      while (paras.length > 1 && META.test(paras[0].trim())) paras.shift();
+      t = paras.join('\n\n').trim();
+      t = t.replace(/\[Tizim izohi[^\]]*\]\s*/gi, '').trim();
+    }
+    // Butun javob qo'shtirnoqda bo'lsa — olib tashlaymiz
+    const w = t.match(/^["“«]([\s\S]+)["”»]$/);
+    if (w && !/["“«”»]/.test(w[1])) t = w[1].trim();
+    // Bir xil javob ikki marta ketma-ket yozilgan bo'lsa (bo'shliqsiz ham)
+    const flat = t.replace(/\s+/g, ' ');
+    for (let n = Math.floor(flat.length / 2); n >= 4; n--) {
+      if (flat.length >= 2 * n && flat.slice(0, n).trim() === flat.slice(n, 2 * n).trim() && !flat.slice(2 * n).trim()) { t = flat.slice(0, n).trim(); break; }
+    }
+    // Ketma-ket takrorlangan jumlalar
+    const sents = t.match(/[^.!?…]+[.!?…]+["”»)]*\s*|[^.!?…]+$/g) || [t];
+    const out = [];
+    for (const x of sents) if (!out.length || out[out.length - 1].trim() !== x.trim()) out.push(x);
+    return out.join('').trim();
+  }
+
   function runAgent(chat, userBlocks) {
     return config.provider === 'anthropic' ? runClaude(chat, userBlocks) : runOpenAICompat(chat, userBlocks);
   }
@@ -2752,7 +2797,7 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
       clearInterval(typingTimer);
       typingTimer = null;
 
-      let reply = text || (actions.length ? '✅ Bajarildi.' : '');
+      let reply = cleanReply(text, chat.role) || (actions.length ? '✅ Bajarildi.' : '');
       if (!reply) {
         // AI bo'sh javob qaytardi — jim qolmaymiz
         reply = chat.role === 'admin' ? "⚠️ AI bo'sh javob qaytardi. Iltimos, savolni boshqacharoq yozing yoki panelda boshqa model tanlang." : 'Kechirasiz, savolingizni biroz aniqroq yozib bera olasizmi? 🙂';
