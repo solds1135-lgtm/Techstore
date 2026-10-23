@@ -334,7 +334,8 @@ function createBotFeatures(deps) {
     }).join(' · ');
     const caption = `💾 TechStore zaxira nusxasi — ${fmtDate(Date.now())}\n${counts}\nHajmi: ${(gz.length / 1024 / 1024).toFixed(2)} MB${note}`;
     for (const id of chatIds) {
-      await b.sendDocument(id, gz, { caption }, { filename: `techstore-backup-${t.key}.json.gz`, contentType: 'application/gzip' }).catch(e => console.warn('Zaxira nusxani yuborib bo\'lmadi:', e.message));
+      // Tungi 03:00 da keladi — ovozsiz (bildirishnoma uyg'otmasin)
+      await b.sendDocument(id, gz, { caption, disable_notification: true }, { filename: `techstore-backup-${t.key}.json.gz`, contentType: 'application/gzip' }).catch(e => console.warn('Zaxira nusxani yuborib bo\'lmadi:', e.message));
     }
     return true;
   }
