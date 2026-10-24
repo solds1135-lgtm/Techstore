@@ -30,6 +30,10 @@ function switchToLocalStorage(reason) {
   console.error(`❌ Firebase'ga yozib bo'lmadi (${reason}). Ma'lumotlar vaqtinchalik faylda saqlanadi va deploy'da O'CHADI! Railway'da Volume ulang yoki Firebase qoidalarini tuzating.`);
 }
 
+// Railway'da (production) "localhost" imtiyozlari hech qachon ishlamasin — Host sarlavhasi soxtalashtirilishi mumkin
+const IS_PROD = !!(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID || process.env.NODE_ENV === 'production');
+const isLocalReq = (req) => !IS_PROD && (req.hostname === 'localhost' || req.hostname === '127.0.0.1');
+
 // ===== SERVER CRASH BO'LMASIN =====
 process.on('uncaughtException', (err) => {
   console.error('⚠️ uncaughtException:', err.message);
@@ -610,7 +614,7 @@ async function sweepConfirmedOrders() {
 async function startShipFlow(bot, query) {
   const orderId = String(query.data).slice(5);
   const fromId = String(query.from.id);
-  if (ADMIN_IDS.length && !ADMIN_IDS.includes(fromId)) {
+  if (!ADMIN_IDS.includes(fromId)) {
     return bot.answerCallbackQuery(query.id, { text: "Bu amal faqat admin uchun", show_alert: true });
   }
   const order = await firebaseGet(`orders/${orderId}`);
@@ -821,17 +825,25 @@ async function shipOrder(orderId, { photoFileId = null, buffer = null, imgData =
 
 // ===== EXPRESS =====
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 app.use(compression());
 app.use(express.json({ limit: '10mb' }));
 
-// Server fayllari va maxfiy ma'lumotlar statik tarzda berilmasin
-const PRIVATE_FILES = new Set(['/server.js', '/assistant.js', '/bot-features.js', '/cutout.js', '/cutout-worker.js', '/model3d.js', '/turntable.js', '/bts.js', '/db.json', '/package.json', '/package-lock.json']);
-app.use((req, res, next) => {
-  if (PRIVATE_FILES.has(req.path) || req.path.startsWith('/.') || req.path.startsWith('/node_modules')) {
-    return res.status(404).end();
-  }
-  next();
-});
+// Statik fayllar faqat ruxsat ro'yxati bo'yicha: rasmlar/videolar va product-types.js.
+// Yo'l avval dekodlanadi — "/db%2Ejson", "//server.js", "/%2Edata/..." kabi aylanib o'tishlar ham yopiq.
+const PUBLIC_DIRS = new Set(['icons', 'intro', 'stickers']);
+const PUBLIC_EXT = /\.(webp|jpe?g|png|svg|gif|ico|mp4|webm|mp3|woff2?)$/i;
+const PUBLIC_FILES = new Set(['/product-types.js']);
+function isPublicStatic(rawPath) {
+  let p;
+  try { p = decodeURIComponent(rawPath); } catch (e) { return false; }
+  p = path.posix.normalize(p.replace(/\\/g, '/'));
+  if (p.includes('\0') || p.split('/').some(seg => seg.startsWith('.'))) return false;
+  if (PUBLIC_FILES.has(p)) return true;
+  const segs = p.split('/').filter(Boolean);
+  if (!segs.length || !PUBLIC_EXT.test(p)) return false;
+  return segs.length === 1 || PUBLIC_DIRS.has(segs[0]);
+}
 
 app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
@@ -839,13 +851,11 @@ app.get('/', (req, res) => {
 });
 
 // Rasmlar va ikonalar keshlanadi, index.html esa har doim yangilanadi
-app.use(express.static(path.join(__dirname), {
-  index: false,
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
-    else res.setHeader('Cache-Control', 'public, max-age=604800');
-  }
-}));
+const staticFiles = express.static(path.join(__dirname), {
+  index: false, dotfiles: 'deny',
+  setHeaders: (res) => res.setHeader('Cache-Control', 'public, max-age=604800'),
+});
+app.use((req, res, next) => (isPublicStatic(req.path) ? staticFiles(req, res, next) : next()));
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
@@ -863,9 +873,9 @@ setInterval(() => {
 }, 5 * 60 * 1000).unref();
 
 function apiRateLimiter(req, res, next) {
-  const ip = String(req.headers['x-forwarded-for'] || req.ip || req.socket.remoteAddress || '').split(',')[0].trim();
-  const hostname = req.hostname;
-  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || ip === '::1' || ip === '127.0.0.1' || ip.endsWith('127.0.0.1');
+  // req.ip — "trust proxy" orqali Railway qo'ygan haqiqiy IP (X-Forwarded-For'ning birinchi qiymatini mijoz soxtalashtira oladi)
+  const ip = String(req.ip || req.socket.remoteAddress || '');
+  const isLocal = !IS_PROD && (isLocalReq(req) || ip === '::1' || ip === '127.0.0.1' || ip.endsWith('127.0.0.1'));
 
   if (isLocal) {
     return next();
@@ -995,17 +1005,22 @@ function verifyTelegramAuth(initData) {
     const secretKey = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
     const generatedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
     
-    return generatedHash === hash;
+    const a = Buffer.from(generatedHash, 'hex'), b = Buffer.from(String(hash || ''), 'hex');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+    // Eski (o'g'irlangan yoki logga tushgan) initData abadiy ishlamasin
+    const authDate = Number(urlParams.get('auth_date')) * 1000;
+    if (!authDate || Date.now() - authDate > INIT_DATA_MAX_AGE_MS) return false;
+    return true;
   } catch(e) {
     return false;
   }
 }
+const INIT_DATA_MAX_AGE_MS = 48 * 3600e3;
 
 // Admin Authorization Middleware (InitData bo'yicha)
 function verifyAdmin(req, res, next) {
   const initData = req.headers['x-telegram-init-data'];
-  const hostname = req.hostname;
-  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1';
+  const isLocal = isLocalReq(req);
   
   if (isLocal) {
     if (!initData) {
@@ -1048,7 +1063,9 @@ function verifyAdmin(req, res, next) {
     const user = JSON.parse(userStr);
     const userId = String(user.id);
     
-    if (ADMIN_IDS.length === 0 || ADMIN_IDS.includes(userId)) {
+    // Admin ro'yxati bo'sh bo'lsa — hech kim admin emas (aks holda birinchi kirgan odam admin bo'lib qolardi)
+    if (!ADMIN_IDS.length) return res.status(403).json({ error: "Admin belgilanmagan: Railway Variables'ga ADMIN_IDS qo'shing" });
+    if (ADMIN_IDS.includes(userId)) {
       req.adminUser = user;
       return next();
     }
@@ -1060,6 +1077,11 @@ function verifyAdmin(req, res, next) {
 }
 
 // ===== PUBLIC REST API =====
+// Ochiq so'rovlarda ichki xato matni mijozga ko'rsatilmaydi (faqat logga yoziladi)
+function logRes500(res, e) {
+  console.error('API xato:', e && e.stack || e);
+  res.status(500).json({ error: "Serverda xatolik, birozdan keyin qayta urinib ko'ring" });
+}
 
 // Karta ma'lumotlarini olish
 app.get('/api/public-settings', apiRateLimiter, (req, res) => {
@@ -2335,7 +2357,7 @@ async function createOrder({ items, userId, userName, phone, addr, chekImg = nul
   for (const item of items) {
     const dbProd = dbProducts.find(p => p && String(p.id) === String(item.id));
     if (!dbProd) return { error: `Mahsulot topilmadi: ${plainText(item.name || item.id)}` };
-    const qty = Math.max(1, Math.min(99, Number(item.qty) || 1));
+    const qty = Math.max(1, Math.min(99, Math.floor(Number(item.qty)) || 1));
     const ps = itemPriceAndStock(dbProd, item.variant);
     if (ps.error) return { error: ps.error };
     if (ps.stock !== null && ps.stock < qty) {
@@ -2369,9 +2391,13 @@ app.post('/api/orders', apiRateLimiter, async (req, res) => {
   const { amount, userName, phone, addr, items, suffix, chekImg } = req.body || {};
   // Telegram ichida foydalanuvchi ID'si imzolangan initData'dan olinadi
   const tgUser = userFromInitData(req);
-  const userId = tgUser ? String(tgUser.id) : String(req.body?.userId || '');
+  // Imzosiz so'rovda boshqa odamning ID'sini qo'yib bo'lmaydi — faqat "anon" ID qabul qilinadi
+  const bodyId = String(req.body?.userId || '');
+  const userId = tgUser ? String(tgUser.id) : (/^anon[\w-]{0,40}$/.test(bodyId) ? bodyId : 'anon');
+  // Chek rasmi Mini App'da ishlatilmaydi — katta matn bazani to'ldirmasin
+  const chek = typeof chekImg === 'string' && chekImg.length < 1.5e6 ? chekImg : null;
   try {
-    const r = await createOrder({ items, userId, userName, phone, addr, chekImg, suffix, amount });
+    const r = await createOrder({ items, userId, userName, phone, addr, chekImg: chek, suffix, amount });
     if (r.error) {
       if (r.tampered) console.warn(`⚠️ Security: summa mos kelmadi (user ${userId})`);
       return res.status(400).json({ error: r.error });
@@ -2379,7 +2405,7 @@ app.post('/api/orders', apiRateLimiter, async (req, res) => {
     res.json({ success: true, orderNum: r.orderNum, amount: r.amount });
   } catch (e) {
     console.error("Order processing error:", e);
-    res.status(500).json({ error: "Buyurtmani qayta ishlashda xatolik yuz berdi: " + e.message });
+    res.status(500).json({ error: "Buyurtmani qayta ishlashda xatolik yuz berdi, qayta urinib ko'ring" });
   }
 });
 
@@ -2446,7 +2472,7 @@ app.all('/api/payment-hook/:key', express.text({ type: '*/*', limit: '64kb' }), 
   try {
     const matched = await matchPaymentText(text, 'SMS');
     res.json({ ok: true, matched });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { logRes500(res, e); }
 });
 
 app.get('/api/admin/payment-hook', apiRateLimiter, verifyAdmin, (req, res) => {
@@ -2769,8 +2795,7 @@ app.post('/api/users/register', apiRateLimiter, async (req, res) => {
   const initData = req.headers['x-telegram-init-data'];
   if (!initData) return res.status(400).json({ error: "Init data missing" });
   
-  const hostname = req.hostname;
-  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1';
+  const isLocal = isLocalReq(req);
   
   let isValid = verifyTelegramAuth(initData);
   
@@ -2811,7 +2836,7 @@ app.post('/api/users/register', apiRateLimiter, async (req, res) => {
     await firebasePatch(userPath, userData);
     res.json({ success: true, user: userData });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    logRes500(res, e);
   }
 });
 
@@ -3429,7 +3454,18 @@ const botFeatures = createBotFeatures({
   getAssistantContact: () => assistant.publicContact(),
   welcomeImagePath: path.join(__dirname, 'welcome.jpg'),
   // .glb zaxira bo'laklari (o'nlab MB) kunlik JSON zaxiraga kirmaydi
-  getBackupData: async () => { const d = await firebaseGet(''); if (d && typeof d === 'object') delete d.models3d_data; return d; },
+  // Zaxira nusxa Telegram'ga ketadi — maxfiy kalitlar (bot tokeni, yordamchi sessiyasi, API kalitlar) unga kirmaydi
+  getBackupData: async () => {
+    const d = await firebaseGet('');
+    if (d && typeof d === 'object') {
+      delete d.models3d_data;
+      if (d.settings && typeof d.settings === 'object') {
+        d.settings = { ...d.settings };
+        delete d.settings.bot; delete d.settings.assistant;
+      }
+    }
+    return d;
+  },
 });
 
 for (const fn of ['addReview', 'deleteReview']) {
@@ -3441,7 +3477,7 @@ for (const fn of ['addReview', 'deleteReview']) {
 function userFromInitData(req) {
   const initData = req.headers['x-telegram-init-data'];
   if (!initData) return null;
-  const isLocal = req.hostname === 'localhost' || req.hostname === '127.0.0.1';
+  const isLocal = isLocalReq(req);
   if (!verifyTelegramAuth(initData) && !(isLocal && !BOT_TOKEN)) return null;
   try {
     const u = JSON.parse(new URLSearchParams(initData).get('user') || '{}');
@@ -3457,7 +3493,7 @@ app.post('/api/me/sync', apiRateLimiter, async (req, res) => {
     await botFeatures.syncUserData(user.id, { cart: req.body?.cart, favorites: req.body?.favorites });
     res.json({ ok: true });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    logRes500(res, e);
   }
 });
 
@@ -3489,7 +3525,7 @@ app.get('/api/me/orders', apiRateLimiter, async (req, res) => {
       .sort((a, b) => b.createdAt - a.createdAt);
     res.json(list);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    logRes500(res, e);
   }
 });
 
@@ -3507,7 +3543,7 @@ app.post('/api/me/orders/:id/track', apiRateLimiter, async (req, res) => {
     }
     res.json({ bts: publicBts(o) });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    logRes500(res, e);
   }
 });
 
@@ -3521,7 +3557,7 @@ app.get('/api/me/referrals', apiRateLimiter, async (req, res) => {
     const orders = (await firebaseGet('orders')) || {};
     const buyers = new Set(Object.values(orders).filter(o => o && invited.includes(String(o.userId))).map(o => String(o.userId)));
     res.json({ count: invited.length, buyers: buyers.size });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { logRes500(res, e); }
 });
 // Taklif havolasi uchun QR-kod (do'stga telefondan ko'rsatish uchun)
 app.get('/api/me/ref-qr', apiRateLimiter, async (req, res) => {
@@ -3572,7 +3608,7 @@ app.post('/api/me/waitlist/:pid', apiRateLimiter, async (req, res) => {
     if (!p) return res.status(404).json({ error: 'Mahsulot topilmadi' });
     await addToWaitlist(p.id, user.id, 'miniapp');
     res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { logRes500(res, e); }
 });
 
 async function ownOrder(req, res) {
@@ -3591,7 +3627,7 @@ app.post('/api/me/orders/:id/delivered', apiRateLimiter, async (req, res) => {
     await botFeatures.markDelivered(r.order, req.params.id);
     if (was !== 'delivered') sendStoreSticker(r.order.userId, 'congrats');
     res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { logRes500(res, e); }
 });
 
 app.post('/api/me/orders/:id/review', apiRateLimiter, async (req, res) => {
@@ -3604,7 +3640,7 @@ app.post('/api/me/orders/:id/review', apiRateLimiter, async (req, res) => {
     const name = [r.user.first_name, r.user.last_name].filter(Boolean).join(' ').trim() || plainText(r.order.userName) || 'Xaridor';
     await botFeatures.addReview({ order: r.order, orderId: req.params.id, userId: r.user.id, name, rating: req.body?.rating, text: req.body?.text, photoData: photo });
     res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { logRes500(res, e); }
 });
 
 // Jo'natish cheki rasmi (havolada imzo bor — <img> uchun)
@@ -3630,7 +3666,7 @@ app.get('/api/products/:id/reviews', apiRateLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=60');
     res.json(await botFeatures.listReviews(req.params.id));
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    logRes500(res, e);
   }
 });
 
@@ -3781,7 +3817,7 @@ function initializeTelegramBot() {
       const firstName = msg.from?.first_name || 'Admin';
       console.log(`/admin - ${firstName} (${userId})`);
 
-      if (ADMIN_IDS.length > 0 && !ADMIN_IDS.includes(userId)) {
+      if (!ADMIN_IDS.includes(userId)) {
         bot.sendMessage(chatId, "🚫 Sizda admin huquqi yo'q!");
         return;
       }
