@@ -18,6 +18,27 @@ npm start
 | `GEMINI_API_KEY` | Ixtiyoriy. Bepul Google Gemini kaliti (admin panelda ham kiritish mumkin). |
 | `ANTHROPIC_API_KEY` | Ixtiyoriy. Anthropic Claude kaliti (pullik). |
 
+| `FIREBASE_SERVICE_ACCOUNT` | Tavsiya etiladi. Firebase Console → Project settings → Service accounts → "Generate new private key" faylining matni. Shundan keyin bazaning qoidalarini yopish mumkin. |
+| `PAYMENT_SMS_SENDERS` | Ixtiyoriy. To'lov SMS'i qabul qilinadigan yuboruvchilar (vergul bilan). |
+| `PAYMENT_BOT_USERNAMES` | Ixtiyoriy. Yordamchi akkauntga to'lov xabari yuboradigan bank botlari. |
+| `PLATFORM_MAX_SHOPS` | Ixtiyoriy. Platformada ochish mumkin bo'lgan do'konlar soni (standart 50). |
+| `PLATFORM_SECRET` | Ixtiyoriy. Do'kon bot tokenlarini shifrlash kaliti (berilmasa `SESSION_SECRET` yoki Railway ID'lari). |
+| `PLATFORM_SHARE_AI_KEY` | Ixtiyoriy. `1` bo'lsa, `GEMINI_API_KEY` platformadagi do'konlarga ham beriladi (xarajat sizga tushadi). |
+
+## Platforma: bitta serverda ko'p do'kon
+
+Istalgan foydalanuvchi TechStore Mini App → Profil → **Do'kon ochish** orqali o'z do'konini ochadi: nom, @BotFather'dan olingan bot tokeni, karta va tarif.
+**7 kun bepul**, keyin oylik obuna (Start / Ideal / Professional — narxlar admin panel → Do'konlar bo'limida o'zgaradi).
+
+- Har bir do'kon — `server.js`ning alohida jarayoni (`SHOP_ID` bilan): o'z boti, admin paneli, ma'lumotlari bazaning `shops/<id>` bo'limida.
+  Mini App manzili: `APP_URL/s/<id>/`. Bitta deploy, alohida server shart emas. Har bir do'kon ~100 MB xotira oladi.
+- Tarif imkoniyatlari — `plans.js`. Cheklovlar serverda tekshiriladi, ilovada esa yopiq imkoniyatlar ko'rinmaydi.
+- Obuna to'lovi: egasi "Mening do'konim" → "Obunani to'lash" → unikal summa sizning kartangizga. To'lov sizning to'lov kuzatuvingizdan
+  (kanal / SMS) avtomatik aniqlanadi yoki admin panel → Do'konlar → "To'landi" bilan tasdiqlanadi.
+- Muddat tugashidan 2 kun oldin egasiga eslatma; tugagach do'kon to'xtaydi (ma'lumotlari saqlanadi), to'lovdan keyin qayta ishga tushadi.
+- Hozircha: bitta foydalanuvchiga bitta do'kon; yetkazib berish — BTS (mijozga bepul ko'rinadi); kategoriyalar elektronikaga moslangan;
+  BTS kuzatuvi do'konlarda o'z BTS kalitlarisiz ishlamaydi.
+
 ## Ma'lumotlarni saqlash (muhim)
 
 Railway har deploy'da server diskini tozalaydi. Ma'lumotlar (mahsulotlar, buyurtmalar, yordamchi akkaunti, API kalitlar) o'chmasligi uchun:

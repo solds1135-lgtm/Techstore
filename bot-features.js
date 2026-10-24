@@ -37,6 +37,9 @@ function createBotFeatures(deps) {
     escHtml, fmtSom, getBot, getAdminIds, getAppUrl, getChannel, getAssistantContact,
     welcomeImagePath, getBackupData,
   } = deps;
+  const hasFeature = deps.hasFeature || (() => true);
+  const shopName = deps.shopName || 'TechStore';
+  const shopDesc = process.env.SHOP_DESC || '';
 
   const states = new Map();          // chatId -> { type, ... }
   const priceAlertAt = new Map();    // productId -> ts (spam bo'lmasin)
@@ -83,10 +86,14 @@ function createBotFeatures(deps) {
     if (channel) keyboard.push([{ text: '📢 Kanalimizga obuna bo\'ling', url: `https://t.me/${channel}` }]);
     const caption =
       `👋 Salom, <b>${esc(firstName || 'do\'stim')}</b>!\n\n` +
-      `🛒 <b>TechStore</b> — original texnika onlayn do'koni.\n\n` +
-      `📱 Smartfonlar, 💻 noutbuklar, 🎧 quloqchinlar va boshqalar\n` +
-      `🚚 O'zbekiston bo'ylab BTS pochta orqali yetkazib berish\n` +
-      `🔒 Xavfsiz to'lov va har bir buyurtma kuzatuvi\n\n` +
+      (shopName === 'TechStore' && !process.env.SHOP_ID
+        ? `🛒 <b>TechStore</b> — original texnika onlayn do'koni.\n\n` +
+          `📱 Smartfonlar, 💻 noutbuklar, 🎧 quloqchinlar va boshqalar\n` +
+          `🚚 O'zbekiston bo'ylab BTS pochta orqali yetkazib berish\n` +
+          `🔒 Xavfsiz to'lov va har bir buyurtma kuzatuvi\n\n`
+        : `🛒 <b>${esc(shopName)}</b>${shopDesc ? ` — ${esc(shopDesc)}` : ''}\n\n` +
+          `🚚 O'zbekiston bo'ylab BTS pochta orqali yetkazib berish\n` +
+          `🔒 Xavfsiz to'lov va har bir buyurtma kuzatuvi\n\n`) +
       `Do'konni ochish uchun pastdagi tugmani bosing 👇`;
     const opts = { caption, parse_mode: 'HTML', reply_markup: { inline_keyboard: keyboard } };
     try {
@@ -332,7 +339,7 @@ function createBotFeatures(deps) {
       const n = Array.isArray(v) ? v.filter(Boolean).length : (v && typeof v === 'object' ? Object.keys(v).length : 0);
       return `${k}: ${n}`;
     }).join(' · ');
-    const caption = `💾 TechStore zaxira nusxasi — ${fmtDate(Date.now())}\n${counts}\nHajmi: ${(gz.length / 1024 / 1024).toFixed(2)} MB${note}`;
+    const caption = `💾 ${shopName} zaxira nusxasi — ${fmtDate(Date.now())}\n${counts}\nHajmi: ${(gz.length / 1024 / 1024).toFixed(2)} MB${note}`;
     for (const id of chatIds) {
       // Tungi 03:00 da keladi — ovozsiz (bildirishnoma uyg'otmasin)
       await b.sendDocument(id, gz, { caption, disable_notification: true }, { filename: `techstore-backup-${t.key}.json.gz`, contentType: 'application/gzip' }).catch(e => console.warn('Zaxira nusxani yuborib bo\'lmadi:', e.message));
@@ -444,7 +451,7 @@ function createBotFeatures(deps) {
   // ---------- Narx tushdi ----------
   async function onProductUpdated(before, after) {
     const b = bot();
-    if (!b || !before || !after) return;
+    if (!b || !before || !after || !hasFeature('reminders')) return;
     // Narx tushishi: asosiy narx yoki biror variant (xotira/rang) narxi
     const drops = [];
     const oldPrice = Number(before.price) || 0, newPrice = Number(after.price) || 0;
@@ -627,10 +634,10 @@ function createBotFeatures(deps) {
   function startSchedulers() {
     setInterval(async () => {
       minuteTick++;
-      try { await maybeDailyReport(); } catch (e) { console.warn('Kunlik hisobot xatosi:', e.message); }
+      if (hasFeature('reports')) try { await maybeDailyReport(); } catch (e) { console.warn('Kunlik hisobot xatosi:', e.message); }
       try { await maybeDailyBackup(); } catch (e) { console.warn('Zaxira nusxa xatosi:', e.message); }
       if (minuteTick % 60 === 5) {
-        try { await sweepCarts(); } catch (e) { console.warn('Savat eslatmasi xatosi:', e.message); }
+        if (hasFeature('reminders')) try { await sweepCarts(); } catch (e) { console.warn('Savat eslatmasi xatosi:', e.message); }
         try { await sweepUnshipped(); } catch (e) { console.warn('Jo\'natish eslatmasi xatosi:', e.message); }
       }
     }, 60000);

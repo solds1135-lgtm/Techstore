@@ -4,7 +4,38 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>TechStore</title>
-<style>html, body { background: #040529; }</style>
+<script>
+// Platformadagi do'kon (/s/<id>/): API so'rovlari va brauzer xotirasi shu do'konga ajratiladi,
+// tarifga kirmagan imkoniyatlar yashiriladi. window.SHOP_INFO ni server sahifaga qo'shib beradi.
+(function () {
+  var m = location.pathname.match(/^\/s\/([a-z0-9][a-z0-9-]{2,40})\//);
+  var si = window.SHOP_INFO || null;
+  window.SHOP_BASE = m ? '/s/' + m[1] : '';
+  window.shopHas = function (f) { return !si || (si.features || []).indexOf(f) >= 0; };
+  var root = document.documentElement;
+  var css = '';
+  if (si) {
+    root.classList.add('tenant');
+    ['autoPayment', 'variants', 'reviews', 'compare', 'reminders', 'btsTracking', 'ru', 'reports', 'assistant', 'ai', 'model3d', 'cutout', 'autopost', 'main']
+      .forEach(function (f) { if (!window.shopHas(f)) css += '[data-feat~="' + f + '"]{display:none!important}'; });
+  } else css += '[data-tenant-only]{display:none!important}';
+  var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  if (!m) return;
+  var base = window.SHOP_BASE, of = window.fetch;
+  window.fetch = function (u, o) {
+    if (typeof u === 'string' && u.charAt(0) === '/' && u.charAt(1) !== '/' && u.indexOf(base + '/') !== 0) u = base + u;
+    return of.call(this, u, o);
+  };
+  try {
+    var P = 'shop:' + m[1] + ':', SP = Storage.prototype, g = SP.getItem, sv = SP.setItem, rm = SP.removeItem;
+    var isLS = function (x) { try { return x === window.localStorage; } catch (e) { return false; } };
+    SP.getItem = function (k) { return g.call(this, isLS(this) ? P + k : k); };
+    SP.setItem = function (k, v) { return sv.call(this, isLS(this) ? P + k : k, v); };
+    SP.removeItem = function (k) { return rm.call(this, isLS(this) ? P + k : k); };
+  } catch (e) {}
+})();
+</script>
+<style>html, body { background: #040529; } html.tenant .wm { display: inline-block; max-width: 56vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }</style>
 <link rel="icon" href="logo.jpg">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="product-types.js"></script>
@@ -4480,6 +4511,58 @@ input, textarea, select, button { font-family: inherit; }
 <style>
 #intro { position: fixed; inset: 0; z-index: 99999; background: #040529; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 #intro img { -webkit-user-drag: none; pointer-events: none; }
+/* ===== Platforma: do'kon ochish ===== */
+.shop-sheet { max-height: 92vh; overflow-y: auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.sp-hero { text-align: center; padding: 4px 4px 14px; }
+.sp-hero .sp-ico { font-size: 40px; }
+.sp-hero h3 { font: 800 20px 'Manrope', sans-serif; margin: 6px 0 4px; }
+.sp-hero p { font-size: 13px; color: var(--text2); line-height: 1.45; }
+.sp-plans { display: grid; gap: 10px; margin: 6px 0 16px; }
+.sp-plan { position: relative; border-radius: 16px; padding: 14px; background: rgba(255,255,255,.04); border: 1.5px solid rgba(255,255,255,.1); cursor: pointer; transition: border-color .2s, background .2s; }
+.sp-plan.on { border-color: var(--accent); background: rgba(107,127,255,.12); }
+.sp-plan-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sp-plan-top b { font: 800 16px 'Manrope', sans-serif; }
+.sp-plan-top span { font: 800 15px 'Manrope', sans-serif; color: var(--accent); white-space: nowrap; }
+.sp-plan-top small { font-size: 11px; color: var(--text2); font-weight: 600; }
+.sp-plan ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.sp-plan li { font-size: 12.5px; color: var(--text2); line-height: 1.35; padding-left: 18px; position: relative; }
+.sp-plan li::before { content: '✓'; position: absolute; left: 0; color: var(--green); font-weight: 800; }
+.sp-plan .sp-tag { position: absolute; top: -9px; right: 12px; font: 800 10px 'Manrope', sans-serif; padding: 3px 8px; border-radius: 8px; background: linear-gradient(135deg,#6B7FFF,#F472B6); color: #fff; }
+.sp-steps { font-size: 12.5px; color: var(--text2); line-height: 1.5; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 10px 12px; margin: -4px 0 12px; }
+.sp-steps b { color: var(--text); }
+.sp-note { font-size: 11.5px; color: var(--text2); line-height: 1.45; margin: 4px 0 14px; }
+.sp-card { border-radius: 18px; padding: 16px; background: linear-gradient(135deg, rgba(107,127,255,.16), rgba(244,114,182,.10)); border: 1px solid rgba(167,139,250,.25); margin-bottom: 12px; }
+.sp-card-top { display: flex; align-items: center; gap: 12px; }
+.sp-logo { width: 48px; height: 48px; border-radius: 15px; display: flex; align-items: center; justify-content: center; font: 800 22px 'Manrope', sans-serif; color: #fff; background: linear-gradient(135deg,#6B7FFF,#A78BFA,#F472B6); flex-shrink: 0; }
+.sp-card-top b { font: 800 17px 'Manrope', sans-serif; display: block; }
+.sp-card-top small { color: var(--text2); font-size: 12px; }
+.sp-badge { display: inline-block; font: 800 11px 'Manrope', sans-serif; padding: 3px 9px; border-radius: 8px; margin-top: 4px; }
+.sp-badge.trial { background: rgba(34,211,238,.15); color: #67e8f9; } .sp-badge.active { background: rgba(52,211,153,.15); color: #6ee7b7; }
+.sp-badge.expired, .sp-badge.suspended { background: rgba(248,113,113,.15); color: #fca5a5; }
+.sp-rows { margin-top: 12px; display: grid; gap: 6px; }
+.sp-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; } .sp-row span { color: var(--text2); } .sp-row b { text-align: right; }
+.sp-btns { display: grid; gap: 8px; margin-top: 12px; }
+.sp-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+.sp-chip { padding: 8px 14px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); font: 700 13px 'Manrope', sans-serif; color: var(--text); cursor: pointer; }
+.sp-chip.on { border-color: var(--accent); background: rgba(107,127,255,.15); }
+.sp-pay { text-align: center; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px dashed rgba(167,139,250,.4); margin: 10px 0; }
+.sp-pay .sp-sum { font: 800 26px 'Manrope', sans-serif; color: var(--accent); margin: 4px 0; cursor: pointer; }
+.sp-pay .sp-cardno { font: 700 16px 'Manrope', sans-serif; letter-spacing: 1px; cursor: pointer; }
+.sp-adm-shop { border-radius: 14px; padding: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); margin-bottom: 10px; }
+.sp-adm-shop .sp-adm-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.sp-adm-shop .sp-adm-act button { flex: 1 1 auto; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: var(--text); font: 700 12px 'Manrope', sans-serif; cursor: pointer; }
+.sp-adm-shop select { height: 34px; border-radius: 10px; background: rgba(255,255,255,.06); color: var(--text); border: 1px solid rgba(255,255,255,.12); font: 700 12px 'Manrope', sans-serif; padding: 0 8px; }
+
+/* Platformadagi do'kon introsi: logotip harfi + nom (TechStore qutisi va texnika rasmlari ishlatilmaydi) */
+#intro .tn-splash { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; padding: 24px; }
+#intro .tn-logo { width: 96px; height: 96px; border-radius: 30px; display: flex; align-items: center; justify-content: center; font: 800 46px 'Manrope', sans-serif; color: #fff;
+  background: linear-gradient(135deg, #6B7FFF, #A78BFA 55%, #F472B6); box-shadow: 0 18px 60px rgba(124,108,255,.45); transform: scale(.6); opacity: 0; animation: tnPop .7s cubic-bezier(.2,1.4,.4,1) .1s forwards; }
+#intro .tn-name { font: 800 30px 'Plus Jakarta Sans', 'Manrope', sans-serif; letter-spacing: -.5px; background: linear-gradient(180deg, #fff 30%, #d9ddff); -webkit-background-clip: text; background-clip: text; color: transparent;
+  max-width: 86vw; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: translateY(14px); animation: tnUp .6s ease .45s forwards; }
+#intro .tn-desc { font: 600 13px 'Manrope', sans-serif; color: rgba(217,221,255,.7); max-width: 80vw; opacity: 0; animation: tnUp .6s ease .7s forwards; }
+#intro.tn .in-aur { opacity: 1; animation: none; }
+@keyframes tnPop { to { transform: scale(1); opacity: 1; } }
+@keyframes tnUp { to { transform: none; opacity: 1; } }
 #intro .in-aur { position: absolute; width: 150vmax; height: 150vmax; left: 50%; top: 45%; transform: translate(-50%, -50%); background: conic-gradient(from 0deg, transparent 0 18%, rgba(107,127,255,.30) 28%, transparent 40%, rgba(244,114,182,.24) 60%, transparent 72%, rgba(167,139,250,.28) 86%, transparent); filter: blur(70px); opacity: 0; }
 #intro .in-floor { position: absolute; left: -30%; right: -30%; bottom: -10%; height: 60%; background-image: linear-gradient(rgba(130,140,255,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(130,140,255,.10) 1px, transparent 1px); background-size: 44px 44px; transform: perspective(420px) rotateX(62deg); transform-origin: 50% 0; -webkit-mask-image: radial-gradient(ellipse 60% 70% at 50% 0%, #000, transparent 75%); mask-image: radial-gradient(ellipse 60% 70% at 50% 0%, #000, transparent 75%); opacity: 0; }
 #intro .in-stars i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; opacity: 0; animation: inTw 2.4s ease-in-out infinite; }
@@ -4579,6 +4662,27 @@ input, textarea, select, button { font-family: inherit; }
 (function () {
   var el = document.getElementById('intro');
   if (!el) return;
+  // Platformadagi do'kon: o'z nomi bilan qisqa intro (yoki umuman yo'q — do'kon egasi sozlamasi)
+  var si = window.SHOP_INFO;
+  if (si) {
+    if (si.intro === false) { el.remove(); return; }
+    var esc = function (v) { return String(v || '').replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+    var letter = (String(si.name || '').trim().match(/[\p{L}\p{N}]/u) || ['🛍'])[0].toUpperCase();
+    el.className = 'tn';
+    el.innerHTML = '<div class="in-aur"></div><div class="tn-splash"><div class="tn-logo">' + esc(letter) + '</div><div class="tn-name">' + esc(si.name) + '</div>' +
+      (si.desc ? '<div class="tn-desc">' + esc(si.desc) + '</div>' : '') + '</div>';
+    var tgw = window.Telegram && window.Telegram.WebApp;
+    try { tgw && tgw.setHeaderColor && tgw.setHeaderColor('#040529'); } catch (e) {}
+    var gone = false;
+    var fin = function () {
+      if (gone) return; gone = true; el.classList.add('out');
+      try { tgw && tgw.setHeaderColor && tgw.setHeaderColor('#050833'); } catch (e) {}
+      setTimeout(function () { el.remove(); }, 470);
+    };
+    el.addEventListener('click', fin);
+    setTimeout(fin, 1700);
+    return;
+  }
   // Kompyuter (keng ekran) — HD rasmlar va gorizontal joylashuv; telefon — yengil rasmlar
   var wide = window.matchMedia && matchMedia('(min-width: 1024px) and (min-aspect-ratio: 4/3)').matches;
   [].forEach.call(el.querySelectorAll('img[data-src]'), function (im) { im.src = (wide ? 'intro/hd/' : 'intro/') + im.getAttribute('data-src'); });
@@ -4768,7 +4872,7 @@ input, textarea, select, button { font-family: inherit; }
       <div class="cat-chip" data-opt-cat="Mebel" style="display:none" onclick="filterCat(this,'Mebel')"><img class="ci" src="icons/box.webp" alt="">Mebel</div>
     </div>
     <div id="homeSections"></div>
-    <button class="cmp-fab" id="cmpFab" onclick="openCompare()" style="display:none"><img class="i3 i3-btn" src="icons/compare.webp" alt=""> Solishtirish <b id="cmpFabCount">0</b></button>
+    <button class="cmp-fab" data-feat="compare" id="cmpFab" onclick="openCompare()" style="display:none"><img class="i3 i3-btn" src="icons/compare.webp" alt=""> Solishtirish <b id="cmpFabCount">0</b></button>
     <div class="section-head"><div class="section-title">Mahsulotlar</div><div class="see-all" id="noResultsMsg" style="display:none;color:var(--text2)">Topilmadi</div><button class="sort-pill" id="sortPill" onclick="openFilterSheet()"><i class="ti ti-arrows-sort"></i> <span id="sortPillText">Tavsiya</span></button></div>
     <div class="products-grid" id="productsGrid"></div>
   </div>
@@ -4803,7 +4907,7 @@ input, textarea, select, button { font-family: inherit; }
       <div class="pd-rating pd-anim" style="--d:3">
         <span class="pd-stars" id="detailStars"></span>
         <span class="pd-rating-val" id="detailRatingVal">4.9</span>
-        <span class="pd-reviews" id="detailReviews">(248 sharh)</span>
+        <span class="pd-reviews" data-feat="reviews" id="detailReviews">(248 sharh)</span>
       </div>
 
       <div class="pd-price-card pd-anim" style="--d:4">
@@ -4834,7 +4938,7 @@ input, textarea, select, button { font-family: inherit; }
         <i class="ti ti-chevron-right"></i>
       </button>
 
-      <button class="pd-cmp-btn pd-anim" style="--d:6" id="pdCmpBtn" onclick="toggleCompare(currentDetailId)"><img class="i3 i3-btn" src="icons/compare.webp" alt=""> <span>Solishtirishga qo'shish</span></button>
+      <button class="pd-cmp-btn pd-anim" data-feat="compare" style="--d:6" id="pdCmpBtn" onclick="toggleCompare(currentDetailId)"><img class="i3 i3-btn" src="icons/compare.webp" alt=""> <span>Solishtirishga qo'shish</span></button>
 
       <div class="pd-section pd-anim" style="--d:6" id="pdDescSection">
         <div class="pd-section-title">Tavsif</div>
@@ -4847,7 +4951,7 @@ input, textarea, select, button { font-family: inherit; }
         <div class="pd-specs" id="detailSpecs"></div>
       </div>
 
-      <div class="pd-section pd-anim" style="--d:8;display:none" id="pdReviewsSection">
+      <div class="pd-section pd-anim" data-feat="reviews" style="--d:8;display:none" id="pdReviewsSection">
         <div class="pd-section-title">Mijozlar fikri <span class="pd-rev-summary" id="pdRevSummary"></span></div>
         <div class="pd-revs" id="pdReviews"></div>
       </div>
@@ -4989,14 +5093,14 @@ input, textarea, select, button { font-family: inherit; }
         <div class="pay-card-title"><img class="i3 i3-head" src="icons/card.webp" alt="">Karta ma'lumotlari</div>
         <div class="card-visual">
           <div class="card-chip"></div>
-          <div class="card-number" id="payCardNumber"><span>9860</span><span>3501</span><span>4074</span><span>7741</span></div>
+          <div class="card-number" id="payCardNumber"><span>••••</span><span>••••</span><span>••••</span><span>••••</span></div>
           <div class="card-bottom">
-            <div><div class="card-bank">Humo Card</div><div class="card-owner" id="payCardOwner">Tojiboyev Jahongir</div></div>
+            <div><div class="card-bank">Humo Card</div><div class="card-owner" id="payCardOwner"></div></div>
             <div class="visa-logo">HUMO</div>
           </div>
         </div>
         <div class="copy-row">
-          <div><div class="copy-label">Karta raqami</div><div class="copy-value" id="payDisplayCardNum">9860 3501 4074 7741</div></div>
+          <div><div class="copy-label">Karta raqami</div><div class="copy-value" id="payDisplayCardNum">—</div></div>
           <button class="copy-btn" id="copyCardBtn" onclick="copyCard()"><i class="ti ti-copy" style="font-size:14px"></i> Nusxa</button>
         </div>
 
@@ -5070,11 +5174,14 @@ input, textarea, select, button { font-family: inherit; }
       <button class="admin-tab" onclick="switchAdminTab(this,'adminStats')">
         <div class="tab-icon"><i class="ti ti-chart-bar" style="font-size:18px"></i></div>Statistika
       </button>
-      <button class="admin-tab" onclick="switchAdminTab(this,'adminAssistant')">
+      <button class="admin-tab" data-feat="assistant" onclick="switchAdminTab(this,'adminAssistant')">
         <div class="tab-icon"><i class="ti ti-robot" style="font-size:18px"></i></div>Yordamchi<span class="as-tab-dot" id="asTabDot"></span>
       </button>
       <button class="admin-tab" onclick="switchAdminTab(this,'adminSettings')">
         <div class="tab-icon"><i class="ti ti-settings" style="font-size:18px"></i></div>Sozlamalar
+      </button>
+      <button class="admin-tab" data-feat="main" onclick="switchAdminTab(this,'adminShops')">
+        <div class="tab-icon"><i class="ti ti-building-store" style="font-size:18px"></i></div>Do'konlar
       </button>
     </div>
 
@@ -5102,7 +5209,7 @@ input, textarea, select, button { font-family: inherit; }
       <!-- PRODUCTS TAB -->
       <div id="adminProducts" style="display:none">
         <button class="add-prod-btn" onclick="openAddModal()"><i class="ti ti-plus" style="font-size:18px"></i> Yangi mahsulot qo'shish</button>
-        <div class="st-card m3-card">
+        <div class="st-card m3-card" data-feat="model3d">
           <div class="st-head"><div class="st-title">🧊 3D modellar</div><div class="st-sub" id="m3Summary"></div></div>
           <div class="m3-note" id="m3Note">3D modelni o'zingiz yuklaysiz: mahsulotni tahrirlash → "🧊 3D model (.glb)".</div>
           <div id="m3List" class="m3-list"></div>
@@ -5369,14 +5476,33 @@ input, textarea, select, button { font-family: inherit; }
       </div>
 
       <!-- SETTINGS TAB -->
+      <div id="adminShops" style="display:none" data-feat="main">
+        <div class="settings-section card-purple" style="margin-bottom:12px">
+          <div class="settings-section-title">💰 TARIF NARXLARI (oyiga, so'm)</div>
+          <div class="form-group"><label class="form-label">Start</label><input class="form-input" id="ppStart" inputmode="numeric"></div>
+          <div class="form-group"><label class="form-label">Ideal</label><input class="form-input" id="ppIdeal" inputmode="numeric"></div>
+          <div class="form-group" style="margin-bottom:0"><label class="form-label">Professional</label><input class="form-input" id="ppPro" inputmode="numeric"></div>
+          <button class="settings-save-btn btn-purple" id="ppSaveBtn" onclick="savePlatformPrices()"><i class="ti ti-device-floppy"></i> Narxlarni saqlash</button>
+        </div>
+        <div class="fs-label">Kutilayotgan obuna to'lovlari</div>
+        <div id="ppInvoices" style="margin-bottom:14px"></div>
+        <div class="fs-label" id="ppShopsTitle">Do'konlar</div>
+        <div id="ppShops"><div class="st-empty">Yuklanmoqda...</div></div>
+      </div>
+
       <div id="adminSettings" style="display:none">
+        <div class="settings-section card-cyan" data-tenant-only style="margin-bottom:14px">
+          <div class="settings-section-title">📦 TARIF VA KO'RINISH</div>
+          <div class="as-hint" style="margin-top:0" id="tnPlanInfo"></div>
+          <label class="ap-toggle"><input type="checkbox" id="settIntro" checked onchange="saveIntroSetting(this.checked)"><span class="ap-sw"></span><span><b>Kirish introsi</b><small>Do'kon ochilganda nomingiz bilan qisqa animatsiya</small></span></label>
+        </div>
         <div class="settings-section card-cyan" style="margin-bottom:0">
           <div class="settings-section-title">💳 KARTA MA'LUMOTLARI</div>
-          <div class="form-group"><label class="form-label">Karta raqami</label><input class="form-input" id="settCardNumber" placeholder="9860 3501 4074 7741" maxlength="19"></div>
-          <div class="form-group" style="margin-bottom:0"><label class="form-label">Karta egasi</label><input class="form-input" id="settCardOwner" placeholder="Tojiboyev Jahongir"></div>
+          <div class="form-group"><label class="form-label">Karta raqami</label><input class="form-input" id="settCardNumber" placeholder="0000 0000 0000 0000" maxlength="19"></div>
+          <div class="form-group" style="margin-bottom:0"><label class="form-label">Karta egasi</label><input class="form-input" id="settCardOwner" placeholder="Ism Familiya"></div>
           <button class="settings-save-btn btn-cyan" onclick="saveCardSettings()"><i class="ti ti-device-floppy"></i> Ma'lumotlarni saqlash</button>
         </div>
-        <div class="settings-section card-green pay-auto" style="margin-top:14px;margin-bottom:0">
+        <div class="settings-section card-green pay-auto" data-feat="autoPayment" style="margin-top:14px;margin-bottom:0">
           <div class="settings-section-title">⚡ TO'LOVNI AVTOMATIK TEKSHIRISH</div>
           <div class="pay-intro">Har bir buyurtmaga unikal summa beriladi (masalan <b>18 500 003</b>). Shu summa yozilgan bank xabari quyidagi yo'llardan biri orqali kelsa — buyurtma <b>o'zi tasdiqlanadi</b>.</div>
           <div class="pay-way"><span class="pay-num">1</span><div><b>To'lovlar kanali (asosiy usul)</b><small>Bank xabarlari tushadigan kanalni <b>Yordamchi</b> bo'limida ulang — bot va yordamchi admin shu kanalni kuzatib, to'lov tushishi bilan buyurtmani tasdiqlaydi.</small>
@@ -5394,10 +5520,10 @@ input, textarea, select, button { font-family: inherit; }
           <div class="settings-section-title">📢 TELEGRAM KANAL</div>
           <div class="form-group" style="margin-bottom:0"><label class="form-label">Kanal username (ixtiyoriy)</label><input class="form-input" id="settChannel" placeholder="@techstore_uz" maxlength="70"></div>
           <div class="as-hint">Bot /start xabarida "Kanalimizga obuna bo'ling" tugmasi chiqadi. Bo'sh qoldirsangiz tugma ko'rinmaydi.</div>
-          <label class="ap-toggle"><input type="checkbox" id="settAutoPost" checked><span class="ap-sw"></span><span><b>Yangi mahsulotlar kanalga avtomatik chiqsin</b><small>Mahsulot qo'shilgach ~1 daqiqada rasm, narx va "Sotib olish" tugmasi bilan e'lon joylanadi. Matnni AI mahsulot ma'lumotlaridan yozadi. Bot kanalda admin bo'lishi kerak.</small></span></label>
+          <label class="ap-toggle" data-feat="autopost"><input type="checkbox" id="settAutoPost" checked><span class="ap-sw"></span><span><b>Yangi mahsulotlar kanalga avtomatik chiqsin</b><small>Mahsulot qo'shilgach ~1 daqiqada rasm, narx va "Sotib olish" tugmasi bilan e'lon joylanadi. Matnni AI mahsulot ma'lumotlaridan yozadi. Bot kanalda admin bo'lishi kerak.</small></span></label>
           <button class="settings-save-btn btn-purple" onclick="saveChannelSettings()"><i class="ti ti-device-floppy"></i> Saqlash</button>
         </div>
-        <div class="settings-section card-purple" style="margin-top:14px;margin-bottom:0">
+        <div class="settings-section card-purple" data-feat="main" style="margin-top:14px;margin-bottom:0">
           <div class="settings-section-title">🎨 DO'KON STIKERLARI</div>
           <div class="as-hint" style="margin-top:0">22 ta TechStore stikeri ("Assalomu alaykum", "Chekni yuboring", "To'lov qabul qilindi" va h.k.) Telegram to'plamiga aylantiriladi — mijozlar bilan yozishmada ishlatasiz. Bot ham o'zi yuboradi: /start — "Assalomu alaykum", to'lov tasdiqlansa — "To'lov qabul qilindi", jo'natilsa — "Buyurtmangiz yo'lda", yetib kelsa — "Yetkazib berildi".</div>
           <div id="stkStatus" class="as-hint"></div>
@@ -5413,6 +5539,14 @@ input, textarea, select, button { font-family: inherit; }
       <div class="modal-handle"></div>
       <div class="fs-head"><div class="modal-title" style="margin:0"><i class="ti ti-scale" style="color:var(--accent);margin-right:8px;vertical-align:middle"></i>Solishtirish</div><button class="fs-reset" onclick="clearCompare()">Tozalash</button></div>
       <div class="cmp-wrap" id="cmpTable"></div>
+    </div>
+  </div>
+
+  <!-- DO'KON OCHISH (PLATFORMA) -->
+  <div class="modal-overlay" id="shopModal" onclick="if(event.target===this)closeModal('shopModal')">
+    <div class="modal-sheet shop-sheet">
+      <div class="modal-handle"></div>
+      <div id="shopModalBody"></div>
     </div>
   </div>
 
@@ -5490,7 +5624,7 @@ input, textarea, select, button { font-family: inherit; }
     <div class="modal-sheet">
       <div class="modal-handle"></div>
       <div class="modal-title" id="addModalTitle"><i class="ti ti-circle-plus" style="color:var(--accent);margin-right:8px;font-size:22px;vertical-align:middle"></i>Yangi mahsulot</div>
-      <div class="ai-fill" id="aiFillBox">
+      <div class="ai-fill" data-feat="ai" id="aiFillBox">
         <div class="ai-fill-head"><span class="ai-fill-badge">✨ AI</span><div><b>Avtomatik to'ldirish</b><small>Rasm yuklang va/yoki kanal postini qo'ying — qolganini AI to'ldiradi</small></div></div>
         <textarea class="form-input" id="aiFillText" rows="3" placeholder="Masalan: Asus Tuf Dash F15, i5-12450H, RTX 3050 4GB, 8GB DDR5, 512GB NVMe, 165Hz. Narxi 6.000.000"></textarea>
         <div class="ai-fill-row">
@@ -5548,7 +5682,7 @@ input, textarea, select, button { font-family: inherit; }
         </div>
         <input type="file" id="prodImgInput" accept="image/*" multiple style="display:none" onchange="addProductImages(this)">
       </div>
-      <div class="form-group">
+      <div class="form-group" data-feat="model3d">
         <label class="form-label"><i class="ti ti-cube" style="color:var(--accent);margin-right:6px"></i>3D model (.glb, ixtiyoriy)</label>
         <div class="glb-pick" id="addGlbPick" onclick="document.getElementById('addGlbInput').click()">
           <span class="glb-ico">🧊</span><div><b id="addGlbName">Tayyor 3D modelni yuklash</b><small>Meshy, Tripo, Hunyuan3D va h.k. dan olingan .glb fayl (40 MB gacha). Yuklasangiz — avtomatik yasalgan o'rniga shu ko'rsatiladi.</small></div>
@@ -5558,7 +5692,7 @@ input, textarea, select, button { font-family: inherit; }
       </div>
       <div class="form-group"><label class="form-label"><i class="ti ti-discount-2" style="color:var(--accent);margin-right:6px"></i>Chegirma (%)</label><input class="form-input" type="number" placeholder="0" id="prodDiscount" min="0" max="99"></div>
       <div class="form-group"><label class="form-label"><i class="ti ti-clock" style="color:var(--accent);margin-right:6px"></i>Chegirma tugash vaqti (ixtiyoriy)</label><input class="form-input" type="datetime-local" id="prodDiscUntil"></div>
-      <div class="form-group"><label class="form-label"><i class="ti ti-category" style="color:var(--accent);margin-right:6px"></i>Variantlar (ixtiyoriy)</label><textarea class="form-input as-textarea" id="prodVariants" rows="3" placeholder="Har qatorda: nomi | narx | soni&#10;256GB Qora | 18500000 | 3&#10;512GB Oq | 21000000 | 1"></textarea><div class="as-hint">Rang yoki xotira hajmi bo'yicha. Soni bo'sh — cheklanmagan.</div></div>
+      <div class="form-group" data-feat="variants"><label class="form-label"><i class="ti ti-category" style="color:var(--accent);margin-right:6px"></i>Variantlar (ixtiyoriy)</label><textarea class="form-input as-textarea" id="prodVariants" rows="3" placeholder="Har qatorda: nomi | narx | soni&#10;256GB Qora | 18500000 | 3&#10;512GB Oq | 21000000 | 1"></textarea><div class="as-hint">Rang yoki xotira hajmi bo'yicha. Soni bo'sh — cheklanmagan.</div></div>
       <div class="modal-actions">
         <button class="btn-cancel" onclick="closeAddModal()">Bekor</button>
         <button class="btn-save" id="saveProductBtn" onclick="saveProduct()">Saqlash</button>
@@ -5632,6 +5766,14 @@ input, textarea, select, button { font-family: inherit; }
           </div>
           <i class="ti ti-chevron-right" style="color:rgba(255,255,255,0.2);font-size:16px"></i>
         </div>
+        <div class="profile-menu-item" data-feat="main" onclick="openShopModal()">
+          <div class="profile-menu-icon i3-box"><span style="font-size:20px;line-height:1">🏪</span></div>
+          <div style="flex:1">
+            <div class="profile-menu-label" id="shopMenuLabel">Do'kon ochish</div>
+            <div style="font-size:11px;color:var(--text2);margin-top:2px" id="shopMenuSub">O'z Telegram do'koningiz — 7 kun bepul</div>
+          </div>
+          <i class="ti ti-chevron-right" style="color:rgba(255,255,255,0.2);font-size:16px"></i>
+        </div>
         <div class="profile-menu-item" onclick="openReferral()">
           <div class="profile-menu-icon i3-box"><img class="i3 i3-menu" src="icons/gift.webp" alt=""></div>
           <div style="flex:1">
@@ -5640,7 +5782,7 @@ input, textarea, select, button { font-family: inherit; }
           </div>
           <i class="ti ti-chevron-right" style="color:rgba(255,255,255,0.2);font-size:16px"></i>
         </div>
-        <div class="profile-menu-item" onclick="toggleLang()">
+        <div class="profile-menu-item" data-feat="ru" onclick="toggleLang()">
           <div class="profile-menu-icon i3-box"><img class="i3 i3-menu" src="icons/globe.webp" alt=""></div>
           <div style="flex:1">
             <div class="profile-menu-label">Til / Язык</div>
@@ -5781,7 +5923,7 @@ input, textarea, select, button { font-family: inherit; }
       </div>
       <div class="form-group"><label class="form-label"><i class="ti ti-package" style="color:var(--accent);margin-right:6px"></i>Omborda (dona)</label><input class="form-input" type="number" min="0" placeholder="bo'sh — cheklanmagan" id="editStock"></div>
       <div class="form-group"><label class="form-label"><i class="ti ti-clock" style="color:var(--accent);margin-right:6px"></i>Chegirma tugash vaqti (ixtiyoriy)</label><input class="form-input" type="datetime-local" id="editDiscUntil"></div>
-      <div class="form-group"><label class="form-label"><i class="ti ti-category" style="color:var(--accent);margin-right:6px"></i>Variantlar (ixtiyoriy)</label><textarea class="form-input as-textarea" id="editVariants" rows="3" placeholder="Har qatorda: nomi | narx | soni&#10;256GB Qora | 18500000 | 3"></textarea><div class="as-hint">Bo'sh qoldirsangiz variantlar o'chiriladi.</div></div>
+      <div class="form-group" data-feat="variants"><label class="form-label"><i class="ti ti-category" style="color:var(--accent);margin-right:6px"></i>Variantlar (ixtiyoriy)</label><textarea class="form-input as-textarea" id="editVariants" rows="3" placeholder="Har qatorda: nomi | narx | soni&#10;256GB Qora | 18500000 | 3"></textarea><div class="as-hint">Bo'sh qoldirsangiz variantlar o'chiriladi.</div></div>
       <div class="form-group"><label class="form-label"><i class="ti ti-file-description" style="color:var(--accent);margin-right:6px"></i>Tavsif</label><input class="form-input" id="editDesc"></div>
       <div class="form-group">
         <label class="form-label"><i class="ti ti-photo" style="color:var(--accent);margin-right:6px"></i>Rasmlar (max 5 ta)</label>
@@ -5794,7 +5936,7 @@ input, textarea, select, button { font-family: inherit; }
         </div>
         <input type="file" id="editImgInput" accept="image/*" multiple style="display:none" onchange="addEditImages(this)">
       </div>
-      <div class="form-group">
+      <div class="form-group" data-feat="model3d">
         <label class="form-label"><i class="ti ti-cube" style="color:var(--accent);margin-right:6px"></i>3D model (.glb, ixtiyoriy)</label>
         <div class="glb-pick" id="editGlbPick" onclick="document.getElementById('editGlbInput').click()">
           <span class="glb-ico">🧊</span><div><b id="editGlbName">Tayyor 3D modelni yuklash</b><small>Meshy, Tripo, Hunyuan3D va h.k. dan olingan .glb fayl (40 MB gacha). Yuklasangiz — avtomatik yasalgan o'rniga shu ko'rsatiladi.</small></div>
@@ -6169,6 +6311,273 @@ function renderSkeletonGrid() {
   </div>`).join('');
 }
 
+// ===== PLATFORMA: DO'KON OCHISH VA OBUNA =====
+const SP_FEATS = {
+  start: ["Telegram Mini App do'kon: katalog, savat, buyurtma", 'Admin panel va bot xabarlari', "Kartaga to'lov (admin qo'lda tasdiqlaydi)", "BTS orqali jo'natish va chek", '50 tagacha mahsulot'],
+  ideal: ["Start'dagi hammasi", 'Cheksiz mahsulot', "To'lovni avtomatik tekshirish (SMS / kanal)", 'Variantlar (rang, xotira), sharhlar, solishtirish', 'Savat eslatmasi, narx tushganda xabar', 'BTS kuzatuvi, rus tili, kunlik hisobot'],
+  pro: ["Ideal'dagi hammasi", 'AI yordamchi — xaridorlar bilan yozishadi', '3D model, AI bilan mahsulotni to\'ldirish', 'Kanalga avtomatik post', 'Birinchi navbatda yordam'],
+};
+let spInfo = null, spPlan = 'ideal', spMonths = 1;
+const spSom = n => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
+const spDate = ts => ts ? new Date(ts).toLocaleDateString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
+function spHeaders(json) {
+  const h = { 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' };
+  if (json) h['Content-Type'] = 'application/json';
+  return h;
+}
+function spOpenLink(url) {
+  if (!url) return;
+  if (/^https:\/\/t\.me\//.test(url) && tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+}
+async function openShopModal() {
+  const body = document.getElementById('shopModalBody');
+  body.innerHTML = '<div class="st-empty" style="padding:30px 0">Yuklanmoqda...</div>';
+  openModal('shopModal');
+  try {
+    const [info, my] = await Promise.all([
+      fetch('/api/platform/info').then(r => r.json()),
+      fetch('/api/platform/my', { headers: spHeaders() }).then(r => r.ok ? r.json() : { shops: [] }),
+    ]);
+    spInfo = info;
+    if (my.shops && my.shops.length) renderMyShop(my.shops[0]); else renderShopForm();
+  } catch (e) {
+    body.innerHTML = `<div class="st-empty" style="padding:30px 0">Yuklab bo'lmadi. Internetni tekshirib, qayta oching.</div>`;
+  }
+}
+function spPlanCards(selected, onPick) {
+  return `<div class="sp-plans">${spInfo.plans.map(p => `<div class="sp-plan${p.id === selected ? ' on' : ''}" onclick="${onPick}('${p.id}')">
+      ${p.id === 'ideal' ? '<span class="sp-tag">Tavsiya</span>' : ''}
+      <div class="sp-plan-top"><b>${escText(p.name)}</b><span>${spSom(p.price)} <small>so'm/oy</small></span></div>
+      <ul>${(SP_FEATS[p.id] || []).map(f => `<li>${escText(f)}</li>`).join('')}</ul>
+    </div>`).join('')}</div>`;
+}
+function spPickPlan(id) {
+  spPlan = id;
+  document.querySelectorAll('#shopModalBody .sp-plan').forEach((el, i) => el.classList.toggle('on', spInfo.plans[i].id === id));
+}
+function renderShopForm() {
+  const u = tg?.initDataUnsafe?.user || {};
+  const body = document.getElementById('shopModalBody');
+  body.innerHTML = `
+    <div class="sp-hero"><div class="sp-ico">🏪</div><h3>O'z do'koningizni oching</h3>
+      <p>Telegram'da xuddi shunday do'kon: o'z botingiz, mahsulotlaringiz va admin paneli bilan.<br><b>${spInfo.trialDays} kun bepul</b>, keyin tanlagan tarifingiz bo'yicha oylik to'lov.</p></div>
+    <div class="fs-label">1. Tarifni tanlang</div>
+    ${spPlanCards(spPlan, 'spPickPlan')}
+    <div class="fs-label">2. Do'kon ma'lumotlari</div>
+    <div class="form-group"><label class="form-label">Do'kon nomi</label><input class="form-input" id="spName" maxlength="40" placeholder="Masalan: Mobile Plus"></div>
+    <div class="form-group"><label class="form-label">Qisqacha tavsif (ixtiyoriy)</label><input class="form-input" id="spDesc" maxlength="120" placeholder="Masalan: original telefonlar va aksessuarlar"></div>
+    <div class="fs-label">3. Telegram bot</div>
+    <div class="sp-steps">1) <b>@BotFather</b>'ni oching → <b>/newbot</b><br>2) Bot nomini va username'ini yozing (oxiri <b>bot</b> bilan tugasin)<br>3) BotFather bergan <b>tokenni</b> nusxalab, pastga qo'ying
+      <button class="ot-btn" style="width:100%;margin-top:8px" onclick="spOpenLink('https://t.me/BotFather')"><i class="ti ti-brand-telegram"></i> @BotFather'ni ochish</button></div>
+    <div class="form-group"><label class="form-label">Bot tokeni</label><input class="form-input" id="spToken" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="1234567890:AAH..."></div>
+    <div class="fs-label">4. To'lov qabul qilinadigan karta</div>
+    <div class="form-group"><label class="form-label">Karta raqami</label><input class="form-input" id="spCard" inputmode="numeric" maxlength="19" placeholder="0000 0000 0000 0000" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,16).replace(/(\\d{4})(?=\\d)/g,'$1 ')"></div>
+    <div class="form-group"><label class="form-label">Karta egasi</label><input class="form-input" id="spCardOwner" maxlength="60" placeholder="Ism Familiya"></div>
+    <div class="form-group"><label class="form-label">Mijozlar yozadigan Telegram (ixtiyoriy)</label><input class="form-input" id="spContact" maxlength="33" placeholder="@username" value="${u.username ? '@' + escText(u.username) : ''}"></div>
+    <div class="sp-note">Do'kon admini — siz (Telegram ID ${escText(u.id || '')}). Yetkazib berish hozircha BTS pochta orqali, ilovada mijozga bepul ko'rsatiladi. Kategoriyalar elektronika va gadjetlarga moslashtirilgan.</div>
+    <button class="btn-approve" id="spSubmit" style="width:100%;height:50px" onclick="submitShop()"><i class="ti ti-building-store"></i> Do'konni ochish — ${spInfo.trialDays} kun bepul</button>`;
+}
+async function submitShop() {
+  const v = id => (document.getElementById(id)?.value || '').trim();
+  const data = { plan: spPlan, name: v('spName'), desc: v('spDesc'), botToken: v('spToken'), cardNumber: v('spCard'), cardOwner: v('spCardOwner'), contact: v('spContact') };
+  if (data.name.length < 2) return showToast("Do'kon nomini yozing", '⚠️', 'var(--orange)');
+  if (!/^\d{6,12}:[A-Za-z0-9_-]{30,}$/.test(data.botToken)) return showToast("Bot tokenini to'liq nusxalab qo'ying", '⚠️', 'var(--orange)');
+  if (data.cardNumber.replace(/\D/g, '').length !== 16) return showToast('Karta raqami 16 ta raqam', '⚠️', 'var(--orange)');
+  if (data.cardOwner.length < 3) return showToast('Karta egasining ismini yozing', '⚠️', 'var(--orange)');
+  setBtnLoading('spSubmit', true, 'Ochilmoqda...');
+  try {
+    const res = await fetch('/api/platform/shops', { method: 'POST', headers: spHeaders(true), body: JSON.stringify(data) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Xatolik');
+    tg?.HapticFeedback?.notificationOccurred('success');
+    const sh = d.shop;
+    document.getElementById('shopModalBody').innerHTML = `
+      <div class="sp-hero"><div class="sp-ico">🎉</div><h3>${escText(sh.name)} ochildi!</h3>
+        <p>${spInfo.trialDays} kun bepul ishlaydi (${spDate(sh.trialEndsAt)} gacha).</p></div>
+      <div class="sp-steps"><b>Keyingi qadamlar:</b><br>1) @${escText(sh.botUsername)} botini oching va <b>/start</b> bosing<br>2) <b>/admin</b> — admin panel: mahsulotlaringizni qo'shing<br>3) Bot havolasini mijozlaringizga ulashing</div>
+      <div class="sp-btns">
+        <button class="btn-approve" style="height:48px" onclick="spOpenLink('${escText(sh.botLink)}')"><i class="ti ti-brand-telegram"></i> Botni ochish</button>
+        <button class="ot-btn" style="height:44px" onclick="copyText('${escText(sh.botLink)}')"><i class="ti ti-copy"></i> Havolani nusxalash</button>
+      </div>`;
+    updateShopMenu(sh);
+  } catch (e) {
+    showToast(e.message, '✗', 'var(--red)');
+  } finally {
+    setBtnLoading('spSubmit', false);
+  }
+}
+const SP_STATUS = { trial: 'Bepul sinov', active: 'Faol', expired: 'Muddati tugagan', suspended: "To'xtatilgan" };
+function renderMyShop(sh) {
+  const body = document.getElementById('shopModalBody');
+  const letter = (String(sh.name).match(/[\p{L}\p{N}]/u) || ['🏪'])[0].toUpperCase();
+  const inv = sh.pendingInvoice;
+  body.innerHTML = `
+    <div class="sp-card">
+      <div class="sp-card-top"><div class="sp-logo">${escText(letter)}</div><div><b>${escText(sh.name)}</b><small>@${escText(sh.botUsername)}</small><br><span class="sp-badge ${sh.status}">${SP_STATUS[sh.status] || sh.status}</span></div></div>
+      <div class="sp-rows">
+        <div class="sp-row"><span>Tarif</span><b>${escText(sh.planName)}</b></div>
+        <div class="sp-row"><span>${sh.status === 'expired' ? 'Tugagan sana' : 'Amal qiladi'}</span><b>${spDate(sh.expiresAt)}${sh.status !== 'expired' && sh.status !== 'suspended' ? ` · ${sh.daysLeft} kun` : ''}</b></div>
+      </div>
+      <div class="sp-btns">
+        <button class="btn-approve" style="height:46px" onclick="spOpenLink('${escText(sh.botLink)}')"><i class="ti ti-brand-telegram"></i> Do'konni ochish</button>
+        <button class="ot-btn" style="height:42px" onclick="copyText('${escText(sh.botLink)}')"><i class="ti ti-copy"></i> Havolani nusxalash</button>
+      </div>
+    </div>
+    ${sh.status === 'suspended' ? `<div class="sp-note">Do'kon platforma tomonidan to'xtatilgan. Savollar bo'lsa, admin bilan bog'laning.</div>` : `
+    <div id="spPayBox">${inv ? spInvoiceHtml(inv) : `
+      <div class="fs-label">Obunani to'lash</div>
+      ${spPlanCards(spPlan = sh.plan, 'spPickPlan')}
+      <div class="fs-label">Necha oyga</div>
+      <div class="sp-chips">${spInfo.months.map(m => `<button class="sp-chip${m === spMonths ? ' on' : ''}" onclick="spMonths=${m};this.parentNode.querySelectorAll('.sp-chip').forEach(c=>c.classList.toggle('on',c===this))">${m} oy</button>`).join('')}</div>
+      <button class="btn-approve" id="spInvBtn" style="width:100%;height:48px" onclick="startInvoice('${escText(sh.id)}')"><i class="ti ti-credit-card"></i> To'lovga o'tish</button>`}</div>`}`;
+}
+function spInvoiceHtml(inv) {
+  const card = inv.card || {};
+  return `<div class="fs-label">To'lov: ${escText(inv.planName)} · ${inv.months} oy</div>
+    <div class="sp-pay">
+      <div style="font-size:12px;color:var(--text2)">Aynan shu summani o'tkazing</div>
+      <div class="sp-sum" onclick="copyText('${Math.round(inv.amount)}')">${spSom(inv.amount)} so'm</div>
+      <div style="font-size:12px;color:var(--text2);margin-top:8px">Karta</div>
+      <div class="sp-cardno" onclick="copyText('${escText(String(card.number || '').replace(/\s/g, ''))}')">${escText(card.number || '—')}</div>
+      <div style="font-size:12px;color:var(--text2)">${escText(card.owner || '')}</div>
+    </div>
+    <div class="sp-note">Summa oxiridagi raqamlar sizning to'lovingizni avtomatik aniqlash uchun. Aynan shu summani o'tkazsangiz, obuna o'zi uzaytiriladi va botga xabar keladi. Summa bosilsa — nusxalanadi.</div>`;
+}
+async function startInvoice(shopId) {
+  setBtnLoading('spInvBtn', true, 'Tayyorlanmoqda...');
+  try {
+    const res = await fetch(`/api/platform/my/${encodeURIComponent(shopId)}/invoice`, { method: 'POST', headers: spHeaders(true), body: JSON.stringify({ plan: spPlan, months: spMonths }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Xatolik');
+    document.getElementById('spPayBox').innerHTML = spInvoiceHtml(d.invoice);
+  } catch (e) {
+    showToast(e.message, '✗', 'var(--red)');
+    setBtnLoading('spInvBtn', false);
+  }
+}
+function updateShopMenu(sh) {
+  const l = document.getElementById('shopMenuLabel'), s = document.getElementById('shopMenuSub');
+  if (!l || !s || !sh) return;
+  l.textContent = "Mening do'konim";
+  s.textContent = `${sh.name} · ${SP_STATUS[sh.status] || sh.status}${sh.status === 'trial' || sh.status === 'active' ? ` · ${sh.daysLeft} kun` : ''}`;
+}
+async function refreshShopMenu() {
+  if (window.SHOP_INFO || !window.Telegram?.WebApp?.initData) return;
+  try {
+    const r = await fetch('/api/platform/my', { headers: spHeaders() });
+    if (r.ok) { const d = await r.json(); if (d.shops && d.shops[0]) updateShopMenu(d.shops[0]); }
+  } catch (e) {}
+}
+
+// Platformadagi do'kon admini: tarif ma'lumoti va intro sozlamasi
+function renderTenantPlanInfo() {
+  const si = window.SHOP_INFO, el = document.getElementById('tnPlanInfo');
+  if (!si || !el) return;
+  el.innerHTML = `Tarif: <b>${escText(si.planName || si.plan)}</b>${si.productLimit ? ` · ${si.productLimit} tagacha mahsulot` : ''}.<br>Tarifni o'zgartirish yoki obunani to'lash: ${si.platformBot ? `<b>@${escText(si.platformBot)}</b> → Mini App →` : 'asosiy botdagi Mini App →'} Profil → Mening do'konim.`;
+  const it = document.getElementById('settIntro'); if (it) it.checked = si.intro !== false;
+}
+async function saveIntroSetting(on) {
+  try {
+    const res = await fetch('/api/admin/settings', { method: 'POST', headers: spHeaders(true), body: JSON.stringify({ shop: { intro: !!on } }) });
+    if (!res.ok) throw new Error();
+    if (window.SHOP_INFO) window.SHOP_INFO.intro = !!on;
+    showToast(on ? 'Intro yoqildi' : "Intro o'chirildi", '✓', 'var(--green)');
+  } catch (e) { showToast("Saqlab bo'lmadi", '✗', 'var(--red)'); }
+}
+
+// Bosh admin: platformadagi do'konlar
+let ppData = null;
+async function loadPlatformAdmin() {
+  const box = document.getElementById('ppShops');
+  try {
+    const r = await fetch('/api/admin/platform', { headers: spHeaders() });
+    if (!r.ok) throw new Error();
+    ppData = await r.json();
+    renderPlatformAdmin();
+  } catch (e) { box.innerHTML = `<div class="st-empty">Yuklab bo'lmadi</div>`; }
+}
+function renderPlatformAdmin() {
+  const d = ppData; if (!d) return;
+  const set = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = spSom(v); };
+  set('ppStart', d.prices.start); set('ppIdeal', d.prices.ideal); set('ppPro', d.prices.pro);
+  document.getElementById('ppInvoices').innerHTML = d.invoices.length ? d.invoices.map(i => `<div class="sp-adm-shop">
+      <div class="sp-row"><span>${escText(i.shopName)}</span><b>${spSom(i.amount)} so'm</b></div>
+      <div class="sp-row"><span>${escText(i.planName)} · ${i.months} oy</span><span>${spDate(i.createdAt)}</span></div>
+      <div class="sp-adm-act"><button onclick="ppInvoice('${i.id}','confirm')">✅ To'landi</button><button onclick="ppInvoice('${i.id}','reject')">✕ Bekor</button></div>
+    </div>`).join('') : `<div class="st-empty">Kutilayotgan to'lov yo'q</div>`;
+  document.getElementById('ppShopsTitle').textContent = `Do'konlar (${d.shops.length} / ${d.max})`;
+  document.getElementById('ppShops').innerHTML = d.shops.length ? d.shops.map(s => `<div class="sp-adm-shop">
+      <div class="sp-card-top"><div class="sp-logo" style="width:40px;height:40px;font-size:18px">${escText((String(s.name).match(/[\p{L}\p{N}]/u) || ['🏪'])[0].toUpperCase())}</div>
+        <div style="min-width:0"><b>${escText(s.name)}</b><small>@${escText(s.botUsername || '')} · ${s.running ? '🟢 ishlayapti' : '⚪ to\'xtagan'}</small><br><span class="sp-badge ${s.status}">${SP_STATUS[s.status] || s.status}</span></div></div>
+      <div class="sp-rows">
+        <div class="sp-row"><span>Egasi</span><b>${escText(s.ownerName || s.ownerId)}${s.ownerUsername ? ` (@${escText(s.ownerUsername)})` : ''}</b></div>
+        <div class="sp-row"><span>Muddat</span><b>${spDate(s.expiresAt)} · ${s.daysLeft} kun</b></div>
+        ${s.lastError ? `<div class="sp-row"><span>Xato</span><b style="color:var(--red)">${escText(s.lastError)}</b></div>` : ''}
+      </div>
+      <div class="sp-adm-act">
+        <select onchange="ppShop('${s.id}','plan',{plan:this.value})">${['start', 'ideal', 'pro'].map(p => `<option value="${p}"${p === s.plan ? ' selected' : ''}>${p === 'pro' ? 'Professional' : p === 'ideal' ? 'Ideal' : 'Start'}</option>`).join('')}</select>
+        <button onclick="ppShop('${s.id}','extend',{days:30})">+30 kun</button>
+        ${s.status === 'suspended' ? `<button onclick="ppShop('${s.id}','resume')">▶ Davom ettirish</button>` : `<button onclick="ppShop('${s.id}','suspend')">⏸ To'xtatish</button>`}
+        <button onclick="ppShop('${s.id}','restart')">↻ Qayta ishga tushirish</button>
+        <button onclick="spOpenLink('${escText(s.botLink || '')}')">Bot</button>
+        <button onclick="ppDelete('${s.id}')" style="color:var(--red)">O'chirish</button>
+      </div>
+    </div>`).join('') : `<div class="st-empty">Hali do'kon ochilmagan</div>`;
+}
+async function ppShop(id, action, body) {
+  try {
+    const r = await fetch(`/api/admin/platform/shops/${encodeURIComponent(id)}/${action}`, { method: 'POST', headers: spHeaders(true), body: JSON.stringify(body || {}) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Xatolik');
+    showToast('Bajarildi', '✓', 'var(--green)');
+    loadPlatformAdmin();
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); }
+}
+async function ppDelete(id) {
+  if (!(await confirmAsync("Do'kon o'chirilsinmi? Bot to'xtaydi va do'kon ro'yxatdan chiqariladi."))) return;
+  const wipe = await confirmAsync("Do'konning barcha ma'lumotlari (mahsulot, buyurtma) ham butunlay o'chirilsinmi? Bu qaytarib bo'lmaydi.");
+  ppShop(id, 'delete', { wipe });
+}
+async function ppInvoice(iid, action) {
+  try {
+    const r = await fetch(`/api/admin/platform/invoices/${encodeURIComponent(iid)}/${action}`, { method: 'POST', headers: spHeaders(true) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Xatolik');
+    showToast(action === 'confirm' ? 'Obuna uzaytirildi' : 'Bekor qilindi', '✓', 'var(--green)');
+    loadPlatformAdmin();
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); }
+}
+async function savePlatformPrices() {
+  const num = id => Number((document.getElementById(id).value || '').replace(/\D/g, ''));
+  setBtnLoading('ppSaveBtn', true, 'Saqlanmoqda...');
+  try {
+    const r = await fetch('/api/admin/platform/prices', { method: 'POST', headers: spHeaders(true), body: JSON.stringify({ start: num('ppStart'), ideal: num('ppIdeal'), pro: num('ppPro') }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Xatolik');
+    showToast('Narxlar saqlandi', '✓', 'var(--green)');
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); } finally { setBtnLoading('ppSaveBtn', false); }
+}
+
+// ===== PLATFORMADAGI DO'KON: NOM VA KONTAKT =====
+function shopName() { return (window.SHOP_INFO && window.SHOP_INFO.name) || 'TechStore'; }
+function shopContactLink() {
+  const si = window.SHOP_INFO;
+  if (!si) return 'https://t.me/Jahongir_1220';
+  return si.contact ? `https://t.me/${si.contact}` : (window.BOT_LINK || '');
+}
+function applyShopBranding() {
+  const si = window.SHOP_INFO;
+  if (!si) return;
+  document.querySelectorAll('.wm').forEach(w => { w.innerHTML = `<span class="wm1">${escText(si.name)}</span>`; });
+  document.querySelectorAll('.logo-mark, .dk-logo-mark').forEach(i => { i.style.display = 'none'; });
+  document.querySelectorAll('.dk-brand').forEach(b => { b.title = si.name; });
+  const rb = document.querySelector('.ref-banner-txt span');
+  if (rb) rb.textContent = `${si.name}'ni tavsiya qiling — do'stlaringiz ham qulay xarid qilsin`;
+  const cn = document.getElementById('adminContactName'); if (cn) cn.textContent = si.name;
+  const ch = document.getElementById('adminContactHandle'); if (ch) ch.textContent = si.contact ? '@' + si.contact : '';
+  if (!CARD_NUMBER) updatePaymentCard();
+}
+
 async function loadPublicSettingsFromServer() {
   try {
     const res = await fetch('/api/public-settings');
@@ -6225,8 +6634,9 @@ async function loadAdminSettingsFromServer() {
 
 // ===== SETTINGS =====
 let ADMIN_PASSWORD = 'admin2024';
-let CARD_NUMBER    = '9860 3501 4074 7741';
-let CARD_OWNER     = 'Tojiboyev Jahongir';
+// Platformadagi do'konda karta faqat serverdan keladi (asosiy do'kon kartasi hech qachon ko'rinmasin)
+let CARD_NUMBER    = window.SHOP_INFO ? '' : '9860 3501 4074 7741';
+let CARD_OWNER     = window.SHOP_INFO ? '' : 'Tojiboyev Jahongir';
 let BOT_TOKEN      = '';
 
 // ===== NOYOB SUMMA TIZIMI =====
@@ -6265,6 +6675,7 @@ async function postToChannel(pid, btn) {
   finally { btn && btn.classList.remove('btn-loading'); }
 }
 async function loadStickerStatus() {
+  if (!shopHas('main')) return;
   try {
     const r = await fetch('/api/admin/stickers', { headers: { 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' } });
     const d = await r.json(); const el = document.getElementById('stkStatus'); if (!el) return;
@@ -6398,6 +6809,7 @@ async function resetToDefaultProducts() {
 }
 
 async function loadPaymentHookInfo() {
+  if (!shopHas('autoPayment')) return;
   try {
     const res = await fetch('/api/admin/payment-hook', { headers: { 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' } });
     if (!res.ok) throw new Error();
@@ -6492,7 +6904,7 @@ function unlockAdminPanel() {
 }
 
 function updatePaymentCard() {
-  const parts = CARD_NUMBER.replace(/\s/g,'').match(/.{1,4}/g) || ['9860','3501','4074','7741'];
+  const parts = CARD_NUMBER.replace(/\s/g,'').match(/.{1,4}/g) || ['••••','••••','••••','••••'];
   const cardNumEl = document.getElementById('payCardNumber');
   if(cardNumEl) cardNumEl.innerHTML = parts.map(p=>`<span>${p}</span>`).join('');
   const cardOwnerEl = document.getElementById('payCardOwner');
@@ -7127,7 +7539,7 @@ function showPerkInfo(kind) {
 function askAboutProduct() {
   const p = products.find(x => x.id === currentDetailId);
   const text = p ? `Salom! "${p.name}" (${formatPrice(p.price)}) haqida savolim bor.` : 'Salom! Savolim bor.';
-  let link = ASSISTANT_CONTACT ? ASSISTANT_CONTACT.link : 'https://t.me/Jahongir_1220';
+  let link = ASSISTANT_CONTACT ? ASSISTANT_CONTACT.link : shopContactLink();
   link += (link.includes('?') ? '&' : '?') + 'text=' + encodeURIComponent(text);
   if (tg && tg.openTelegramLink) tg.openTelegramLink(link);
   else window.open(link, '_blank');
@@ -7255,7 +7667,7 @@ async function shareProduct() {
     } catch (e) { /* oddiy ulashishga o'tamiz */ }
     finally { btn && btn.classList.remove('loading'); }
   }
-  const text = `${p.name} — ${formatPrice(p.price)}${p.discount > 0 ? ` (-${p.discount}%)` : ''}\nTechStore'da 🛍️`;
+  const text = `${p.name} — ${formatPrice(p.price)}${p.discount > 0 ? ` (-${p.discount}%)` : ''}\n${shopName()}'da 🛍️`;
   const link = window.BOT_LINK ? `${window.BOT_LINK}?start=p_${p.id}` : location.origin;
   const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
   if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
@@ -7684,6 +8096,14 @@ function removeFromCart(key) {
 
 // ===== ADDRESS & PAYMENT =====
 async function proceedToPayment() {
+  // Karta ma'lumoti hali kelmagan bo'lsa — to'lov sahifasini ochmaymiz (noto'g'ri kartaga pul ketmasin)
+  if (!CARD_NUMBER || CARD_NUMBER.replace(/\D/g, '').length < 16) {
+    await loadPublicSettingsFromServer();
+    if (!CARD_NUMBER || CARD_NUMBER.replace(/\D/g, '').length < 16) {
+      showToast("Do'kon kartasi sozlanmagan — admin bilan bog'laning", '⚠️', 'var(--orange)');
+      return;
+    }
+  }
   const city     = document.getElementById('addrCity').value;
   const district = document.getElementById('addrDistrict').value.trim();
   const street   = document.getElementById('addrStreet').value.trim();
@@ -7840,7 +8260,7 @@ function openAdminContact() {
 }
 
 function openTelegramAdmin() {
-  const link = ASSISTANT_CONTACT ? ASSISTANT_CONTACT.link : 'https://t.me/Jahongir_1220';
+  const link = ASSISTANT_CONTACT ? ASSISTANT_CONTACT.link : shopContactLink();
   if (tg && tg.openTelegramLink) tg.openTelegramLink(link);
   else window.open(link, '_blank');
 }
@@ -8134,7 +8554,7 @@ function renderServerOrders() {
     const actions = [];
     if (o.shipProof) actions.push(`<button class="oc-btn" onclick="openZoomFromSrc('${o.shipProof}')"><i class="ti ti-file-invoice"></i> BTS cheki</button>`);
     if (o.status === 'shipped') actions.push(`<button class="oc-btn oc-btn-main" onclick="markOrderDelivered('${o.id}')"><i class="ti ti-package"></i> Yetib keldi</button>`);
-    if (o.status === 'delivered' && !o.review) actions.push(`<button class="oc-btn oc-btn-main" onclick="openReviewModal('${o.id}')"><i class="ti ti-star"></i> Baholash</button>`);
+    if (o.status === 'delivered' && !o.review && shopHas('reviews')) actions.push(`<button class="oc-btn oc-btn-main" onclick="openReviewModal('${o.id}')"><i class="ti ti-star"></i> Baholash</button>`);
     if (o.status === 'delivered' && items.some(it => products.some(x => String(x.id) === String(it.id)))) actions.push(`<button class="oc-btn${o.review ? ' oc-btn-main' : ''}" onclick="reorderOrder('${o.id}')"><i class="ti ti-refresh"></i> Qayta xarid</button>`);
     const STATUS_ICO = { pending: 'ti-clock', confirmed: 'ti-package', paid: 'ti-package', shipped: 'ti-truck', delivered: 'ti-circle-check', rejected: 'ti-alert-circle' };
     return `<div class="oc oc-${o.status || 'pending'}" style="--c:${ui.color}">
@@ -8330,7 +8750,7 @@ function switchAdminTab(btn, tabId) {
   currentAdminTab = tabId;
   document.querySelectorAll('.admin-tab').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
-  ['adminOrders','adminProducts','adminUsers','adminStats','adminAssistant','adminSettings'].forEach(id=>{
+  ['adminOrders','adminProducts','adminUsers','adminStats','adminAssistant','adminSettings','adminShops'].forEach(id=>{
     const el = document.getElementById(id);
     if(!el) return;
     el.style.display = id===tabId?'block':'none';
@@ -8341,8 +8761,9 @@ function switchAdminTab(btn, tabId) {
   if (wrap) wrap.scrollTop = 0;
   if(tabId==='adminOrders') loadAdminOrders();
   if(tabId==='adminProducts') { renderAdminProducts(); loadModels3d(); loadBanners(); }
+  if(tabId==='adminShops') loadPlatformAdmin();
   if(tabId==='adminUsers') renderUsersList();
-  if(tabId==='adminSettings') loadSettingsUI();
+  if(tabId==='adminSettings') { loadSettingsUI(); renderTenantPlanInfo(); }
   if(tabId==='adminStats') loadAdminStats();
   if(tabId==='adminAssistant') { loadAssistantStatus(); loadPaymentChannel(); } else stopAssistantPolling();
 }
@@ -9164,6 +9585,7 @@ function renderPaymentChannel(d) {
         <div class="pay-log-text">${escHtml(l.text)}</div></div>`).join('') : `<div class="st-empty">Hali xabar kelmadi</div>`;
 }
 async function loadPaymentChannel() {
+  if (!shopHas('autoPayment')) return;
   try {
     const res = await fetch('/api/admin/payment-channel', { headers: { 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' } });
     if (!res.ok) throw new Error();
@@ -9189,7 +9611,7 @@ const M3_STATUS = {
   manual: ['m3-ok', "Yuklangan — mijozga ko'rsatilmoqda"], none: ['m3-off', "3D model yo'q"],
 };
 async function loadModels3d() {
-  const el = document.getElementById('m3List'); if (!el) return;
+  const el = document.getElementById('m3List'); if (!el || !shopHas('model3d')) return;
   try {
     const res = await fetch('/api/admin/models3d', { headers: { 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' } });
     if (!res.ok) throw new Error();
@@ -11307,6 +11729,7 @@ function escHtml(str) {
 }
 
 async function assistantApi(pathPart, body) {
+  if (!shopHas('assistant')) throw new Error("Yordamchi Professional tarifida mavjud");
   const res = await fetch('/api/admin/assistant' + pathPart, {
     method: body ? 'POST' : 'GET',
     headers: {
@@ -11690,10 +12113,13 @@ document.addEventListener('pointerdown', (e) => {
 }, { passive: true });
 
 async function initFirebaseAndLoad() {
+  applyShopBranding();
   await loadData();
+  refreshShopMenu();
   filterProducts();
   initTelegramExtras();
   if (uiLang === 'ru' || (!localStorage.getItem('ts_lang') && /^ru/.test(tg?.initDataUnsafe?.user?.language_code || ''))) { uiLang = 'ru'; }
+  if (!shopHas('ru')) uiLang = 'uz';
   applyLang();
   openProductFromLink();
 }
@@ -12476,7 +12902,7 @@ function refLink() {
 async function openReferral() {
   document.getElementById('refLink').textContent = refLink().replace('https://', '');
   document.getElementById('refQr').style.display = 'none';
-  const sb = document.getElementById('refStoryBtn'); if (sb) sb.style.display = (tg && tg.shareToStory && tg.isVersionAtLeast && tg.isVersionAtLeast('7.8')) ? '' : 'none';
+  const sb = document.getElementById('refStoryBtn'); if (sb) sb.style.display = !window.SHOP_INFO && (tg && tg.shareToStory && tg.isVersionAtLeast && tg.isVersionAtLeast('7.8')) ? '' : 'none';
   openModal('refModal');
   const initData = window.Telegram?.WebApp?.initData;
   if (!initData) return;
@@ -12515,7 +12941,10 @@ function toggleRefQr() {
   box.style.display = show ? '' : 'none';
 }
 function shareRefLink() {
-  const text = "📱 TechStore — original texnika onlayn do'koni. Smartfon, noutbuk, quloqchin va boshqalar, O'zbekiston bo'ylab BTS orqali yetkazib berish. Men shu yerdan xarid qilaman, sizga ham tavsiya qilaman 👇";
+  const si = window.SHOP_INFO;
+  const text = si
+    ? `🛍 ${si.name}${si.desc ? ' — ' + si.desc : ''}. O'zbekiston bo'ylab BTS orqali yetkazib berish. Men shu yerdan xarid qilaman, sizga ham tavsiya qilaman 👇`
+    : "📱 TechStore — original texnika onlayn do'koni. Smartfon, noutbuk, quloqchin va boshqalar, O'zbekiston bo'ylab BTS orqali yetkazib berish. Men shu yerdan xarid qilaman, sizga ham tavsiya qilaman 👇";
   const url = `https://t.me/share/url?url=${encodeURIComponent(refLink())}&text=${encodeURIComponent(text)}`;
   if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
 }

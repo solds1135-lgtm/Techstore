@@ -10,11 +10,22 @@ const PRODUCT_TYPES = require('./product-types');
 const { createModel3D } = require('./model3d');
 const bts = require('./bts');
 
+// ===== DO'KON (PLATFORMA) REJIMI =====
+// SHOP_ID bo'sh — bu asosiy do'kon (TechStore) va platforma. SHOP_ID berilgan bo'lsa — bu server platformada
+// ochilgan boshqa do'konning alohida jarayoni: ma'lumotlari bazaning shops/<id> bo'limida, o'z boti bilan.
+const SHOP_ID = String(process.env.SHOP_ID || '').trim();
+const IS_TENANT = !!SHOP_ID;
+const SHOP_NAME = String(process.env.SHOP_NAME || 'TechStore').slice(0, 60);
+const SHOP_PLAN = IS_TENANT ? (process.env.SHOP_PLAN || 'start') : 'main';
+const { PLAN_FEATURES, PLAN_LIMITS } = require('./plans');
+function hasFeature(f) { return !IS_TENANT || (PLAN_FEATURES[SHOP_PLAN] || []).includes(f); }
+const LOCAL_BASE = process.env.SHOP_LOCAL_DIR || __dirname;
+
 // ===== SAQLASH JOYI =====
 // Railway'da Volume (doimiy disk) ulangan bo'lsa, barcha ma'lumotlar o'sha yerda saqlanadi va
 // deploy'da o'chmaydi. Aks holda Firebase ishlatiladi; Firebase ham ishlamasa — vaqtinchalik fayl.
 const VOLUME_DIR = process.env.RAILWAY_VOLUME_MOUNT_PATH || process.env.DATA_DIR || '';
-const REPO_DB_FILE = path.join(__dirname, 'db.json');
+const REPO_DB_FILE = path.join(LOCAL_BASE, 'db.json');
 const DB_FILE = VOLUME_DIR ? path.join(VOLUME_DIR, 'db.json') : REPO_DB_FILE;
 let storageMode = VOLUME_DIR ? 'volume' : 'firebase'; // 'volume' | 'firebase' | 'ephemeral'
 let storageError = '';
@@ -97,7 +108,8 @@ async function fbAccessToken() {
 }
 // Bazaga so'rov manzili (kalit bo'lsa — access_token bilan)
 async function fbUrl(pth) {
-  const u = `${DB_URL}/${pth}.json`;
+  const full = [IS_TENANT ? `shops/${SHOP_ID}` : '', pth].filter(Boolean).join('/');
+  const u = `${DB_URL}/${full}.json`;
   const t = await fbAccessToken();
   return t ? `${u}?access_token=${encodeURIComponent(t)}` : u;
 }
@@ -105,10 +117,11 @@ async function fbUrl(pth) {
 // ===== MUTABLE SYSTEM SETTINGS =====
 let BOT_TOKEN = process.env.BOT_TOKEN || "";
 let ADMIN_IDS = (process.env.ADMIN_IDS || '').split(',').map(id => id.trim()).filter(Boolean);
-let CARD_NUMBER = process.env.CARD_NUMBER || "9860 3501 4074 7741";
-let CARD_OWNER = process.env.CARD_OWNER || "Tojiboyev Jahongir";
+let CARD_NUMBER = process.env.CARD_NUMBER || (IS_TENANT ? '' : "9860 3501 4074 7741");
+let CARD_OWNER = process.env.CARD_OWNER || (IS_TENANT ? '' : "Tojiboyev Jahongir");
 let SHOP_CHANNEL = (process.env.SHOP_CHANNEL || '').replace(/^@/, '');
 let SHOP_AUTOPOST = true;   // yangi mahsulot qo'shilganda kanalga avtomatik e'lon
+let SHOP_INTRO = true;      // Mini App ochilganda kirish introsi (do'kon egasi o'chira oladi)
 // To'lovlar kanali: bank xabarlari shu kanalga tushadi, bot va yordamchi faqat shu kanalni kuzatib to'lovni tasdiqlaydi
 let PAYMENT_CHANNEL = { id: String(process.env.PAYMENT_CHANNEL_ID || '').trim(), title: '' };
 const seenChannels = new Map();   // botga kelgan kanallar (admin panelda tanlash uchun taklif)
@@ -282,16 +295,14 @@ function initializeDbFile() {
   }
 
   let modified = false;
-  if (!data.products || !Array.isArray(data.products) || data.products.length === 0) {
+  // Yangi (platformadagi) do'kon bo'sh boshlanadi — namunaviy mahsulotlar faqat asosiy do'konda
+  if (!IS_TENANT && (!data.products || !Array.isArray(data.products) || data.products.length === 0)) {
     data.products = DEFAULT_PRODUCTS;
     modified = true;
   }
   if (!data.settings) {
     data.settings = {
-      card: {
-        number: "9860 3501 4074 7741",
-        owner: "Tojiboyev Jahongir"
-      },
+      card: { number: CARD_NUMBER, owner: CARD_OWNER },
       bot: {
         token: ""
       },
@@ -302,7 +313,7 @@ function initializeDbFile() {
     modified = true;
   } else {
     if (!data.settings.card) {
-      data.settings.card = { number: "9860 3501 4074 7741", owner: "Tojiboyev Jahongir" };
+      data.settings.card = { number: CARD_NUMBER, owner: CARD_OWNER };
       modified = true;
     }
     if (!data.settings.bot) {
@@ -639,7 +650,7 @@ async function handleConfirmedOrder(orderId) {
       `✅ <b>To'lovingiz tasdiqlandi!</b>\n\n` +
       `📦 <b>${escStored(o.num)}</b> buyurtmangiz haqidagi ma'lumot adminga jo'natildi. Tez orada buyurtmangiz <b>BTS pochta</b> orqali siz tanlagan manzilga yetib boradi.` +
       (o.addr ? `\n📍 ${escStored(o.addr)}` : '') +
-      `\n\n<i>TechStore — ishonchli xarid</i> 💜`;
+      `\n\n<i>${escHtml(SHOP_NAME)} — ishonchli xarid</i> 💜`;
     const via = await messageCustomer(order, { text, html, sticker: 'paid' });
 
     await firebasePatch(`orders/${orderId}`, {
@@ -807,7 +818,7 @@ async function refreshBts(orderId, { notify = true } = {}) {
 
 // Yo'ldagi buyurtmalarni har 10 daqiqada BTS'dan tekshiradi
 async function sweepBts() {
-  if (!bts.configured()) return;
+  if (!bts.configured() || !hasFeature('btsTracking')) return;
   try {
     const all = (await firebaseGet('orders')) || {};
     for (const [id, o] of Object.entries(all)) {
@@ -826,7 +837,7 @@ function publicBts(o) {
   if (!f.btsId) return null;
   const b = f.bts || {};
   return { id: f.btsId, status: b.status || '', place: b.place || '', at: b.at || 0, events: Array.isArray(b.events) ? b.events : [],
-    checkedAt: b.checkedAt || 0, error: b.error ? true : false, live: bts.configured() };
+    checkedAt: b.checkedAt || 0, error: b.error ? true : false, live: bts.configured() && hasFeature('btsTracking') };
 }
 
 // Buyurtmani "jo'natildi" qilish (bot va admin panel uchun umumiy): xaridorga chek bilan xabar
@@ -849,14 +860,14 @@ async function shipOrder(orderId, { photoFileId = null, buffer = null, imgData =
     `BTS pochta orqali muvaffaqiyatli jo'natildi${buffer || photoFileId ? ', chek rasmda 👆' : '.'}` +
     (o.addr ? `\n📍 ${o.addr}` : '') +
     (note ? `\n📝 ${note}` : '') + trackLine +
-    `\n\nBuyurtmangiz qo'lingizga yetib borgach, iltimos, mahsulot rasmini va qisqa fikringizni shu yerga yozib yuboring — biz uchun juda muhim 🙏\n\nTechStore'ni tanlaganingiz uchun rahmat! 💜`;
+    `\n\nBuyurtmangiz qo'lingizga yetib borgach, iltimos, mahsulot rasmini va qisqa fikringizni shu yerga yozib yuboring — biz uchun juda muhim 🙏\n\n${SHOP_NAME}'ni tanlaganingiz uchun rahmat! 💜`;
   const html =
     `🚚 <b>Buyurtmangiz yo'lga chiqdi!</b>\n\n` +
     `📦 <b>${escStored(o.num)}</b> — ${escStored(o.products)}\n` +
     `BTS pochta orqali muvaffaqiyatli jo'natildi${buffer || photoFileId ? ', chek rasmda 👆' : '.'}` +
     (o.addr ? `\n📍 ${escStored(o.addr)}` : '') +
     (note ? `\n📝 ${escStored(note)}` : '') + trackHtml +
-    `\n\nBuyurtmangiz yetib borgach, iltimos, mahsulot rasmini va qisqa fikringizni yozib yuboring 🙏\n\n<i>TechStore'ni tanlaganingiz uchun rahmat!</i> 💜`;
+    `\n\nBuyurtmangiz yetib borgach, iltimos, mahsulot rasmini va qisqa fikringizni yozib yuboring 🙏\n\n<i>${escHtml(SHOP_NAME)}'ni tanlaganingiz uchun rahmat!</i> 💜`;
   const via = await messageCustomer(order, { text, html, photoBuffer: buffer, photoFileId, sticker: 'shipping' });
 
   await firebasePatch(`orders/${orderId}`, {
@@ -882,6 +893,19 @@ async function shipOrder(orderId, { photoFileId = null, buffer = null, imgData =
 // ===== EXPRESS =====
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+
+// ===== PLATFORMA (faqat asosiy serverda): /s/<do'kon>/ so'rovlari o'sha do'kon jarayoniga yo'naltiriladi =====
+const platform = IS_TENANT ? null : require('./platform').createPlatform({
+  firebaseGet, firebasePatch, firebaseDelete, userFromInitData, escHtml,
+  getAdminIds: () => ADMIN_IDS, getBot: () => botInstance, getMainBotToken: () => BOT_TOKEN, getMainBotUsername: () => botUsername,
+  getCard: () => ({ number: CARD_NUMBER, owner: CARD_OWNER }),
+  appUrl: () => APP_URL, volumeDir: VOLUME_DIR,
+  getPendingOrderTotals: async () => Object.values((await firebaseGet('orders')) || {}).filter(o => o && o.status === 'pending' && o.total).map(o => Number(o.total)),
+});
+if (platform) {
+  app.use(platform.proxy);
+  platform.mount(app, { apiRateLimiter, verifyAdmin });
+}
 app.use(compression());
 app.use(express.json({ limit: '10mb' }));
 
@@ -901,9 +925,20 @@ function isPublicStatic(rawPath) {
   return segs.length === 1 || PUBLIC_DIRS.has(segs[0]);
 }
 
+// Platformadagi do'konda sahifaga do'kon ma'lumoti (nomi, tarifi, intro) qo'shib beriladi — sahifa ochilishi bilan
+// to'g'ri nom va imkoniyatlar ko'rinadi (TechStore nomi bir lahza ham chiqmaydi)
+let indexTpl = null;
 app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
-  res.sendFile(path.join(__dirname, 'index.html'));
+  if (!IS_TENANT) return res.sendFile(path.join(__dirname, 'index.html'));
+  if (!indexTpl) indexTpl = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const info = {
+    id: SHOP_ID, name: SHOP_NAME, plan: SHOP_PLAN, planName: PLAN_INFO[SHOP_PLAN]?.name || SHOP_PLAN,
+    features: PLAN_FEATURES[SHOP_PLAN] || [], intro: SHOP_INTRO, desc: process.env.SHOP_DESC || '',
+    contact: process.env.SHOP_CONTACT || '', platformBot: process.env.PLATFORM_BOT || '', productLimit: Number.isFinite(PLAN_LIMITS[SHOP_PLAN]?.products) ? PLAN_LIMITS[SHOP_PLAN].products : null,
+  };
+  const json = JSON.stringify(info).replace(/</g, '\\u003c');
+  res.type('html').send(indexTpl.replace('<title>TechStore</title>', () => `<title>${escHtml(SHOP_NAME)}</title>\n<script>window.SHOP_INFO=${json};</script>`));
 });
 
 // Rasmlar va ikonalar keshlanadi, index.html esa har doim yangilanadi
@@ -1036,6 +1071,7 @@ async function loadSettingsFromDb() {
       if (settings.card?.owner) CARD_OWNER = settings.card.owner;
       if (typeof settings.shop?.channel === 'string') SHOP_CHANNEL = settings.shop.channel;
       if (typeof settings.shop?.autoPost === 'boolean') SHOP_AUTOPOST = settings.shop.autoPost;
+      if (typeof settings.shop?.intro === 'boolean') SHOP_INTRO = settings.shop.intro;
       if (settings.payment && typeof settings.payment.channelId === 'string') PAYMENT_CHANNEL = { id: settings.payment.channelId, title: settings.payment.channelTitle || '' };
       console.log("⚙️ Settings loaded from Firebase");
     }
@@ -1132,6 +1168,30 @@ function verifyAdmin(req, res, next) {
   return res.status(403).json({ error: "Sizda admin huquqi yo'q!" });
 }
 
+// ===== TARIF CHEKLOVLARI (platformadagi do'konlar uchun) =====
+const PLAN_ROUTE_GATES = [
+  [/^\/api\/admin\/assistant/, 'assistant'],
+  [/^\/api\/admin\/products\/ai-fill/, 'ai'],
+  [/^\/api\/admin\/(models3d|products\/[^/]+\/model3d)/, 'model3d'],
+  [/^\/api\/admin\/products\/[^/]+\/post-channel/, 'autopost'],
+  [/^\/api\/admin\/stickers/, 'stickers'],
+  [/^\/api\/admin\/(payment-hook|payment-channel)/, 'autoPayment'],
+  [/^\/api\/payment-hook\//, 'autoPayment'],
+  [/^\/api\/admin\/weekly-insights/, 'reports'],
+  [/^\/api\/me\/orders\/[^/]+\/review/, 'reviews'],
+  [/^\/api\/me\/waitlist/, 'reminders'],
+];
+const { PLANS: PLAN_INFO, minPlanFor } = require('./plans');
+function planDenied(feature) {
+  return { error: `Bu imkoniyat "${PLAN_INFO[minPlanFor(feature)].name}" tarifida mavjud`, upgrade: minPlanFor(feature), feature };
+}
+if (IS_TENANT) {
+  app.use((req, res, next) => {
+    for (const [re, f] of PLAN_ROUTE_GATES) if (re.test(req.path) && !hasFeature(f)) return res.status(403).json(planDenied(f));
+    next();
+  });
+}
+
 // ===== PUBLIC REST API =====
 // Ochiq so'rovlarda ichki xato matni mijozga ko'rsatilmaydi (faqat logga yoziladi)
 function logRes500(res, e) {
@@ -1149,7 +1209,14 @@ app.get('/api/public-settings', apiRateLimiter, (req, res) => {
     assistant: assistant.publicContact(),
     botUsername,
     channel: SHOP_CHANNEL,
-    autoPost: SHOP_AUTOPOST
+    autoPost: SHOP_AUTOPOST,
+    shop: {
+      id: SHOP_ID || null, name: SHOP_NAME, tenant: IS_TENANT, plan: SHOP_PLAN,
+      features: IS_TENANT ? (PLAN_FEATURES[SHOP_PLAN] || []) : null,
+      productLimit: IS_TENANT ? (PLAN_LIMITS[SHOP_PLAN]?.products ?? null) : null,
+      contact: process.env.SHOP_CONTACT || '', desc: process.env.SHOP_DESC || '',
+      intro: SHOP_INTRO,
+    },
   });
 });
 
@@ -2325,7 +2392,7 @@ app.post('/api/share/:id', apiRateLimiter, async (req, res) => {
       "🚚 BTS orqali tekin yetkazib berish",
       "🛡 Xavfsiz to'lov · avtomatik tasdiqlash",
       '',
-      `🛍 <b>TechStore</b> — @${botUsername}`
+      `🛍 <b>${escHtml(SHOP_NAME)}</b> — @${botUsername}`
     ].filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n').slice(0, 1000);
 
     const productLink = `https://t.me/${botUsername}?start=p_${p.id}`;
@@ -2639,19 +2706,31 @@ app.post('/api/admin/settings', apiRateLimiter, verifyAdmin, async (req, res) =>
       CARD_OWNER = card.owner;
       updates['settings/card'] = { number: CARD_NUMBER, owner: CARD_OWNER };
     }
+    // Platformadagi do'konda bot tokeni platforma orqali boshqariladi
+    if (bot && IS_TENANT) return res.status(400).json({ error: "Bot tokenini bu yerdan o'zgartirib bo'lmaydi" });
     if (bot) {
       BOT_TOKEN = bot.token;
       updates['settings/bot'] = { token: BOT_TOKEN };
     }
     if (admin) {
-      ADMIN_IDS = admin.telegramIds.split(',').map(id => id.trim()).filter(Boolean);
+      const ids = String(admin.telegramIds || '').split(',').map(id => id.trim()).filter(Boolean);
+      // O'zini adminlikdan chiqarib qo'yib, panelga kira olmay qolmasin
+      if (req.adminUser?.id && !String(req.adminUser.id).startsWith('mock') && !ids.includes(String(req.adminUser.id))) {
+        return res.status(400).json({ error: "O'zingizning Telegram ID'ingizni admin ro'yxatidan olib tashlab bo'lmaydi" });
+      }
+      ADMIN_IDS = ids;
       updates['settings/admin'] = { telegramIds: admin.telegramIds };
     }
     if (shop && typeof shop.channel === 'string') {
       // https://t.me/kanal, @kanal yoki kanal — hammasi "kanal" ko'rinishiga keltiriladi
       SHOP_CHANNEL = shop.channel.trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 64);
       if (typeof shop.autoPost === 'boolean') SHOP_AUTOPOST = shop.autoPost;
-      updates['settings/shop'] = { channel: SHOP_CHANNEL, autoPost: SHOP_AUTOPOST };
+      updates['settings/shop/channel'] = SHOP_CHANNEL;
+      updates['settings/shop/autoPost'] = SHOP_AUTOPOST;
+    }
+    if (shop && typeof shop.intro === 'boolean') {
+      SHOP_INTRO = shop.intro;
+      updates['settings/shop/intro'] = SHOP_INTRO;
     }
     
     await firebasePatch('', updates);
@@ -2826,7 +2905,17 @@ async function deleteProduct(id) {
 app.post('/api/admin/products', apiRateLimiter, verifyAdmin, validateAndSanitizeProduct, async (req, res) => {
   const newProduct = req.sanitizedProduct;
   try {
-    await mutateProducts(list => ({ list: [newProduct, ...list.filter(p => p.id !== newProduct.id)] }));
+    const limit = IS_TENANT ? PLAN_LIMITS[SHOP_PLAN]?.products : Infinity;
+    if (!hasFeature('variants')) delete newProduct.variants;
+    // Tarif limiti yozish navbatining ichida tekshiriladi (kesh eskirgan bo'lsa ham, ketma-ket qo'shilsa ham aniq)
+    const r = await mutateProducts(list => {
+      const others = list.filter(p => p.id !== newProduct.id);
+      if (Number.isFinite(limit) && others.length >= limit) return { list, result: { limited: true } };
+      return { list: [newProduct, ...others] };
+    });
+    if (r && r.limited) {
+      return res.status(403).json({ ...planDenied('unlimitedProducts'), error: `"${PLAN_INFO[SHOP_PLAN].name}" tarifida ${limit} tagacha mahsulot qo'shish mumkin. Ko'proq uchun "Ideal" tarifiga o'ting.` });
+    }
     onProductCreated(newProduct.id);
     res.json({ success: true, product: publicProduct(newProduct, Date.now(), await getRealRatings()) });
   } catch (e) {
@@ -2839,6 +2928,7 @@ app.put('/api/admin/products/:id', apiRateLimiter, verifyAdmin, async (req, res)
   try {
     const data = { ...(req.body || {}) };
     delete data.id;
+    if (!hasFeature('variants')) delete data.variants;
     if (Array.isArray(data.images) || typeof data.image === 'string') {
       const raw = (await getProducts()).find(x => String(x.id) === String(req.params.id));
       if (Array.isArray(data.images)) data.images = resolveImgRefs(data.images, raw);
@@ -3072,7 +3162,7 @@ const assistant = createAssistant({
   getShopInfo: () => ({ botUsername, adminIds: ADMIN_IDS, adminContact: '@Jahongir_1220', appUrl: APP_URL }),
   getStorageInfo,
   dataDir: VOLUME_DIR ? path.join(VOLUME_DIR, '.data') : null,
-  onPaymentText: (text, source, key) => matchPaymentText(text, source, key),
+  onPaymentText: (text, source, key) => (hasFeature('autoPayment') ? matchPaymentText(text, source, key) : Promise.resolve([])),
   onSearchMiss: (q, source) => { recordSearchMiss(q, source).catch(() => {}); },
   onCustomerQuestion: (text) => logCustomerQuestion(text),
   getStickerSet: async () => {
@@ -3339,7 +3429,7 @@ function buildChannelCaption(p, hook) {
   if (st !== null && st > 0 && st <= 5) lines.push(`📦 Omborda atigi <b>${st} ta</b> qoldi`);
   lines.push("🚚 BTS orqali butun O'zbekiston bo'ylab yetkazib berish");
   lines.push('', '👇 Buyurtma berish uchun tugmani bosing');
-  const tags = [p.cat ? hashTag(p.cat) : '', p.brand ? hashTag(p.brand) : '', '#TechStore'].filter(t => t.length > 1);
+  const tags = [p.cat ? hashTag(p.cat) : '', p.brand ? hashTag(p.brand) : '', hashTag(SHOP_NAME)].filter(t => t.length > 1);
   lines.push('', tags.join(' '));
   let cap = lines.join('\n');
   // Telegram rasm izohi chegarasi — 1024 belgi (teglardan tashqari matn bo'yicha)
@@ -3393,6 +3483,7 @@ async function channelCaption(p) {
   return p.desc && !/tavsif yo'q/i.test(p.desc) ? plainText(p.desc).slice(0, 200) : '';
 }
 async function autoPostNewProduct(pid, { manual = false } = {}) {
+  if (!hasFeature('autopost')) return { skipped: 'tarif' };
   if (!manual && !SHOP_AUTOPOST) return { skipped: "o'chirilgan" };
   if (!SHOP_CHANNEL || !botInstance) return { error: 'Kanal sozlanmagan' };
   const p = (await getProducts()).find(x => String(x.id) === String(pid));
@@ -3516,6 +3607,7 @@ async function remindPendingPayments(hours = 1) {
 }
 
 const botFeatures = createBotFeatures({
+  hasFeature, shopName: SHOP_NAME,
   firebaseGet, firebasePatch, firebaseDelete, getProducts, updateProduct,
   escHtml, fmtSom,
   getBot: () => botInstance,
@@ -3523,13 +3615,18 @@ const botFeatures = createBotFeatures({
   getAppUrl: () => APP_URL,
   getChannel: () => SHOP_CHANNEL,
   getAssistantContact: () => assistant.publicContact(),
-  welcomeImagePath: path.join(__dirname, 'welcome.jpg'),
+  welcomeImagePath: IS_TENANT ? null : path.join(__dirname, 'welcome.jpg'),
   // .glb zaxira bo'laklari (o'nlab MB) kunlik JSON zaxiraga kirmaydi
   // Zaxira nusxa Telegram'ga ketadi — maxfiy kalitlar (bot tokeni, yordamchi sessiyasi, API kalitlar) unga kirmaydi
   getBackupData: async () => {
     const d = await firebaseGet('');
     if (d && typeof d === 'object') {
       delete d.models3d_data;
+      // Platformadagi do'konlarning ma'lumotlari ularning o'z zaxirasiga ketadi; tokenlar zaxiraga kirmaydi
+      delete d.shops;
+      if (d.platform && d.platform.shops) {
+        d.platform = { ...d.platform, shops: Object.fromEntries(Object.entries(d.platform.shops).map(([k, v]) => [k, v && { ...v, tokenEnc: undefined, secret: undefined }])) };
+      }
       if (d.settings && typeof d.settings === 'object') {
         d.settings = { ...d.settings };
         delete d.settings.bot; delete d.settings.assistant;
@@ -3608,7 +3705,7 @@ app.post('/api/me/orders/:id/track', apiRateLimiter, async (req, res) => {
     const o = await firebaseGet(`orders/${req.params.id}`);
     if (!o || String(o.userId) !== String(user.id)) return res.status(404).json({ error: 'not found' });
     const f = o.fulfillment || {};
-    if (f.btsId && bts.configured() && o.status === 'shipped' && !(f.bts?.checkedAt && Date.now() - f.bts.checkedAt < 60e3)) {
+    if (f.btsId && bts.configured() && hasFeature('btsTracking') && o.status === 'shipped' && !(f.bts?.checkedAt && Date.now() - f.bts.checkedAt < 60e3)) {
       await refreshBts(req.params.id);
       return res.json({ bts: publicBts(await firebaseGet(`orders/${req.params.id}`)) });
     }
@@ -3659,12 +3756,22 @@ app.post('/api/me/ref-share', apiRateLimiter, async (req, res) => {
   if (!botInstance || !botUsername) return res.status(503).json({ error: 'Bot ishlamayapti' });
   try {
     const link = `https://t.me/${botUsername}?start=ref_${user.id}`;
-    const caption = `🛍 <b>TechStore</b> — original texnika onlayn do'koni\n\n📱 Smartfon, 💻 noutbuk, 🎧 quloqchin va boshqa gadjetlar\n🚚 O'zbekiston bo'ylab BTS orqali tekin yetkazib berish\n🛡 Xavfsiz to'lov · avtomatik tasdiqlash\n💬 24/7 yordamchi\n\n${escHtml(user.first_name || "Do'stingiz")} sizga tavsiya qildi 👇`;
+    const caption = IS_TENANT
+      ? `🛍 <b>${escHtml(SHOP_NAME)}</b>${process.env.SHOP_DESC ? ` — ${escHtml(process.env.SHOP_DESC)}` : ''}\n\n`
+      : `🛍 <b>${escHtml(SHOP_NAME)}</b> — original texnika onlayn do'koni\n\n📱 Smartfon, 💻 noutbuk, 🎧 quloqchin va boshqa gadjetlar\n🚚 O'zbekiston bo'ylab BTS orqali tekin yetkazib berish\n🛡 Xavfsiz to'lov · avtomatik tasdiqlash\n💬 24/7 yordamchi\n\n`;
+    const captionTail = `${escHtml(user.first_name || "Do'stingiz")} sizga tavsiya qildi 👇`;
+    const fullCaption = caption + captionTail;
     // Rasm URL orqali emas, Telegram'ga bir marta yuklangan file_id orqali — har doim ko'rinadi
-    const fileId = await refShareFileId(user.id).catch(e => { console.warn('Ulashish rasmi:', e.message); return null; });
-    const img = `${APP_URL}/welcome.jpg`;
-    const result = { type: 'photo', id: `ref${user.id}`, ...(fileId ? { photo_file_id: fileId } : { photo_url: img, thumbnail_url: img }), caption, parse_mode: 'HTML',
-      reply_markup: { inline_keyboard: [[{ text: "🛍 Do'konni ochish", url: link }]] } };
+    const markup = { inline_keyboard: [[{ text: "🛍 Do'konni ochish", url: link }]] };
+    let result;
+    if (IS_TENANT) {
+      // Platformadagi do'konda TechStore banneri ishlatilmaydi — rasmsiz xabar
+      result = { type: 'article', id: `ref${user.id}`, title: SHOP_NAME, input_message_content: { message_text: fullCaption, parse_mode: 'HTML' }, reply_markup: markup };
+    } else {
+      const fileId = await refShareFileId(user.id).catch(e => { console.warn('Ulashish rasmi:', e.message); return null; });
+      const img = `${APP_URL}/welcome.jpg`;
+      result = { type: 'photo', id: `ref${user.id}`, ...(fileId ? { photo_file_id: fileId } : { photo_url: img, thumbnail_url: img }), caption: fullCaption, parse_mode: 'HTML', reply_markup: markup };
+    }
     const prepared = await botInstance._request('savePreparedInlineMessage', { form: {
       user_id: user.id, result: JSON.stringify(result), allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true, allow_bot_chats: false } });
     res.json({ id: prepared.id, link });
@@ -3850,7 +3957,7 @@ function initializeTelegramBot() {
           if (!isNew || existing?.referredBy) return;
           await firebasePatch(`users/${uid}`, { referredBy: rm[1], referredAt: Date.now() });
           const who = escHtml([msg.from.first_name, msg.from.last_name].filter(Boolean).join(' ') || 'Do\'stingiz');
-          bot.sendMessage(rm[1], `🎉 <b>${who}</b> sizning taklifingiz bilan TechStore'ga qo'shildi! Do'konimizni tavsiya qilganingiz uchun rahmat 💜`, { parse_mode: 'HTML' }).catch(() => {});
+          bot.sendMessage(rm[1], `🎉 <b>${who}</b> sizning taklifingiz bilan ${escHtml(SHOP_NAME)}'ga qo'shildi! Do'konimizni tavsiya qilganingiz uchun rahmat 💜`, { parse_mode: 'HTML' }).catch(() => {});
         })().catch(e => console.warn('Taklifni yozib bo\'lmadi:', e.message));
       }
       const pm = payload.match(/^p_(\d+)$/);
@@ -3879,7 +3986,7 @@ function initializeTelegramBot() {
       bot.sendMessage(msg.chat.id, '🎨 Stiker to\'plami tayyorlanmoqda…').catch(() => {});
       const r = await buildStickerSet().catch(e => ({ error: e.message }));
       if (r.error) return bot.sendMessage(msg.chat.id, `❌ ${r.error}`).catch(() => {});
-      bot.sendMessage(msg.chat.id, `✅ TechStore stikerlari tayyor (${r.count} ta):\n${r.link}`).catch(() => {});
+      bot.sendMessage(msg.chat.id, `✅ ${SHOP_NAME} stikerlari tayyor (${r.count} ta):\n${r.link}`).catch(() => {});
     });
 
     bot.onText(/\/admin/, (msg) => {
@@ -3920,7 +4027,7 @@ function initializeTelegramBot() {
 
     bot.on('channel_post', (msg) => {
       const cid = String(msg.chat?.id || '');
-      if (isPaymentChannel(cid)) return handlePaymentMessage(msg, { trusted: true });
+      if (isPaymentChannel(cid)) return hasFeature('autoPayment') ? handlePaymentMessage(msg, { trusted: true }) : undefined;
       // Boshqa kanal — to'lov sifatida qabul qilinmaydi, faqat eslab qolamiz (admin panelda tanlash uchun)
       seenChannels.set(cid, { id: cid, title: msg.chat?.title || '', username: msg.chat?.username || '', at: Date.now(), looksPayment: looksLikeCredit(msg.text || msg.caption || '') });
       if (seenChannels.size > 10) seenChannels.delete(seenChannels.keys().next().value);
@@ -4041,6 +4148,11 @@ function matchPaymentText(text, source = 'unknown', dedupeKey = '') {
 async function matchPaymentTextNow(text, source) {
   if (!text || !/\d{4,}/.test(String(text).replace(/[\s., ]/g, ''))) return [];
   const amounts = paymentAmounts(text);
+  // Platforma: do'kon obunasi to'lovlari (hisob summasi buyurtmalar summasi bilan to'qnashmaydigan qilib beriladi)
+  if (platform) {
+    const inv = await platform.matchInvoices(amounts, source).catch(e => { console.warn("Obuna to'lovini tekshirishda xato:", e.message); return []; });
+    if (inv.length) return inv;
+  }
   const orders = (await firebaseGet('orders')) || {};
   const now = Date.now();
   const matched = [];
@@ -4122,8 +4234,10 @@ function handlePaymentMessage(msg, { trusted = false } = {}) {
 }
 
 // ===== SERVER =====
-app.listen(PORT, async () => {
-  console.log(`🚀 Server: http://localhost:${PORT}`);
+// Platformadagi do'kon jarayoni faqat ichki tarmoqda tinglaydi (tashqaridan asosiy server orqali kiriladi)
+app.listen(PORT, IS_TENANT ? '127.0.0.1' : undefined, async () => {
+  console.log(`🚀 Server: http://localhost:${PORT}${IS_TENANT ? ` (do'kon: ${SHOP_ID})` : ''}`);
+  if (IS_TENANT && process.send) process.send({ type: 'ready', port: Number(PORT) });
   console.log(`📱 APP_URL: ${APP_URL}`);
   
   // Database sync on startup
@@ -4131,12 +4245,13 @@ app.listen(PORT, async () => {
   await loadSettingsFromDb();
   await loadPendingPayments();
   initializeTelegramBot();
-  await assistant.init();
+  if (hasFeature('assistant')) await assistant.init();
+  if (platform) await platform.init().catch(e => console.error('Platformani ishga tushirishda xato:', e.message));
   setTimeout(sweepConfirmedOrders, 20000);
   setInterval(sweepConfirmedOrders, 60000);
   setTimeout(sweepBts, 45000);
   setInterval(sweepBts, 10 * 60e3);
-  setTimeout(prewarmCutouts, 30000);
+  if (hasFeature('cutout')) setTimeout(prewarmCutouts, 30000);
   model3d.start();
   setTimeout(() => restoreAllGlb().catch(e => console.warn('🧊 3D zaxirani tiklash xatosi:', e.message)), 3000);
   setInterval(() => restoreExpiredDiscounts().catch(() => {}), 60000);

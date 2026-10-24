@@ -1,0 +1,515 @@
+// ===== PLATFORMA: bitta serverda ko'p do'kon =====
+// Har bir do'kon — server.js ning alohida jarayoni (SHOP_ID bilan): o'z boti, o'z ma'lumotlari (bazada shops/<id>),
+// o'z admin paneli. Asosiy server ularni ishga tushiradi, kuzatadi va /s/<id>/ manzilini o'sha jarayonga yo'naltiradi.
+// Ro'yxat va obunalar asosiy do'kon bazasida: platform/shops, platform/invoices, platform/config.
+
+const { fork } = require('child_process');
+const http = require('http');
+const net = require('net');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const { PLANS, PLAN_FEATURES, PLAN_LIMITS, TRIAL_DAYS } = require('./plans');
+
+const DAY = 86400e3;
+const ID_RE = /^[a-z0-9][a-z0-9-]{2,40}$/;
+const MONTHS = [1, 3, 6, 12];
+
+function createPlatform(deps) {
+  const {
+    firebaseGet, firebasePatch, firebaseDelete, userFromInitData, getAdminIds, getBot, getCard,
+    escHtml, appUrl, volumeDir, getPendingOrderTotals,
+  } = deps;
+  const tgApi = (process.env.TELEGRAM_API_URL || 'https://api.telegram.org').replace(/\/+$/, '');
+  const maxShops = Number(process.env.PLATFORM_MAX_SHOPS) || 50;
+
+  // ----- Maxfiy bot tokenlarini shifrlash -----
+  // Kalit nomzodlari: yangi yozuvlar birinchisi bilan shifrlanadi; SESSION_SECRET keyin qo'shilsa ham
+  // eski (Railway ID bilan shifrlangan) tokenlar ochiladi
+  const railwayIds = [process.env.RAILWAY_PROJECT_ID, process.env.RAILWAY_SERVICE_ID, process.env.RAILWAY_ENVIRONMENT_ID].filter(Boolean).join(':');
+  const secrets = [process.env.PLATFORM_SECRET, process.env.SESSION_SECRET, railwayIds, 'techstore-local-platform'].filter(Boolean);
+  const baseSecret = secrets[0];
+  const encKeys = [...new Set(secrets)].map(x => crypto.createHash('sha256').update('platform:' + x).digest());
+  function encrypt(text) {
+    const iv = crypto.randomBytes(12);
+    const c = crypto.createCipheriv('aes-256-gcm', encKeys[0], iv);
+    const data = Buffer.concat([c.update(String(text), 'utf8'), c.final()]);
+    return Buffer.concat([iv, c.getAuthTag(), data]).toString('base64');
+  }
+  function decrypt(b64) {
+    const raw = Buffer.from(String(b64 || ''), 'base64');
+    for (const key of encKeys) {
+      try {
+        const d = crypto.createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12));
+        d.setAuthTag(raw.subarray(12, 28));
+        return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString('utf8');
+      } catch (e) { /* keyingi kalit */ }
+    }
+    throw new Error("token ochilmadi");
+  }
+
+  // ----- Ro'yxat (keshda) -----
+  const shops = new Map();
+  let prices = Object.fromEntries(Object.entries(PLANS).map(([k, v]) => [k, v.price]));
+  async function load() {
+    const all = (await firebaseGet('platform/shops')) || {};
+    shops.clear();
+    for (const [id, s] of Object.entries(all)) if (s && ID_RE.test(id)) shops.set(id, { ...s, id });
+    const cfg = (await firebaseGet('platform/config')) || {};
+    if (cfg.prices && typeof cfg.prices === 'object') {
+      for (const k of Object.keys(PLANS)) if (Number(cfg.prices[k]) > 0) prices[k] = Math.round(Number(cfg.prices[k]));
+    }
+  }
+  async function saveShop(id, patch) {
+    const cur = shops.get(id) || { id };
+    const next = { ...cur, ...patch, id };
+    shops.set(id, next);
+    await firebasePatch(`platform/shops/${id}`, { ...patch });
+    return next;
+  }
+
+  const expiresAt = (s) => Math.max(Number(s.trialEndsAt) || 0, Number(s.paidUntil) || 0);
+  const isActive = (s) => s && s.status !== 'suspended' && s.status !== 'deleted' && Date.now() < expiresAt(s);
+  const isSuper = (uid) => getAdminIds().includes(String(uid));
+
+  // Mijozga ko'rsatiladigan ma'lumot (token va karta to'liq emas)
+  function publicShop(s, { full = false } = {}) {
+    const exp = expiresAt(s);
+    const out = {
+      id: s.id, name: s.name, desc: s.desc || '', botUsername: s.botUsername, plan: s.plan, planName: PLANS[s.plan]?.name || s.plan,
+      status: !isActive(s) ? (s.status === 'suspended' ? 'suspended' : 'expired') : (Number(s.paidUntil) > Date.now() ? 'active' : 'trial'),
+      trialEndsAt: s.trialEndsAt || 0, paidUntil: s.paidUntil || 0, expiresAt: exp, daysLeft: Math.max(0, Math.ceil((exp - Date.now()) / DAY)),
+      createdAt: s.createdAt || 0, url: `${appUrl().replace(/\/$/, '')}/s/${s.id}/`, botLink: s.botUsername ? `https://t.me/${s.botUsername}` : null,
+      running: !!procs.get(s.id)?.ready, lastError: s.lastError || '',
+    };
+    if (full) Object.assign(out, { ownerId: s.ownerId, ownerName: s.ownerName || '', ownerUsername: s.ownerUsername || '', contact: s.contact || '' });
+    return out;
+  }
+
+  // ----- Jarayonlar -----
+  const procs = new Map();   // id -> { child, port, ready, stopping, crashes: [ts] }
+  function freePort() {
+    return new Promise((resolve, reject) => {
+      const srv = net.createServer();
+      srv.on('error', reject);
+      srv.listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => resolve(p)); });
+    });
+  }
+  const KEEP_ENV = ['PATH', 'HOME', 'NODE_ENV', 'TZ', 'LANG', 'RAILWAY_ENVIRONMENT', 'RAILWAY_ENVIRONMENT_ID', 'RAILWAY_PROJECT_ID',
+    'RAILWAY_SERVICE_ID', 'FIREBASE_SERVICE_ACCOUNT', 'FIREBASE_DB_URL', 'TELEGRAM_API_URL'];
+  function childEnv(s, port) {
+    const env = {};
+    for (const k of KEEP_ENV) if (process.env[k] !== undefined) env[k] = process.env[k];
+    // Asosiy do'konning kalitlari (bot, karta, AI, BTS, to'lov kanali) do'konlarga o'tmaydi
+    Object.assign(env, {
+      SHOP_ID: s.id, SHOP_NAME: s.name, SHOP_PLAN: s.plan, SHOP_DESC: s.desc || '', SHOP_CONTACT: s.contact || '',
+      PORT: String(port), BOT_TOKEN: decrypt(s.tokenEnc), ADMIN_IDS: String(s.ownerId),
+      CARD_NUMBER: s.cardNumber || '', CARD_OWNER: s.cardOwner || '',
+      APP_URL: `${appUrl().replace(/\/$/, '')}/s/${s.id}/`,
+      // Do'kon jarayonining maxfiy kaliti do'konga bir marta beriladi va o'zgarmaydi (yordamchi sessiyasi ochilib turishi uchun)
+      SESSION_SECRET: s.secret ? decrypt(s.secret) : crypto.createHmac('sha256', baseSecret).update('shop:' + s.id).digest('hex'),
+      PLATFORM_BOT: (deps.getMainBotUsername && deps.getMainBotUsername()) || '',
+    });
+    if (process.env.PLATFORM_SHARE_AI_KEY === '1' && process.env.GEMINI_API_KEY) env.GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+    if (volumeDir) env.RAILWAY_VOLUME_MOUNT_PATH = path.join(volumeDir, 'shops', s.id);
+    else {
+      env.SHOP_LOCAL_DIR = path.join(__dirname, 'data', 'shops', s.id);
+      fs.mkdirSync(env.SHOP_LOCAL_DIR, { recursive: true });
+    }
+    return env;
+  }
+  async function start(id) {
+    const s = shops.get(id);
+    if (!s || !isActive(s) || procs.has(id)) return;
+    let port;
+    try { port = await freePort(); } catch (e) { console.error(`🏪 ${id}: port topilmadi`, e.message); return; }
+    if (procs.has(id)) return;
+    let env;
+    try { env = childEnv(s, port); } catch (e) {
+      console.error(`🏪 ${id}: ishga tushirib bo'lmadi (token ochilmadi):`, e.message);
+      await saveShop(id, { lastError: "Bot tokenini o'qib bo'lmadi (PLATFORM_SECRET/SESSION_SECRET o'zgargan bo'lishi mumkin)" });
+      return;
+    }
+    const entry = { child: null, port, ready: false, stopping: false, crashes: procs.get(id)?.crashes || [] };
+    const child = fork(path.join(__dirname, 'server.js'), [], {
+      env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], execArgv: ['--max-old-space-size=320'],
+    });
+    entry.child = child;
+    procs.set(id, entry);
+    const pipeLog = (stream, fn) => {
+      let buf = '';
+      stream.on('data', (d) => {
+        buf += d;
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (line.trim()) fn(`[🏪 ${id}] ${line}`.slice(0, 600)); }
+      });
+    };
+    pipeLog(child.stdout, console.log);
+    pipeLog(child.stderr, console.error);
+    child.on('message', (m) => { if (m && m.type === 'ready') { entry.ready = true; console.log(`🏪 ${id}: ishga tushdi (port ${port})`); } });
+    child.on('exit', (code, sig) => {
+      if (procs.get(id) !== entry) return;
+      procs.delete(id);
+      if (entry.stopping) return;
+      // Kutilmagan to'xtash: qayta ishga tushiramiz, tez-tez qulasa — to'xtatib, bosh adminga xabar
+      const now = Date.now();
+      const crashes = entry.crashes.filter(t => now - t < 15 * 60e3).concat(now);
+      console.error(`🏪 ${id}: jarayon to'xtadi (code ${code}, ${sig || ''}), ${crashes.length}-marta`);
+      if (crashes.length >= 5) {
+        saveShop(id, { lastError: `Jarayon 15 daqiqada ${crashes.length} marta to'xtadi — qayta ishga tushirilmadi` }).catch(() => {});
+        notifySuper(`⚠️ <b>${escHtml(shops.get(id)?.name || id)}</b> do'koni ishlamayapti: jarayon qayta-qayta to'xtadi. Admin panel → Do'konlar → qayta ishga tushiring.`);
+        return;
+      }
+      procs.set(id, { child: null, port: 0, ready: false, stopping: false, crashes, pendingRestart: true });
+      setTimeout(() => { if (procs.get(id)?.pendingRestart) { procs.delete(id); start(id).catch(() => {}); } }, Math.min(120e3, 5000 * crashes.length));
+    });
+  }
+  function stop(id) {
+    const e = procs.get(id);
+    if (!e) return;
+    e.stopping = true;
+    procs.delete(id);
+    if (e.child) {
+      e.child.kill('SIGTERM');
+      setTimeout(() => { try { e.child.kill('SIGKILL'); } catch (_) {} }, 5000).unref();
+    }
+  }
+  async function restart(id) { stop(id); await new Promise(r => setTimeout(r, 1500)); await start(id); }
+  function stopAll() { for (const id of [...procs.keys()]) stop(id); }
+  process.on('exit', () => { for (const e of procs.values()) { try { e.child && e.child.kill('SIGKILL'); } catch (_) {} } });
+  for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { stopAll(); setTimeout(() => process.exit(0), 300); });
+
+  // ----- So'rovlarni do'kon jarayoniga yo'naltirish -----
+  function shopTarget(req) {
+    const m = req.url.match(/^\/s\/([a-z0-9][a-z0-9-]{2,40})(\/|\?|$)/);
+    if (m) return { id: m[1], strip: true, bare: m[2] !== '/' };
+    const h = String(req.headers['x-shop-id'] || '');
+    if (h && ID_RE.test(h)) return { id: h, strip: false };
+    // <img src="/api/..."> kabi so'rovlar: sahifa manzilidan (Referer) aniqlaymiz
+    if (req.url.startsWith('/api/')) {
+      const ref = String(req.headers.referer || '');
+      const r = ref.match(/^https?:\/\/([^/]+)\/s\/([a-z0-9][a-z0-9-]{2,40})\//);
+      if (r && r[1] === req.headers.host) return { id: r[2], strip: false };
+    }
+    return null;
+  }
+  function page(res, status, title, text, { refresh = 0 } = {}) {
+    res.status(status).set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', 'no-store').send(`<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}<title>${escHtml(title)}</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0f1e;color:#e8ebff;font-family:system-ui,-apple-system,sans-serif;padding:24px;box-sizing:border-box;text-align:center}.c{max-width:360px}.i{font-size:46px;margin-bottom:12px}h1{font-size:20px;margin:0 0 8px}p{color:#a3abd0;font-size:14px;line-height:1.5;margin:0}</style></head>
+<body><div class="c"><div class="i">${status === 503 ? '⏳' : '🏪'}</div><h1>${escHtml(title)}</h1><p>${escHtml(text)}</p></div></body></html>`);
+  }
+  function proxy(req, res, next) {
+    const t = shopTarget(req);
+    if (!t) return next();
+    const isApi = /^\/(s\/[^/]+\/)?api\//.test(req.url);
+    if (t.strip && t.bare) {
+      const q = req.url.indexOf('?');
+      return res.redirect(301, `/s/${t.id}/${q >= 0 ? req.url.slice(q) : ''}`);
+    }
+    const s = shops.get(t.id);
+    if (!s || s.status === 'deleted') return isApi ? res.status(404).json({ error: "Do'kon topilmadi" }) : page(res, 404, "Do'kon topilmadi", "Bu manzilda do'kon yo'q yoki o'chirilgan.");
+    if (!isActive(s)) {
+      return isApi ? res.status(402).json({ error: "Do'kon vaqtincha ishlamayapti" })
+        : page(res, 402, `${s.name} vaqtincha ishlamayapti`, "Do'kon egasi tez orada uni qayta ochadi. Keyinroq kiring.");
+    }
+    const e = procs.get(t.id);
+    if (!e || !e.ready) {
+      if (!e) start(t.id).catch(() => {});
+      return isApi ? res.status(503).json({ error: "Do'kon ishga tushmoqda, bir necha soniyadan keyin qayta urining" })
+        : page(res, 503, "Do'kon ochilmoqda…", "Bir necha soniya kuting — sahifa o'zi yangilanadi.", { refresh: 4 });
+    }
+    const target = t.strip ? (req.url.slice(`/s/${t.id}`.length) || '/') : req.url;
+    const headers = { ...req.headers, 'x-forwarded-for': req.ip, 'x-forwarded-proto': req.protocol };
+    delete headers['x-shop-id'];
+    const preq = http.request({ host: '127.0.0.1', port: e.port, method: req.method, path: target, headers }, (pres) => {
+      res.writeHead(pres.statusCode, pres.headers);
+      pres.pipe(res);
+    });
+    preq.setTimeout(120e3, () => preq.destroy(new Error('timeout')));
+    preq.on('error', (err) => {
+      if (!res.headersSent) {
+        if (isApi) res.status(502).json({ error: "Do'kon javob bermadi, qayta urining" });
+        else page(res, 502, "Do'kon javob bermadi", 'Bir ozdan keyin qayta urining.', { refresh: 5 });
+      } else res.end();
+    });
+    req.pipe(preq);
+  }
+
+  // ----- Telegram -----
+  async function tg(token, method, params) {
+    const r = await fetch(`${tgApi}/bot${token}/${method}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params || {}), signal: AbortSignal.timeout(15000),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok) throw new Error(d.description || `HTTP ${r.status}`);
+    return d.result;
+  }
+  function notifyUser(uid, html) {
+    const bot = getBot();
+    if (!bot || !uid) return Promise.resolve(false);
+    return bot.sendMessage(String(uid), html, { parse_mode: 'HTML', disable_web_page_preview: true }).then(() => true).catch(() => false);
+  }
+  function notifySuper(html) { for (const id of getAdminIds()) notifyUser(id, html); }
+  const som = (n) => Math.round(Number(n) || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
+
+  // ----- Do'kon ochish -----
+  const creating = new Set();
+  async function createShop(user, body) {
+    const uid = String(user.id);
+    const name = String(body.name || '').trim().replace(/\s+/g, ' ');
+    const desc = String(body.desc || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+    const token = String(body.botToken || '').trim();
+    const cardNumber = String(body.cardNumber || '').replace(/\D/g, '');
+    const cardOwner = String(body.cardOwner || '').trim().replace(/\s+/g, ' ');
+    const contact = String(body.contact || '').trim().replace(/^@/, '').slice(0, 40);
+    const plan = PLANS[body.plan] ? body.plan : 'start';
+    if (name.length < 2 || name.length > 40) return { error: "Do'kon nomi 2–40 belgi bo'lsin" };
+    if (/[<>]/.test(name + desc + cardOwner)) return { error: "Matnda < > belgilari bo'lmasin" };
+    if (!/^\d{6,12}:[A-Za-z0-9_-]{30,}$/.test(token)) return { error: "Bot tokeni noto'g'ri. @BotFather bergan tokenni to'liq nusxalang" };
+    if (cardNumber.length !== 16) return { error: "Karta raqami 16 ta raqamdan iborat bo'lsin" };
+    if (cardOwner.length < 3 || cardOwner.length > 60) return { error: 'Karta egasining ismini yozing' };
+    if (contact && !/^[A-Za-z0-9_]{4,32}$/.test(contact)) return { error: "Telegram username noto'g'ri (masalan: dokon_admin)" };
+    const mine = [...shops.values()].filter(s => String(s.ownerId) === uid && s.status !== 'deleted');
+    if (mine.length && !isSuper(uid)) return { error: "Sizda allaqachon do'kon bor. Hozircha bitta foydalanuvchiga bitta do'kon." };
+    if ([...shops.values()].filter(s => s.status !== 'deleted').length >= maxShops) return { error: "Hozircha yangi do'kon ochib bo'lmaydi — joylar to'lgan. Keyinroq urinib ko'ring." };
+    if (creating.has(uid)) return { error: "Do'kon ochilmoqda, kuting" };
+    creating.add(uid);
+    try {
+      let me;
+      try { me = await tg(token, 'getMe'); } catch (e) { return { error: `Bot tokeni ishlamadi: ${e.message}` }; }
+      if (!me || !me.is_bot || !me.username) return { error: 'Bu token botga tegishli emas' };
+      const mainTok = String(deps.getMainBotToken ? deps.getMainBotToken() : '');
+      if (mainTok && mainTok.split(':')[0] === String(me.id)) return { error: "Bu asosiy do'kon boti — o'zingiz uchun yangi bot yarating" };
+      if ([...shops.values()].some(s => String(s.botId) === String(me.id) && s.status !== 'deleted')) return { error: "Bu bot boshqa do'konga ulangan" };
+      const id = String(me.username).toLowerCase().replace(/_/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 40);
+      if (!ID_RE.test(id)) return { error: "Bot username'idan manzil yasab bo'lmadi" };
+      if (shops.has(id) && shops.get(id).status !== 'deleted') return { error: "Bu bot allaqachon ro'yxatda" };
+      // Boshqa joyda webhook o'rnatilgan bo'lsa, bot xabarlarni olmaydi — o'chiramiz
+      await tg(token, 'deleteWebhook', { drop_pending_updates: false }).catch(() => {});
+      const now = Date.now();
+      const shop = {
+        name, desc, botUsername: me.username, botId: String(me.id), tokenEnc: encrypt(token), secret: encrypt(crypto.randomBytes(32).toString('hex')),
+        ownerId: uid, ownerName: [user.first_name, user.last_name].filter(Boolean).join(' ').slice(0, 80), ownerUsername: user.username || '',
+        contact: contact || user.username || '', cardNumber: cardNumber.replace(/(\d{4})(?=\d)/g, '$1 '), cardOwner,
+        plan, status: 'trial', trialEndsAt: now + TRIAL_DAYS * DAY, paidUntil: 0, createdAt: now, lastError: '',
+      };
+      await saveShop(id, shop);
+      await start(id);
+      const ps = publicShop(shops.get(id));
+      notifySuper(`🆕 <b>Yangi do'kon ochildi</b>\n🏪 ${escHtml(name)} — @${escHtml(me.username)}\n👤 ${escHtml(shop.ownerName)}${shop.ownerUsername ? ` (@${escHtml(shop.ownerUsername)})` : ''}\n📦 Tarif: ${PLANS[plan].name} · ${TRIAL_DAYS} kun bepul`);
+      notifyUser(uid, `🎉 <b>${escHtml(name)}</b> do'koningiz ochildi!\n\n1) @${escHtml(me.username)} botini oching va /start bosing\n2) /admin — admin panel: mahsulot qo'shing\n3) Do'kon havolasini mijozlarga ulashing\n\n🎁 ${TRIAL_DAYS} kun bepul. Tarif: <b>${PLANS[plan].name}</b>`);
+      return { ok: true, shop: ps };
+    } finally {
+      creating.delete(uid);
+    }
+  }
+
+  // ----- Obuna to'lovi (hisob-faktura) -----
+  async function createInvoice(user, shopId, body) {
+    const s = shops.get(shopId);
+    if (!s || String(s.ownerId) !== String(user.id)) return { error: "Do'kon topilmadi" };
+    const plan = PLANS[body.plan] ? body.plan : s.plan;
+    const months = MONTHS.includes(Number(body.months)) ? Number(body.months) : 1;
+    const base = prices[plan] * months;
+    const invoices = (await firebaseGet('platform/invoices')) || {};
+    const now = Date.now();
+    // Avvalgi to'lanmagan hisob shu do'kon uchun bekor qilinadi
+    for (const [iid, inv] of Object.entries(invoices)) {
+      if (inv && inv.shopId === shopId && inv.status === 'pending') await firebasePatch(`platform/invoices/${iid}`, { status: 'replaced' });
+    }
+    const taken = new Set([
+      ...Object.values(invoices).filter(i => i && i.status === 'pending' && now - (i.createdAt || 0) < 3 * DAY).map(i => Math.round(i.amount)),
+      ...((await getPendingOrderTotals().catch(() => [])) || []).map(Math.round),
+    ]);
+    let amount = 0;
+    for (let i = 0; i < 300; i++) {
+      const a = base + 1 + crypto.randomInt(999);
+      if (!taken.has(a)) { amount = a; break; }
+    }
+    if (!amount) return { error: "Hozir hisob yaratib bo'lmadi, birozdan keyin urining" };
+    const iid = `inv${now.toString(36)}${crypto.randomBytes(2).toString('hex')}`;
+    const inv = { shopId, plan, months, amount, status: 'pending', createdAt: now, ownerId: String(user.id) };
+    await firebasePatch(`platform/invoices/${iid}`, inv);
+    const card = getCard();
+    return { ok: true, invoice: { id: iid, ...inv, planName: PLANS[plan].name, card } };
+  }
+  async function confirmInvoice(iid, source) {
+    const inv = await firebaseGet(`platform/invoices/${iid}`);
+    if (!inv || inv.status !== 'pending') return { error: 'Hisob topilmadi yoki allaqachon yopilgan' };
+    const s = shops.get(inv.shopId);
+    if (!s) return { error: "Do'kon topilmadi" };
+    const now = Date.now();
+    const from = Math.max(now, Number(s.paidUntil) || 0, Number(s.trialEndsAt) || 0);
+    const paidUntil = from + inv.months * 30 * DAY;
+    const planChanged = inv.plan !== s.plan;
+    await firebasePatch(`platform/invoices/${iid}`, { status: 'paid', paidAt: now, paidVia: source || 'admin' });
+    await saveShop(inv.shopId, { plan: inv.plan, paidUntil, status: 'active', lastError: '' });
+    if (planChanged || !procs.has(inv.shopId)) restart(inv.shopId).catch(() => {});
+    const until = new Date(paidUntil).toLocaleDateString('uz-UZ', { timeZone: 'Asia/Tashkent' });
+    notifyUser(s.ownerId, `✅ <b>To'lov qabul qilindi!</b>\n🏪 ${escHtml(s.name)} — ${PLANS[inv.plan].name} tarifi\n📅 ${until} gacha faol. Rahmat! 💜`);
+    notifySuper(`💰 Obuna to'landi: <b>${escHtml(s.name)}</b> — ${PLANS[inv.plan].name}, ${inv.months} oy, ${som(inv.amount)} so'm (${escHtml(source || 'admin')})`);
+    return { ok: true, paidUntil };
+  }
+  // Asosiy do'konning to'lov kuzatuvidan: summa bitta kutilayotgan hisobga to'liq mos kelsa — tasdiqlaymiz
+  async function matchInvoices(amounts, source) {
+    if (!amounts || !amounts.size) return [];
+    const invoices = (await firebaseGet('platform/invoices')) || {};
+    const now = Date.now();
+    const hits = Object.entries(invoices).filter(([, i]) => i && i.status === 'pending' && now - (i.createdAt || 0) < 7 * DAY && amounts.has(String(Math.round(i.amount))));
+    if (hits.length !== 1) {
+      if (hits.length > 1) notifySuper(`⚠️ To'lov bir nechta obuna hisobiga mos keldi — qo'lda tasdiqlang (Admin → Do'konlar).`);
+      return [];
+    }
+    const [iid, inv] = hits[0];
+    const r = await confirmInvoice(iid, source);
+    if (r.error) return [];
+    const s = shops.get(inv.shopId);
+    return [{ id: iid, orderNum: `Obuna: ${s ? s.name : inv.shopId}`, total: inv.amount, userName: s ? s.ownerName : '' }];
+  }
+
+  // ----- Muddat kuzatuvi -----
+  async function sweep() {
+    const now = Date.now();
+    for (const s of [...shops.values()]) {
+      if (s.status === 'deleted' || s.status === 'suspended') continue;
+      const exp = expiresAt(s);
+      if (now >= exp) {
+        if (s.status !== 'expired') {
+          await saveShop(s.id, { status: 'expired' });
+          stop(s.id);
+          notifyUser(s.ownerId, `⏰ <b>${escHtml(s.name)}</b> do'konining ${Number(s.paidUntil) ? 'obunasi' : 'bepul sinov muddati'} tugadi — do'kon vaqtincha to'xtatildi.\n\nQayta ochish uchun: asosiy botdagi Mini App → Profil → Mening do'konim → "Obunani to'lash". Ma'lumotlaringiz saqlanib turadi.`);
+          notifySuper(`⏰ Muddati tugadi: <b>${escHtml(s.name)}</b> (@${escHtml(s.botUsername || '')})`);
+        }
+        continue;
+      }
+      if (exp - now < 2 * DAY && s.remindedFor !== exp) {
+        await saveShop(s.id, { remindedFor: exp });
+        const days = Math.max(1, Math.ceil((exp - now) / DAY));
+        notifyUser(s.ownerId, `🔔 <b>${escHtml(s.name)}</b>: ${Number(s.paidUntil) ? 'obuna' : 'bepul sinov'} muddati ${days} kundan keyin tugaydi.\n\nDo'kon to'xtab qolmasligi uchun: Mini App → Profil → Mening do'konim → "Obunani to'lash".`);
+      }
+      if (!procs.has(s.id)) start(s.id).catch(() => {});
+    }
+  }
+
+  // ----- API -----
+  function mount(app, { apiRateLimiter, verifyAdmin }) {
+    const json = require('express').json({ limit: '32kb' });
+    const auth = (req, res) => { const u = userFromInitData(req); if (!u) res.status(401).json({ error: 'Telegram orqali kiring' }); return u; };
+
+    app.get('/api/platform/info', apiRateLimiter, (req, res) => {
+      res.json({
+        trialDays: TRIAL_DAYS, months: MONTHS,
+        plans: Object.entries(PLANS).map(([k, v]) => ({ id: k, name: v.name, price: prices[k], features: PLAN_FEATURES[k], productLimit: Number.isFinite(PLAN_LIMITS[k].products) ? PLAN_LIMITS[k].products : null })),
+      });
+    });
+    app.get('/api/platform/my', apiRateLimiter, async (req, res) => {
+      const u = auth(req, res); if (!u) return;
+      const list = [...shops.values()].filter(s => String(s.ownerId) === String(u.id) && s.status !== 'deleted');
+      const invoices = (await firebaseGet('platform/invoices').catch(() => null)) || {};
+      res.json({
+        shops: list.map(s => {
+          const pend = Object.entries(invoices).find(([, i]) => i && i.shopId === s.id && i.status === 'pending' && Date.now() - i.createdAt < 3 * DAY);
+          return { ...publicShop(s), pendingInvoice: pend ? { id: pend[0], ...pend[1], planName: PLANS[pend[1].plan]?.name, card: getCard() } : null };
+        }),
+      });
+    });
+    app.post('/api/platform/shops', apiRateLimiter, json, async (req, res) => {
+      const u = auth(req, res); if (!u) return;
+      try {
+        const r = await createShop(u, req.body || {});
+        if (r.error) return res.status(400).json(r);
+        res.json(r);
+      } catch (e) {
+        console.error("Do'kon ochishda xato:", e);
+        res.status(500).json({ error: "Do'kon ochishda xatolik, qayta urining" });
+      }
+    });
+    app.post('/api/platform/my/:id/invoice', apiRateLimiter, json, async (req, res) => {
+      const u = auth(req, res); if (!u) return;
+      try {
+        const r = await createInvoice(u, req.params.id, req.body || {});
+        if (r.error) return res.status(400).json(r);
+        res.json(r);
+      } catch (e) { res.status(500).json({ error: "Hisob yaratib bo'lmadi" }); }
+    });
+
+    // Bosh admin
+    app.get('/api/admin/platform', apiRateLimiter, verifyAdmin, async (req, res) => {
+      const invoices = (await firebaseGet('platform/invoices').catch(() => null)) || {};
+      res.json({
+        prices, trialDays: TRIAL_DAYS, max: maxShops,
+        shops: [...shops.values()].filter(s => s.status !== 'deleted').map(s => publicShop(s, { full: true })).sort((a, b) => b.createdAt - a.createdAt),
+        invoices: Object.entries(invoices).filter(([, i]) => i && i.status === 'pending').map(([id, i]) => ({ id, ...i, shopName: shops.get(i.shopId)?.name || i.shopId, planName: PLANS[i.plan]?.name }))
+          .sort((a, b) => b.createdAt - a.createdAt),
+      });
+    });
+    app.post('/api/admin/platform/shops/:id/:action(extend|suspend|resume|restart|plan|delete)', apiRateLimiter, verifyAdmin, json, async (req, res) => {
+      const { id, action } = req.params;
+      const s = shops.get(id);
+      if (!s || s.status === 'deleted') return res.status(404).json({ error: "Do'kon topilmadi" });
+      try {
+        if (action === 'extend') {
+          const days = Math.max(1, Math.min(366, Math.round(Number(req.body?.days) || 30)));
+          const from = Math.max(Date.now(), expiresAt(s));
+          await saveShop(id, { paidUntil: from + days * DAY, status: 'active' });
+          await start(id);
+        } else if (action === 'suspend') {
+          await saveShop(id, { status: 'suspended' }); stop(id);
+        } else if (action === 'resume') {
+          await saveShop(id, { status: Number(s.paidUntil) > Date.now() ? 'active' : 'trial', lastError: '' }); await start(id);
+        } else if (action === 'restart') {
+          await saveShop(id, { lastError: '' });
+          const e = procs.get(id); if (e) e.crashes = [];
+          if (e && e.pendingRestart) procs.delete(id);
+          await restart(id);
+        } else if (action === 'plan') {
+          if (!PLANS[req.body?.plan]) return res.status(400).json({ error: "Tarif noto'g'ri" });
+          await saveShop(id, { plan: req.body.plan }); await restart(id);
+        } else if (action === 'delete') {
+          stop(id);
+          await saveShop(id, { status: 'deleted', tokenEnc: null, deletedAt: Date.now() });
+          if (req.body?.wipe === true) await firebaseDelete(`shops/${id}`).catch(() => {});
+        }
+        res.json({ ok: true, shop: shops.get(id) ? publicShop(shops.get(id), { full: true }) : null });
+      } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+    app.post('/api/admin/platform/invoices/:iid/:action(confirm|reject)', apiRateLimiter, verifyAdmin, async (req, res) => {
+      if (req.params.action === 'reject') {
+        await firebasePatch(`platform/invoices/${req.params.iid}`, { status: 'rejected' });
+        return res.json({ ok: true });
+      }
+      const r = await confirmInvoice(req.params.iid, 'admin');
+      if (r.error) return res.status(400).json(r);
+      res.json(r);
+    });
+    app.post('/api/admin/platform/prices', apiRateLimiter, verifyAdmin, json, async (req, res) => {
+      const next = { ...prices };
+      for (const k of Object.keys(PLANS)) {
+        const v = Math.round(Number(req.body?.[k]));
+        if (req.body?.[k] !== undefined) {
+          if (!(v >= 10000 && v <= 100000000)) return res.status(400).json({ error: `${PLANS[k].name}: narx noto'g'ri` });
+          next[k] = v;
+        }
+      }
+      prices = next;
+      await firebasePatch('platform/config', { prices });
+      res.json({ ok: true, prices });
+    });
+  }
+
+  async function init() {
+    await load();
+    // Do'konlarni birin-ketin ishga tushiramiz (server bir zumda ortiqcha yuklanmasin)
+    let delay = 2000;
+    for (const s of shops.values()) {
+      if (isActive(s)) { setTimeout(() => start(s.id).catch(() => {}), delay); delay += 1500; }
+    }
+    setInterval(() => sweep().catch(e => console.warn('Platforma kuzatuvi:', e.message)), 10 * 60e3).unref();
+    setTimeout(() => sweep().catch(() => {}), 60e3).unref();
+    console.log(`🏪 Platforma: ${shops.size} ta do'kon ro'yxatda`);
+  }
+
+  return { init, proxy, mount, matchInvoices, stopAll, _internals: { shops, procs, publicShop, encrypt, decrypt, sweep } };
+}
+
+module.exports = { createPlatform };
