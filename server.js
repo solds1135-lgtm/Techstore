@@ -819,6 +819,7 @@ async function refreshBts(orderId, { notify = true } = {}) {
     const next = { status: st.status, place: st.place, at: st.at, events: st.events, checkedAt: Date.now(), error: null,
       changedAt: st.status && st.status !== prev.status ? Date.now() : (prev.changedAt || Date.now()) };
     await firebasePatch(`orders/${orderId}/fulfillment`, { bts: next, btsRaw: st.raw });
+    onMaybeArrived(orderId).catch(() => {});
     // Holat o'zgarsa xaridorga qisqa xabar (birinchi tekshiruvda emas — u "jo'natildi" xabari bilan birga keladi)
     if (notify && prev.status && st.status && st.status !== prev.status && order.status === 'shipped') {
       const o = orderLines(order, orderId);
@@ -848,12 +849,29 @@ async function sweepBts() {
   }
 }
 
+// Buyurtma filialga yetib kelganmi (BTS holati yoki admin qo'lda yozgan holat bo'yicha) — "Oldim" tugmasi shundan keyin faol
+const ARRIVED_RE = /(yetib keldi|filialda|topshirishga tayyor|olib ketishingiz mumkin|topshirildi|yetkazib berildi|прибыл|пункт[еа]? выдачи|готов[оа]? к выдаче|вручен|доставлен|delivered|arrived|ready for pick)/i;
+function isArrived(order) {
+  const f = order?.fulfillment || {};
+  if (f.arrivedAt) return true;
+  const b = f.bts || {};
+  return ARRIVED_RE.test(b.status || '') || (Array.isArray(b.events) && b.events.some(e => ARRIVED_RE.test(e?.status || '')));
+}
+// Yetib kelgani birinchi marta aniqlanganda: belgilab qo'yamiz va xaridorga "Oldim" tugmali xabar yuboramiz
+async function onMaybeArrived(orderId) {
+  const order = await firebaseGet(`orders/${orderId}`);
+  if (!order || order.status !== 'shipped' || order.fulfillment?.arrivedAt || !isArrived(order)) return;
+  await firebasePatch(`orders/${orderId}/fulfillment`, { arrivedAt: Date.now() });
+  botFeatures.sendArrivedPrompt(order, orderId).catch(() => {});
+}
+
 function publicBts(o) {
   const f = o?.fulfillment || {};
   const b = f.bts || {};
   if (!f.btsId && !b.status) return null;
   return { id: f.btsId || '', status: b.status || '', place: b.place || '', at: b.at || 0, events: Array.isArray(b.events) ? b.events : [],
-    checkedAt: b.checkedAt || 0, error: b.error ? true : false, manual: !!b.manual, live: !!f.btsId && bts.configured() && hasFeature('btsTracking') };
+    checkedAt: b.checkedAt || 0, error: b.error ? true : false, manual: !!b.manual, live: !!f.btsId && bts.configured() && hasFeature('btsTracking'),
+    arrived: isArrived(o) };
 }
 
 // ===== BTS: do'konning o'z login/paroli (avtomatik kuzatuv) =====
@@ -905,7 +923,6 @@ async function shipOrder(orderId, { photoFileId = null, buffer = null, imgData =
     },
   });
   const btsState = btsId ? await refreshBts(orderId, { notify: false }).catch(() => null) : null;
-  botFeatures.sendArrivedPrompt(order, orderId).catch(() => {});
   if (botInstance) {
     for (const m of order.fulfillment?.adminMessages || []) {
       botInstance.editMessageReplyMarkup({ inline_keyboard: [[{ text: '✅ Buyurtma yuborildi', callback_data: 'noop' }]] }, { chat_id: m.chatId, message_id: m.messageId }).catch(() => {});
@@ -2630,6 +2647,11 @@ app.post('/api/admin/orders/:orderId/bts-status', apiRateLimiter, verifyAdmin, a
     const events = (Array.isArray(prev.events) ? prev.events : []).concat({ status, place, at: now, manual: true }).slice(-30);
     const next = { ...prev, status, place, at: now, events, checkedAt: now, changedAt: now, error: null, manual: true };
     await firebasePatch(`orders/${req.params.orderId}/fulfillment`, { bts: next });
+    // Yetib keldi holati bo'lsa — alohida "Oldim" xabari yuboriladi (oddiy holat xabari o'rniga)
+    if (order.status === 'shipped' && !order.fulfillment?.arrivedAt && ARRIVED_RE.test(status)) {
+      await onMaybeArrived(req.params.orderId);
+      return res.json({ ok: true, arrived: true, bts: publicBts({ fulfillment: { ...(order.fulfillment || {}), bts: next } }) });
+    }
     if (req.body?.notify !== false && order.status === 'shipped') {
       const o = orderLines(order, req.params.orderId);
       const text = `📍 ${o.num} buyurtmangiz holati: ${status}${place ? ' — ' + place : ''}\n\nBatafsil: Profil → Buyurtmalarim`;
@@ -3686,7 +3708,7 @@ async function remindPendingPayments(hours = 1) {
 }
 
 const botFeatures = createBotFeatures({
-  hasFeature, shopName: SHOP_NAME,
+  hasFeature, shopName: SHOP_NAME, isArrived: (o) => isArrived(o),
   firebaseGet, firebasePatch, firebaseDelete, getProducts, updateProduct,
   escHtml, fmtSom,
   getBot: () => botInstance,
@@ -3915,6 +3937,7 @@ app.post('/api/me/orders/:id/delivered', apiRateLimiter, async (req, res) => {
   try {
     const r = await ownOrder(req, res); if (!r) return;
     if (!['shipped', 'delivered'].includes(r.order.status)) return res.status(400).json({ error: "Buyurtma hali jo'natilmagan" });
+    if (r.order.status === 'shipped' && !isArrived(r.order)) return res.status(400).json({ error: "Buyurtma hali yetib kelmagan — filialga kelgach \"Oldim\" tugmasi faollashadi" });
     const was = r.order.status;
     await botFeatures.markDelivered(r.order, req.params.id);
     if (was !== 'delivered') sendStoreSticker(r.order.userId, 'congrats');
@@ -3926,7 +3949,7 @@ app.post('/api/me/orders/:id/review', apiRateLimiter, async (req, res) => {
   try {
     const r = await ownOrder(req, res); if (!r) return;
     if (r.order.review) return res.status(400).json({ error: 'Siz allaqachon fikr qoldirgansiz' });
-    if (!['shipped', 'delivered'].includes(r.order.status)) return res.status(400).json({ error: "Fikrni buyurtma yetib kelgach qoldirish mumkin" });
+    if (!['shipped', 'delivered'].includes(r.order.status) || (r.order.status === 'shipped' && !isArrived(r.order))) return res.status(400).json({ error: "Fikrni buyurtma yetib kelgach qoldirish mumkin" });
     if (r.order.status === 'shipped') await botFeatures.markDelivered(r.order, req.params.id);
     const photo = typeof req.body?.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(req.body.photo) && req.body.photo.length < 1.5e6 ? req.body.photo : null;
     const name = [r.user.first_name, r.user.last_name].filter(Boolean).join(' ').trim() || plainText(r.order.userName) || 'Xaridor';

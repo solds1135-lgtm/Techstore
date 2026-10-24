@@ -145,8 +145,8 @@ function createBotFeatures(deps) {
     if (!b || !order?.userId) return false;
     try {
       await b.sendMessage(order.userId,
-        `📬 Buyurtmangiz <b>${esc(order.orderNum || '#' + orderId)}</b> qo'lingizga yetib kelgach, pastdagi tugmani bosing — mahsulotni baholab, fikringizni qoldirasiz 🙏`,
-        { parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: '✅ Buyurtma yetib keldi', callback_data: `arrived:${orderId}` }]] } });
+        `📬 Buyurtmangiz <b>${esc(order.orderNum || '#' + orderId)}</b> yetib keldi${order.fulfillment?.bts?.place ? ` — ${esc(order.fulfillment.bts.place)}` : ''}!\n\nMahsulotni olgach, pastdagi <b>"Oldim"</b> tugmasini bosing va fikringizni qoldiring 🙏`,
+        { parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: '✅ Oldim', callback_data: `arrived:${orderId}` }]] } });
       return true;
     } catch (_) { return false; }
   }
@@ -172,6 +172,10 @@ function createBotFeatures(deps) {
     }
     if (order.status === 'delivered' && order.review) {
       return b.answerCallbackQuery(query.id, { text: 'Rahmat! Siz allaqachon fikr qoldirgansiz 💜', show_alert: true });
+    }
+    // "Oldim" faqat buyurtma yetib kelganidan keyin
+    if (order.status !== 'delivered' && !(deps.isArrived && deps.isArrived(order))) {
+      return b.answerCallbackQuery(query.id, { text: "Buyurtma hali yetib kelmagan — filialga kelgach xabar beramiz 📦", show_alert: true });
     }
     await markDelivered(order, orderId);
     await b.answerCallbackQuery(query.id, { text: 'Ajoyib! 🎉' });
