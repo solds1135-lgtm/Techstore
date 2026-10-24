@@ -20,7 +20,8 @@ let storageMode = VOLUME_DIR ? 'volume' : 'firebase'; // 'volume' | 'firebase' |
 let storageError = '';
 
 function getStorageInfo() {
-  return { mode: storageMode, persistent: storageMode !== 'ephemeral', error: storageError, volume: VOLUME_DIR || null };
+  return { mode: storageMode, persistent: storageMode !== 'ephemeral', error: storageError, volume: VOLUME_DIR || null,
+    secured: storageMode !== 'firebase' || !!fbServiceAccount(), authError: fbAuthError || '' };
 }
 
 function switchToLocalStorage(reason) {
@@ -46,7 +47,60 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // ===== DATABASE CONFIGURATION =====
-const DB_URL = "https://techstore-7018f-default-rtdb.firebaseio.com";
+const DB_URL = (process.env.FIREBASE_DB_URL || "https://techstore-7018f-default-rtdb.firebaseio.com").replace(/\/+$/, '');
+
+// Firebase'ga kalit bilan ulanish: Railway Variables'da FIREBASE_SERVICE_ACCOUNT — Firebase Console →
+// Project settings → Service accounts → "Generate new private key" faylining to'liq matni (JSON yoki base64).
+// Kalit bo'lsa, bazaning qoidalarini {".read": false, ".write": false} qilib yopish mumkin — server baribir ishlaydi.
+let fbSaCache, fbToken = { value: '', exp: 0 }, fbAuthError = '';
+function fbServiceAccount() {
+  if (fbSaCache !== undefined) return fbSaCache;
+  fbSaCache = null;
+  let raw = String(process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
+  if (!raw) return null;
+  try {
+    if (!raw.startsWith('{')) raw = Buffer.from(raw, 'base64').toString('utf8');
+    const sa = JSON.parse(raw);
+    if (!sa.client_email || !sa.private_key) throw new Error('client_email yoki private_key yo\'q');
+    sa.private_key = String(sa.private_key).replace(/\\n/g, '\n');
+    fbSaCache = sa;
+  } catch (e) {
+    fbAuthError = 'FIREBASE_SERVICE_ACCOUNT noto\'g\'ri: ' + e.message;
+    console.error('❌ ' + fbAuthError);
+  }
+  return fbSaCache;
+}
+async function fbAccessToken() {
+  const sa = fbServiceAccount();
+  if (!sa) return '';
+  if (fbToken.value && Date.now() < fbToken.exp) return fbToken.value;
+  const now = Math.floor(Date.now() / 1000);
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
+    iss: sa.client_email, aud: sa.token_uri || 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
+    scope: 'https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/firebase.database',
+  })}`;
+  const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(sa.private_key).toString('base64url');
+  const r = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${sig}` }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.access_token) {
+    fbAuthError = `Firebase token olinmadi: ${d.error_description || d.error || 'HTTP ' + r.status}`;
+    throw new Error(fbAuthError);
+  }
+  fbAuthError = '';
+  fbToken = { value: d.access_token, exp: Date.now() + Math.max(60, (Number(d.expires_in) || 3600) - 300) * 1000 };
+  return fbToken.value;
+}
+// Bazaga so'rov manzili (kalit bo'lsa — access_token bilan)
+async function fbUrl(pth) {
+  const u = `${DB_URL}/${pth}.json`;
+  const t = await fbAccessToken();
+  return t ? `${u}?access_token=${encodeURIComponent(t)}` : u;
+}
 
 // ===== MUTABLE SYSTEM SETTINGS =====
 let BOT_TOKEN = process.env.BOT_TOKEN || "";
@@ -283,7 +337,7 @@ async function prepareStorage() {
       // Volume birinchi marta ulanganda: mavjud ma'lumotlarni Firebase'dan (bo'lmasa repodagi fayldan) ko'chiramiz
       let seed = null;
       try {
-        const res = await fetch(`${DB_URL}/.json`, { signal: AbortSignal.timeout(15000) });
+        const res = await fetch(await fbUrl(''), { signal: AbortSignal.timeout(15000) });
         if (res.ok) seed = await res.json();
       } catch (e) { /* Firebase ishlamasa repodagi fayldan */ }
       if (!seed || typeof seed !== 'object') {
@@ -296,7 +350,7 @@ async function prepareStorage() {
   } else {
     // Firebase'ga yozish ishlayaptimi — sinab ko'ramiz
     try {
-      const res = await fetch(`${DB_URL}/_health.json`, {
+      const res = await fetch(await fbUrl('_health'), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ts: Date.now() }),
@@ -306,7 +360,9 @@ async function prepareStorage() {
         const body = (await res.text().catch(() => '')).slice(0, 120);
         throw new Error(`HTTP ${res.status} ${body}`);
       }
-      console.log('💾 Saqlash: Firebase (ishlayapti)');
+      console.log(fbServiceAccount()
+        ? '💾 Saqlash: Firebase (ishlayapti, kalit bilan himoyalangan)'
+        : "💾 Saqlash: Firebase (ishlayapti) — ⚠️ KALITSIZ: bazani hamma o'qiy/yoza oladi. Railway'ga FIREBASE_SERVICE_ACCOUNT qo'shing va qoidalarni yoping.");
     } catch (e) {
       switchToLocalStorage(e.message);
     }
@@ -318,7 +374,7 @@ async function prepareStorage() {
 async function firebaseGet(path) {
   if (storageMode !== 'firebase') return getNestedValue(readLocalDb(), path) ?? null;
   try {
-    const res = await fetch(`${DB_URL}/${path}.json`);
+    const res = await fetch(await fbUrl(path));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   } catch (e) {
@@ -331,7 +387,7 @@ async function firebaseGet(path) {
 async function firebasePut(path, data) {
   try {
     if (storageMode !== 'firebase') throw new Error('local');
-    const res = await fetch(`${DB_URL}/${path}.json`, {
+    const res = await fetch(await fbUrl(path), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
@@ -353,7 +409,7 @@ async function firebasePut(path, data) {
 async function firebasePatch(path, data) {
   try {
     if (storageMode !== 'firebase') throw new Error('local');
-    const res = await fetch(`${DB_URL}/${path}.json`, {
+    const res = await fetch(await fbUrl(path), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
@@ -375,7 +431,7 @@ async function firebasePatch(path, data) {
 async function firebaseDelete(path) {
   try {
     if (storageMode !== 'firebase') throw new Error('local');
-    const res = await fetch(`${DB_URL}/${path}.json`, {
+    const res = await fetch(await fbUrl(path), {
       method: 'DELETE'
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -926,7 +982,7 @@ async function loadPendingPayments() {
 async function registerPendingPaymentInDb(payment) {
   try {
     if (storageMode !== 'firebase') throw new Error('local');
-    const res = await fetch(`${DB_URL}/pending_payments.json`, {
+    const res = await fetch(await fbUrl('pending_payments'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payment)
@@ -1590,7 +1646,7 @@ const GLB_CHUNK = 2000000;
 const glbKey = pid => String(pid).replace(/[^\w-]/g, '_');
 const glbBackupOn = () => !VOLUME_DIR && storageMode === 'firebase';
 async function fbRaw(method, pth, body) {
-  const r = await fetch(`${DB_URL}/${pth}.json`, { method, headers: { 'Content-Type': 'application/json' },
+  const r = await fetch(await fbUrl(pth), { method, headers: { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();

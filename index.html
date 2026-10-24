@@ -11371,6 +11371,10 @@ function renderAssistantStatus(st) {
     warn.style.display = 'flex';
     warn.classList.add('as-warn-red');
     warn.innerHTML = `<i class="ti ti-info-circle"></i><div><b>Ma'lumotlar saqlanmayapti!</b> Firebase bazaga yozib bo'lmadi${stg.error ? ` (<code>${escHtml(stg.error)}</code>)` : ''}. Shu sababli har deploy'da ulangan akkaunt, API kalit, <b>yangi mahsulotlar va buyurtmalar</b> o'chib ketadi.<br><br><b>Yechim (1 daqiqa):</b> Railway → loyiha → servis ustida <b>Attach Volume</b> (yoki Ctrl/⌘+K → "Volume") → Mount path: <code>/data</code> → Deploy. Shundan so'ng hamma narsa doimiy diskda saqlanadi.</div>`;
+  } else if (stg.mode === 'firebase' && stg.secured === false) {
+    warn.style.display = 'flex';
+    warn.classList.add('as-warn-red');
+    warn.innerHTML = `<i class="ti ti-shield-x"></i><div><b>Baza himoyalanmagan!</b> Server Firebase'ga kalitsiz ulanmoqda — demak bazaning qoidalari hammaga ochiq: mijozlar ma'lumoti, karta raqami va buyurtmalarni istalgan odam o'qiy va o'zgartira oladi.${stg.authError ? ` (<code>${escHtml(stg.authError)}</code>)` : ''}<br><br><b>Yechim:</b> Firebase Console → ⚙️ Project settings → <b>Service accounts</b> → <b>Generate new private key</b>. Yuklangan fayl matnini Railway → Variables'ga <code>FIREBASE_SERVICE_ACCOUNT</code> nomi bilan qo'ying. Deploy'dan keyin bu ogohlantirish yo'qolsa — Realtime Database → <b>Rules</b>'ni <code>{"rules": {".read": false, ".write": false}}</code> qilib yoping.</div>`;
   } else if (!st.persistent) {
     warn.style.display = 'flex';
     warn.classList.remove('as-warn-red');
