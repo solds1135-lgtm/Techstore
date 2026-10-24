@@ -258,9 +258,19 @@ function createPayWatch({ load, save, onPaymentText }) {
     };
   }
   async function refresh() { if (client && state === 'connected') await scanBots(); return status(); }
+  // Xaridor "To'lovni tekshirish"ni bosganda: bank botlaridagi yangi xabarlarni darhol o'qish (10 soniyada bir martadan ko'p emas)
+  let lastCheck = 0, checking = null;
+  async function checkNow() {
+    if (!client || state !== 'connected') return;
+    if (checking) return checking;
+    if (Date.now() - lastCheck < 10e3) return;
+    lastCheck = Date.now();
+    checking = scanBots({ catchUp: true }).finally(() => { checking = null; });
+    return checking;
+  }
   const isConnected = () => state === 'connected';
 
-  return { init, status, refresh, sendCode, verifyCode, verifyPassword, disconnect, isConnected, BANK_BOTS };
+  return { init, status, refresh, checkNow, sendCode, verifyCode, verifyPassword, disconnect, isConnected, BANK_BOTS };
 }
 
 module.exports = { createPayWatch, BANK_BOTS };

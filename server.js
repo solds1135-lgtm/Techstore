@@ -2526,7 +2526,7 @@ app.post('/api/orders', apiRateLimiter, async (req, res) => {
       if (r.tampered) console.warn(`⚠️ Security: summa mos kelmadi (user ${userId})`);
       return res.status(400).json({ error: r.error });
     }
-    res.json({ success: true, orderNum: r.orderNum, amount: r.amount });
+    res.json({ success: true, id: r.id, orderNum: r.orderNum, amount: r.amount });
   } catch (e) {
     console.error("Order processing error:", e);
     res.status(500).json({ error: "Buyurtmani qayta ishlashda xatolik yuz berdi, qayta urinib ko'ring" });
@@ -3701,6 +3701,40 @@ app.get('/api/me/orders', apiRateLimiter, async (req, res) => {
     logRes500(res, e);
   }
 });
+
+// To'lov sahifasidagi "To'lovni tekshirish": bank botlari xabarlarini hozir qayta o'qib, buyurtma holatini qaytaradi
+app.post('/api/me/orders/:id/check-payment', apiRateLimiter, async (req, res) => {
+  const user = userFromInitData(req);
+  const bodyAnon = String(req.body?.userId || '');
+  try {
+    let o = await firebaseGet(`orders/${req.params.id}`);
+    // Telegram tashqarisida (anon) — faqat o'sha anon ID bilan
+    const owner = user ? String(user.id) : (/^anon[\w-]{0,40}$/.test(bodyAnon) ? bodyAnon : '');
+    if (!o || !owner || String(o.userId) !== owner) return res.status(404).json({ error: 'Buyurtma topilmadi' });
+    if (o.status === 'pending') {
+      await paywatch.checkNow().catch(e => console.warn('Tekshirishda xato:', e.message));
+      o = await firebaseGet(`orders/${req.params.id}`);
+    }
+    const paid = ['confirmed', 'paid', 'shipped', 'delivered'].includes(o.status);
+    res.json({ status: o.status, paid, orderNum: o.orderNum, total: o.total, watching: paywatch.isConnected() || !!PAYMENT_CHANNEL.id });
+  } catch (e) { logRes500(res, e); }
+});
+
+// To'lanmagan buyurtma 24 soatdan keyin bekor bo'ladi (to'lov sahifasini ochib, to'lamay ketganlar ro'yxatni to'ldirmasin).
+// Kech kelgan to'lov haqida admin baribir xabar oladi (reportUnmatchedPayment).
+async function expireUnpaidOrders() {
+  try {
+    const all = (await firebaseGet('orders')) || {};
+    const now = Date.now();
+    for (const [id, o] of Object.entries(all)) {
+      if (!o || o.status !== 'pending' || !o.createdAt || now - o.createdAt < 24 * 3600e3) continue;
+      await firebasePatch(`orders/${id}`, { status: 'cancelled', cancelReason: "to'lanmadi (24 soat)", cancelledAt: now });
+      const pp = pendingPayments.find(p => String(p.orderNum || '').replace('#', '') === id);
+      if (pp) await deletePendingPaymentFromDb(pp);
+    }
+  } catch (e) { console.warn("To'lanmagan buyurtmalarni tekshirishda xato:", e.message); }
+}
+setInterval(expireUnpaidOrders, 30 * 60e3).unref();
 
 // Xaridor buyurtmani ochganda BTS holatini yangilaydi (1 daqiqada ko'pi bilan bir marta)
 app.post('/api/me/orders/:id/track', apiRateLimiter, async (req, res) => {
