@@ -108,7 +108,18 @@ async function fbAccessToken() {
   return fbToken.value;
 }
 // Bazaga so'rov manzili (kalit bo'lsa — access_token bilan)
+// Baza yo'li faqat oddiy kalitlardan iborat bo'lsin: "orders/../../platform" kabi yo'l URL'da
+// normallashtirilib boshqa bo'limga (masalan, platformadagi boshqa do'konning yoki asosiy do'konning
+// ma'lumotiga) olib chiqmasin. Firebase kalitlarida . # $ [ ] baribir taqiqlangan.
+function assertDbPath(pth) {
+  const str = String(pth ?? '');
+  if (!str) return;
+  for (const seg of str.split('/')) {
+    if (!seg || /[.#$\[\]?%\\\x00-\x1f]/.test(seg)) throw Object.assign(new Error("Noto'g'ri baza yo'li"), { badPath: true });
+  }
+}
 async function fbUrl(pth) {
+  assertDbPath(pth);
   const full = [IS_TENANT ? `shops/${SHOP_ID}` : '', pth].filter(Boolean).join('/');
   const u = `${DB_URL}/${full}.json`;
   const t = await fbAccessToken();
@@ -384,6 +395,7 @@ async function prepareStorage() {
 
 // ===== FIREBASE REST CLIENT =====
 async function firebaseGet(path) {
+  try { assertDbPath(path); } catch (e) { return null; }
   if (storageMode !== 'firebase') return getNestedValue(readLocalDb(), path) ?? null;
   try {
     const res = await fetch(await fbUrl(path));
@@ -397,6 +409,7 @@ async function firebaseGet(path) {
 }
 
 async function firebasePut(path, data) {
+  assertDbPath(path);   // noto'g'ri yo'l — xato, lekin saqlash rejimi o'zgarmaydi
   try {
     if (storageMode !== 'firebase') throw new Error('local');
     const res = await fetch(await fbUrl(path), {
@@ -419,6 +432,7 @@ async function firebasePut(path, data) {
 }
 
 async function firebasePatch(path, data) {
+  assertDbPath(path);   // noto'g'ri yo'l — xato, lekin saqlash rejimi o'zgarmaydi
   try {
     if (storageMode !== 'firebase') throw new Error('local');
     const res = await fetch(await fbUrl(path), {
@@ -441,6 +455,7 @@ async function firebasePatch(path, data) {
 }
 
 async function firebaseDelete(path) {
+  assertDbPath(path);   // noto'g'ri yo'l — xato, lekin saqlash rejimi o'zgarmaydi
   try {
     if (storageMode !== 'firebase') throw new Error('local');
     const res = await fetch(await fbUrl(path), {
