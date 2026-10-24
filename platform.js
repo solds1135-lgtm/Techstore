@@ -9,7 +9,7 @@ const net = require('net');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { PLANS, PLAN_FEATURES, PLAN_LIMITS, TRIAL_DAYS } = require('./plans');
+const { PLANS, PLAN_FEATURES, PLAN_LIMITS, TRIAL_DAYS, DELETE_AFTER_DAYS } = require('./plans');
 
 const DAY = 86400e3;
 const ID_RE = /^[a-z0-9][a-z0-9-]{2,40}$/;
@@ -337,7 +337,7 @@ function createPlatform(deps) {
     const inv = await firebaseGet(`platform/invoices/${iid}`);
     if (!inv || inv.status !== 'pending') return { error: 'Hisob topilmadi yoki allaqachon yopilgan' };
     const s = shops.get(inv.shopId);
-    if (!s) return { error: "Do'kon topilmadi" };
+    if (!s || s.status === 'deleted') return { error: "Do'kon topilmadi yoki o'chirilgan" };
     const now = Date.now();
     const from = Math.max(now, Number(s.paidUntil) || 0, Number(s.trialEndsAt) || 0);
     const paidUntil = from + inv.months * 30 * DAY;
@@ -355,7 +355,8 @@ function createPlatform(deps) {
     if (!amounts || !amounts.size) return [];
     const invoices = (await firebaseGet('platform/invoices')) || {};
     const now = Date.now();
-    const hits = Object.entries(invoices).filter(([, i]) => i && i.status === 'pending' && now - (i.createdAt || 0) < 7 * DAY && amounts.has(String(Math.round(i.amount))));
+    const hits = Object.entries(invoices).filter(([, i]) => i && i.status === 'pending' && now - (i.createdAt || 0) < 7 * DAY
+      && shops.get(i.shopId) && shops.get(i.shopId).status !== 'deleted' && amounts.has(String(Math.round(i.amount))));
     if (hits.length !== 1) {
       if (hits.length > 1) notifySuper(`⚠️ To'lov bir nechta obuna hisobiga mos keldi — qo'lda tasdiqlang (Admin → Do'konlar).`);
       return [];
@@ -368,21 +369,49 @@ function createPlatform(deps) {
   }
 
   // ----- Muddat kuzatuvi -----
+  // Do'konni butunlay o'chirish: jarayon, ro'yxatdagi token, bazadagi va diskdagi ma'lumotlar
+  async function purgeShop(id, reason) {
+    const s = shops.get(id);
+    if (!s) return;
+    stop(id);
+    await saveShop(id, { status: 'deleted', tokenEnc: null, secret: null, deletedAt: Date.now(), deleteReason: reason || '' });
+    await firebaseDelete(`shops/${id}`).catch(e => console.warn(`🏪 ${id}: bazadan o'chirishda xato:`, e.message));
+    const dir = volumeDir ? path.join(volumeDir, 'shops', id) : path.join(__dirname, 'data', 'shops', id);
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* yo'q bo'lsa */ }
+    const invoices = (await firebaseGet('platform/invoices').catch(() => null)) || {};
+    for (const [iid, inv] of Object.entries(invoices)) {
+      if (inv && inv.shopId === id && inv.status === 'pending') await firebasePatch(`platform/invoices/${iid}`, { status: 'cancelled' }).catch(() => {});
+    }
+    console.log(`🏪 ${id}: o'chirildi (${reason || 'admin'})`);
+  }
+
   async function sweep() {
     const now = Date.now();
     for (const s of [...shops.values()]) {
       if (s.status === 'deleted' || s.status === 'suspended') continue;
       const exp = expiresAt(s);
       if (now >= exp) {
+        const everPaid = Number(s.paidUntil) > 0;
+        const graceDays = everPaid ? DELETE_AFTER_DAYS.paid : DELETE_AFTER_DAYS.trial;
+        const deleteAt = exp + graceDays * DAY;
+        const deleteDate = new Date(deleteAt).toLocaleDateString('uz-UZ', { timeZone: 'Asia/Tashkent' });
         if (s.status !== 'expired') {
           await saveShop(s.id, { status: 'expired' });
           stop(s.id);
-          notifyUser(s.ownerId, `⏰ <b>${escHtml(s.name)}</b> do'konining ${Number(s.paidUntil) ? 'obunasi' : 'bepul sinov muddati'} tugadi — do'kon vaqtincha to'xtatildi.\n\nQayta ochish uchun: asosiy botdagi Mini App → Profil → Mening do'konim → "Obunani to'lash". Ma'lumotlaringiz saqlanib turadi.`);
-          notifySuper(`⏰ Muddati tugadi: <b>${escHtml(s.name)}</b> (@${escHtml(s.botUsername || '')})`);
+          notifyUser(s.ownerId, `⏰ <b>${escHtml(s.name)}</b> do'konining ${everPaid ? 'obunasi' : 'bepul sinov muddati'} tugadi — do'kon to'xtatildi.\n\n⚠️ <b>${deleteDate}</b> gacha to'lov qilinmasa, do'kon va barcha ma'lumotlari (mahsulotlar, buyurtmalar) <b>butunlay o'chiriladi</b>.\n\nTo'lash: asosiy botdagi Mini App → Profil → Mening do'konim → "Obunani to'lash".`);
+          notifySuper(`⏰ Muddati tugadi: <b>${escHtml(s.name)}</b> (@${escHtml(s.botUsername || '')}) — to'lanmasa ${deleteDate} da o'chiriladi`);
+        } else if (now >= deleteAt) {
+          await purgeShop(s.id, everPaid ? "obuna to'lanmadi" : "bepul sinovdan keyin to'lanmadi");
+          notifyUser(s.ownerId, `🗑 <b>${escHtml(s.name)}</b> do'koni to'lov qilinmagani uchun o'chirildi. Xohlasangiz, istalgan vaqtda Mini App → Profil → Do'kon ochish orqali qaytadan ochishingiz mumkin.`);
+          notifySuper(`🗑 To'lanmagani uchun o'chirildi: <b>${escHtml(s.name)}</b> (@${escHtml(s.botUsername || '')})`);
+        } else if (deleteAt - now < DAY && s.deleteWarnedFor !== deleteAt) {
+          await saveShop(s.id, { deleteWarnedFor: deleteAt });
+          notifyUser(s.ownerId, `⚠️ <b>${escHtml(s.name)}</b>: ertaga do'kon va barcha ma'lumotlari butunlay o'chiriladi. Saqlab qolish uchun obunani to'lang: Mini App → Profil → Mening do'konim.`);
         }
         continue;
       }
-      if (exp - now < 2 * DAY && s.remindedFor !== exp) {
+      // Eslatma: bepul sinovda 1 kun, obunada 2 kun qolganda
+      if (exp - now < (Number(s.paidUntil) ? 2 : 1) * DAY && s.remindedFor !== exp) {
         await saveShop(s.id, { remindedFor: exp });
         const days = Math.max(1, Math.ceil((exp - now) / DAY));
         notifyUser(s.ownerId, `🔔 <b>${escHtml(s.name)}</b>: ${Number(s.paidUntil) ? 'obuna' : 'bepul sinov'} muddati ${days} kundan keyin tugaydi.\n\nDo'kon to'xtab qolmasligi uchun: Mini App → Profil → Mening do'konim → "Obunani to'lash".`);
@@ -398,7 +427,7 @@ function createPlatform(deps) {
 
     app.get('/api/platform/info', apiRateLimiter, (req, res) => {
       res.json({
-        trialDays: TRIAL_DAYS, months: MONTHS,
+        trialDays: TRIAL_DAYS, months: MONTHS, deleteAfter: DELETE_AFTER_DAYS,
         plans: Object.entries(PLANS).map(([k, v]) => ({ id: k, name: v.name, price: prices[k], features: PLAN_FEATURES[k], productLimit: Number.isFinite(PLAN_LIMITS[k].products) ? PLAN_LIMITS[k].products : null })),
       });
     });
@@ -466,9 +495,8 @@ function createPlatform(deps) {
           if (!PLANS[req.body?.plan]) return res.status(400).json({ error: "Tarif noto'g'ri" });
           await saveShop(id, { plan: req.body.plan }); await restart(id);
         } else if (action === 'delete') {
-          stop(id);
-          await saveShop(id, { status: 'deleted', tokenEnc: null, deletedAt: Date.now() });
-          if (req.body?.wipe === true) await firebaseDelete(`shops/${id}`).catch(() => {});
+          if (req.body?.wipe === true) await purgeShop(id, 'admin');
+          else { stop(id); await saveShop(id, { status: 'deleted', tokenEnc: null, secret: null, deletedAt: Date.now() }); }
         }
         res.json({ ok: true, shop: shops.get(id) ? publicShop(shops.get(id), { full: true }) : null });
       } catch (e) { res.status(500).json({ error: e.message }); }

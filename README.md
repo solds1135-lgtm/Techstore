@@ -28,14 +28,15 @@ npm start
 ## Platforma: bitta serverda ko'p do'kon
 
 Istalgan foydalanuvchi TechStore Mini App → Profil → **Do'kon ochish** orqali o'z do'konini ochadi: nom, @BotFather'dan olingan bot tokeni, karta va tarif.
-**7 kun bepul**, keyin oylik obuna (Start / Ideal / Professional — narxlar admin panel → Do'konlar bo'limida o'zgaradi).
+**3 kun bepul**, keyin oylik obuna (Start 250 000, Ideal 350 000, Professional 500 000 so'm); narxlarni admin panel → Do'konlar bo'limida o'zgartirish mumkin.
 
 - Har bir do'kon — `server.js`ning alohida jarayoni (`SHOP_ID` bilan): o'z boti, admin paneli, ma'lumotlari bazaning `shops/<id>` bo'limida.
   Mini App manzili: `APP_URL/s/<id>/`. Bitta deploy, alohida server shart emas. Har bir do'kon ~100 MB xotira oladi.
 - Tarif imkoniyatlari — `plans.js`. Cheklovlar serverda tekshiriladi, ilovada esa yopiq imkoniyatlar ko'rinmaydi.
 - Obuna to'lovi: egasi "Mening do'konim" → "Obunani to'lash" → unikal summa sizning kartangizga. To'lov sizning to'lov kuzatuvingizdan
   (kanal / SMS) avtomatik aniqlanadi yoki admin panel → Do'konlar → "To'landi" bilan tasdiqlanadi.
-- Muddat tugashidan 2 kun oldin egasiga eslatma; tugagach do'kon to'xtaydi (ma'lumotlari saqlanadi), to'lovdan keyin qayta ishga tushadi.
+- Muddat tugashidan oldin eslatma; tugagach do'kon to'xtaydi. To'lanmasa butunlay o'chiriladi: faqat bepul sinovdan o'tgan do'kon — 2 kundan keyin,
+  avval to'lagan do'kon — 7 kundan keyin (`PLATFORM_DELETE_TRIAL_DAYS`, `PLATFORM_DELETE_PAID_DAYS`). O'chirishdan bir kun oldin ogohlantiriladi.
 - Hozircha: bitta foydalanuvchiga bitta do'kon; yetkazib berish — BTS (mijozga bepul ko'rinadi); kategoriyalar elektronikaga moslangan;
   BTS kuzatuvi do'konlarda o'z BTS kalitlarisiz ishlamaydi.
 

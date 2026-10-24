@@ -5770,7 +5770,7 @@ input, textarea, select, button { font-family: inherit; }
           <div class="profile-menu-icon i3-box"><span style="font-size:20px;line-height:1">🏪</span></div>
           <div style="flex:1">
             <div class="profile-menu-label" id="shopMenuLabel">Do'kon ochish</div>
-            <div style="font-size:11px;color:var(--text2);margin-top:2px" id="shopMenuSub">O'z Telegram do'koningiz — 7 kun bepul</div>
+            <div style="font-size:11px;color:var(--text2);margin-top:2px" id="shopMenuSub">O'z Telegram do'koningiz — 3 kun bepul</div>
           </div>
           <i class="ti ti-chevron-right" style="color:rgba(255,255,255,0.2);font-size:16px"></i>
         </div>
@@ -6374,6 +6374,7 @@ function renderShopForm() {
     <div class="form-group"><label class="form-label">Karta raqami</label><input class="form-input" id="spCard" inputmode="numeric" maxlength="19" placeholder="0000 0000 0000 0000" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,16).replace(/(\\d{4})(?=\\d)/g,'$1 ')"></div>
     <div class="form-group"><label class="form-label">Karta egasi</label><input class="form-input" id="spCardOwner" maxlength="60" placeholder="Ism Familiya"></div>
     <div class="form-group"><label class="form-label">Mijozlar yozadigan Telegram (ixtiyoriy)</label><input class="form-input" id="spContact" maxlength="33" placeholder="@username" value="${u.username ? '@' + escText(u.username) : ''}"></div>
+    <div class="sp-note">⚠️ Bepul muddat tugagach to'lov qilinmasa, do'kon to'xtaydi va ${spInfo.deleteAfter ? spInfo.deleteAfter.trial : 2} kundan keyin barcha ma'lumotlari bilan butunlay o'chiriladi.</div>
     <div class="sp-note">Do'kon admini — siz (Telegram ID ${escText(u.id || '')}). Yetkazib berish hozircha BTS pochta orqali, ilovada mijozga bepul ko'rsatiladi. Kategoriyalar elektronika va gadjetlarga moslashtirilgan.</div>
     <button class="btn-approve" id="spSubmit" style="width:100%;height:50px" onclick="submitShop()"><i class="ti ti-building-store"></i> Do'konni ochish — ${spInfo.trialDays} kun bepul</button>`;
 }
@@ -6423,6 +6424,7 @@ function renderMyShop(sh) {
         <button class="ot-btn" style="height:42px" onclick="copyText('${escText(sh.botLink)}')"><i class="ti ti-copy"></i> Havolani nusxalash</button>
       </div>
     </div>
+    ${sh.status === 'expired' ? `<div class="sp-note" style="color:var(--orange)">⚠️ Do'kon to'xtatilgan. To'lov qilinmasa, tez orada barcha ma'lumotlari bilan butunlay o'chiriladi.</div>` : ''}
     ${sh.status === 'suspended' ? `<div class="sp-note">Do'kon platforma tomonidan to'xtatilgan. Savollar bo'lsa, admin bilan bog'laning.</div>` : `
     <div id="spPayBox">${inv ? spInvoiceHtml(inv) : `
       <div class="fs-label">Obunani to'lash</div>
