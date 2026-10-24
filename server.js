@@ -9,7 +9,7 @@ const { createAssistant, CATEGORY_ENUM } = require('./assistant');
 const PRODUCT_TYPES = require('./product-types');
 const { createModel3D } = require('./model3d');
 const bts = require('./bts');
-const { createPayWatch } = require('./paywatch');
+const { createPayWatch, encrypt: secretEncrypt, decrypt: secretDecrypt } = require('./paywatch');
 
 // ===== DO'KON (PLATFORMA) REJIMI =====
 // SHOP_ID bo'sh — bu asosiy do'kon (TechStore) va platforma. SHOP_ID berilgan bo'lsa — bu server platformada
@@ -850,11 +850,20 @@ async function sweepBts() {
 
 function publicBts(o) {
   const f = o?.fulfillment || {};
-  if (!f.btsId) return null;
   const b = f.bts || {};
-  return { id: f.btsId, status: b.status || '', place: b.place || '', at: b.at || 0, events: Array.isArray(b.events) ? b.events : [],
-    checkedAt: b.checkedAt || 0, error: b.error ? true : false, live: bts.configured() && hasFeature('btsTracking') };
+  if (!f.btsId && !b.status) return null;
+  return { id: f.btsId || '', status: b.status || '', place: b.place || '', at: b.at || 0, events: Array.isArray(b.events) ? b.events : [],
+    checkedAt: b.checkedAt || 0, error: b.error ? true : false, manual: !!b.manual, live: !!f.btsId && bts.configured() && hasFeature('btsTracking') };
 }
+
+// ===== BTS: do'konning o'z login/paroli (avtomatik kuzatuv) =====
+async function loadBtsCredentials() {
+  try {
+    const c = await firebaseGet('settings/bts');
+    if (c && c.username && c.passwordEnc) bts.setCredentials({ username: c.username, password: secretDecrypt(c.passwordEnc), inn: c.inn || '' });
+  } catch (e) { console.warn('BTS sozlamalarini yuklashda xato:', e.message); }
+}
+
 
 // Buyurtmani "jo'natildi" qilish (bot va admin panel uchun umumiy): xaridorga chek bilan xabar
 async function shipOrder(orderId, { photoFileId = null, buffer = null, imgData = null, note = '', btsId = '', shippedBy = '' }) {
@@ -1192,6 +1201,7 @@ const PLAN_ROUTE_GATES = [
   [/^\/api\/admin\/products\/[^/]+\/post-channel/, 'autopost'],
   [/^\/api\/admin\/stickers/, 'stickers'],
   [/^\/api\/admin\/(payment-hook|payment-channel|paywatch)/, 'autoPayment'],
+  [/^\/api\/admin\/bts-settings/, 'btsTracking'],
   [/^\/api\/payment-hook\//, 'autoPayment'],
   [/^\/api\/admin\/weekly-insights/, 'reports'],
   [/^\/api\/me\/orders\/[^/]+\/review/, 'reviews'],
@@ -2580,6 +2590,56 @@ app.post('/api/admin/orders/:orderId/ship', apiRateLimiter, verifyAdmin, async (
   }
 });
 
+app.get('/api/admin/bts-settings', apiRateLimiter, verifyAdmin, async (req, res) => {
+  const c = (await firebaseGet('settings/bts').catch(() => null)) || {};
+  res.json({ configured: bts.configured(), username: c.username || '', inn: c.inn || '', source: c.username ? 'panel' : (bts.configured() ? 'env' : null) });
+});
+app.post('/api/admin/bts-settings', apiRateLimiter, verifyAdmin, async (req, res) => {
+  const b = req.body || {};
+  if (b.clear === true) {
+    await firebasePut('settings/bts', null).catch(() => {});
+    bts.setCredentials(null);
+    return res.json({ ok: true, configured: bts.configured() });
+  }
+  const username = String(b.username || '').trim().slice(0, 80);
+  const password = String(b.password || '');
+  const inn = String(b.inn || '').replace(/\D/g, '').slice(0, 14);
+  if (!username || !password) return res.status(400).json({ error: 'Login va parolni kiriting' });
+  try {
+    await bts.testCredentials({ username, password, inn });
+  } catch (e) {
+    return res.status(400).json({ error: `BTS kirishni qabul qilmadi: ${String(e.message || e).slice(0, 160)}` });
+  }
+  await firebasePut('settings/bts', { username, passwordEnc: secretEncrypt(password), inn, savedAt: Date.now() });
+  bts.setCredentials({ username, password, inn });
+  sweepBts().catch(() => {});
+  res.json({ ok: true, configured: true });
+});
+
+// Qo'lda: admin jo'natma holatini o'zi yozadi (BTS kalitlari bo'lmasa yoki tekshirib ko'rib) — xaridorga ko'rinadi
+app.post('/api/admin/orders/:orderId/bts-status', apiRateLimiter, verifyAdmin, async (req, res) => {
+  try {
+    const status = String(req.body?.status || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+    const place = String(req.body?.place || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+    if (!status) return res.status(400).json({ error: 'Holatni yozing' });
+    const order = await firebaseGet(`orders/${req.params.orderId}`);
+    if (!order) return res.status(404).json({ error: 'Buyurtma topilmadi' });
+    if (!['shipped', 'delivered'].includes(order.status)) return res.status(400).json({ error: "Avval buyurtmani jo'natildi deb belgilang" });
+    const prev = order.fulfillment?.bts || {};
+    const now = Date.now();
+    const events = (Array.isArray(prev.events) ? prev.events : []).concat({ status, place, at: now, manual: true }).slice(-30);
+    const next = { ...prev, status, place, at: now, events, checkedAt: now, changedAt: now, error: null, manual: true };
+    await firebasePatch(`orders/${req.params.orderId}/fulfillment`, { bts: next });
+    if (req.body?.notify !== false && order.status === 'shipped') {
+      const o = orderLines(order, req.params.orderId);
+      const text = `📍 ${o.num} buyurtmangiz holati: ${status}${place ? ' — ' + place : ''}\n\nBatafsil: Profil → Buyurtmalarim`;
+      const html = `📍 <b>${escStored(o.num)}</b> buyurtmangiz holati:\n<b>${escHtml(status)}</b>${place ? ' — ' + escHtml(place) : ''}\n\nBatafsil: Profil → Buyurtmalarim`;
+      messageCustomer(order, { text, html }).catch(() => {});
+    }
+    res.json({ ok: true, bts: publicBts({ fulfillment: { ...(order.fulfillment || {}), bts: next } }) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // Admin panel: BTS jo'natma raqamini qo'shish/o'zgartirish va holatni yangilash
 app.post('/api/admin/orders/:orderId/bts', apiRateLimiter, verifyAdmin, async (req, res) => {
   try {
@@ -3641,7 +3701,7 @@ const botFeatures = createBotFeatures({
     const d = await firebaseGet('');
     if (d && typeof d === 'object') {
       delete d.models3d_data;
-      if (d.settings) delete d.settings.paywatch;
+      if (d.settings) { delete d.settings.paywatch; delete d.settings.bts; }
       // Platformadagi do'konlarning ma'lumotlari ularning o'z zaxirasiga ketadi; tokenlar zaxiraga kirmaydi
       delete d.shops;
       if (d.platform && d.platform.shops) {
@@ -4326,6 +4386,7 @@ app.listen(PORT, IS_TENANT ? '127.0.0.1' : undefined, async () => {
   initializeTelegramBot();
   if (hasFeature('assistant')) await assistant.init();
   if (platform) await platform.init().catch(e => console.error('Platformani ishga tushirishda xato:', e.message));
+  if (hasFeature('btsTracking')) await loadBtsCredentials();
   if (hasFeature('autoPayment')) paywatch.init().catch(e => console.error('Karta kuzatuvini ishga tushirishda xato:', e.message));
   setTimeout(sweepConfirmedOrders, 20000);
   setInterval(sweepConfirmedOrders, 60000);

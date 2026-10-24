@@ -7,9 +7,20 @@
 
 const BASE = (process.env.BTS_API_URL || 'http://api.bts.uz:8080/index.php').replace(/\/+$/, '');
 let tokenCache = { token: null, exp: 0 };
+// Kalitlar: do'kon admin panelida kiritgan login/parol (setCredentials), bo'lmasa Railway Variables
+let creds = null;
+function credentials() {
+  if (creds && creds.username && creds.password) return creds;
+  if (process.env.BTS_USERNAME && process.env.BTS_PASSWORD) return { username: process.env.BTS_USERNAME, password: process.env.BTS_PASSWORD, inn: process.env.BTS_INN || '' };
+  return null;
+}
+function setCredentials(c) {
+  creds = c && c.username && c.password ? { username: String(c.username), password: String(c.password), inn: String(c.inn || '') } : null;
+  tokenCache = { token: null, exp: 0 };
+}
 
 function configured() {
-  return !!(process.env.BTS_USERNAME && process.env.BTS_PASSWORD);
+  return !!credentials();
 }
 
 function url(route, params = {}) {
@@ -49,10 +60,10 @@ function pick(obj, keys, depth = 0) {
 
 async function getToken() {
   if (tokenCache.token && Date.now() < tokenCache.exp) return tokenCache.token;
-  if (!configured()) throw new Error('BTS kalitlari kiritilmagan (BTS_USERNAME, BTS_PASSWORD, BTS_INN)');
+  if (!configured()) throw new Error("BTS login va paroli kiritilmagan (Admin panel → Sozlamalar → BTS pochta)");
   const data = await call('v1/auth/get-token', {
     method: 'POST', auth: false,
-    body: { username: process.env.BTS_USERNAME, password: process.env.BTS_PASSWORD, inn: process.env.BTS_INN || '' },
+    body: { username: credentials().username, password: credentials().password, inn: credentials().inn || '' },
   });
   const token = pick(data, ['token', 'access_token', 'accessToken', 'auth_key']);
   if (!token || typeof token !== 'string') throw new Error('BTS token javobda topilmadi');
@@ -146,4 +157,11 @@ function looksDelivered(status) {
   return /(вручен|доставлен|yetkazib berildi|topshirildi|delivered)/i.test(String(status || ''));
 }
 
-module.exports = { configured, track, normalize, looksDelivered, getToken };
+// Login/parolni tekshirish: token olinadimi (kalitlarni saqlashdan oldin)
+async function testCredentials(c) {
+  const prev = creds, prevTok = tokenCache;
+  setCredentials(c);
+  try { await getToken(); return true; } finally { creds = prev; tokenCache = prevTok; }
+}
+
+module.exports = { configured, track, normalize, looksDelivered, getToken, setCredentials, testCredentials };

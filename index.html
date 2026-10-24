@@ -4523,6 +4523,8 @@ input, textarea, select, button { font-family: inherit; }
 .pay-check-msg { margin: 0 0 10px; padding: 12px 14px; border-radius: 14px; font-size: 13px; line-height: 1.5; background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.25); color: #fde68a; }
 .pay-check-msg.err { background: rgba(248,113,113,.08); border-color: rgba(248,113,113,.25); color: #fecaca; }
 .pay-check-msg small { display: block; color: var(--text2); font-size: 11.5px; margin-top: 4px; }
+.bts-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.bts-quick button { padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: var(--text); font: 600 12px 'Manrope', sans-serif; cursor: pointer; }
 .pw-acc { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); margin-top: 12px; }
 .pw-acc b { display: block; font-size: 14px; } .pw-acc small { font-size: 12px; color: var(--text2); }
 .pw-dot { width: 10px; height: 10px; border-radius: 50%; background: #6b7280; flex-shrink: 0; } .pw-dot.on { background: var(--green); box-shadow: 0 0 0 4px rgba(52,211,153,.18); }
@@ -5531,6 +5533,16 @@ input, textarea, select, button { font-family: inherit; }
           <div class="pay-note">🔒 Tizim bu akkauntda faqat @HUMOcardbot va @CardXabarBot xabarlarini o'qiydi — boshqa chatlaringiz o'qilmaydi. Ulanish serverda shifrlangan holda saqlanadi; Telegram → Sozlamalar → Qurilmalar bo'limida "Shop Payments" sifatida ko'rinadi va istalgan payt uzish mumkin. Xaridorlar botga summa yozib o'zini tasdiqlay olmaydi.</div>
           <div class="fs-label" style="margin-top:14px">Oxirgi tekshirilgan xabarlar</div>
           <div id="payLog" class="pay-log"><div class="st-empty">Hali xabar kelmadi</div></div>
+        </div>
+        <div class="settings-section card-cyan" data-feat="btsTracking" style="margin-top:14px;margin-bottom:0">
+          <div class="settings-section-title">🚚 BTS POCHTA — AVTOMATIK KUZATUV</div>
+          <div class="as-hint" style="margin-top:0">BTS biznes kabinetingiz login va parolini kiriting — jo'natilgan buyurtmalar qayerdaligi har 10 daqiqada BTS'dan olinib, xaridorga ko'rsatiladi. Kiritmasangiz, holatni buyurtma oynasida <b>qo'lda</b> yangilab turasiz.</div>
+          <div id="btsSetStatus" class="as-hint"></div>
+          <div class="form-group"><label class="form-label">BTS login</label><input class="form-input" id="btsSetUser" autocomplete="off" autocapitalize="off" placeholder="login"></div>
+          <div class="form-group"><label class="form-label">BTS parol</label><input class="form-input" id="btsSetPass" type="password" autocomplete="new-password" placeholder="••••••"></div>
+          <div class="form-group" style="margin-bottom:0"><label class="form-label">INN (ixtiyoriy)</label><input class="form-input" id="btsSetInn" inputmode="numeric" maxlength="14" placeholder="123456789"></div>
+          <button class="settings-save-btn btn-cyan" id="btsSetBtn" onclick="saveBtsSettings()"><i class="ti ti-plug-connected"></i> Tekshirish va saqlash</button>
+          <button class="ot-btn" id="btsClearBtn" style="width:100%;margin-top:8px;display:none" onclick="clearBtsSettings()">O'chirish</button>
         </div>
         <div class="settings-section card-purple" style="margin-top:14px;margin-bottom:0">
           <div class="settings-section-title">📢 TELEGRAM KANAL</div>
@@ -6850,6 +6862,42 @@ async function loadPaymentHookInfo() {
   } catch (e) { /* jurnal yuklanmadi */ }
 }
 
+// ===== BTS: do'konning o'z login/paroli =====
+async function loadBtsSettings() {
+  if (!shopHas('btsTracking') || !document.getElementById('btsSetStatus')) return;
+  try {
+    const r = await fetch('/api/admin/bts-settings', { headers: { 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' } });
+    if (!r.ok) return;
+    const d = await r.json();
+    const el = document.getElementById('btsSetStatus');
+    el.innerHTML = d.configured ? `✅ <b>Ulangan</b>${d.username ? ` (login: ${escHtml(d.username)})` : ' (server sozlamalaridan)'} — holat avtomatik yangilanadi.` : "⚪ Kiritilmagan — holatni buyurtma oynasida qo'lda yangilaysiz.";
+    const u = document.getElementById('btsSetUser'); if (u && !u.value) u.value = d.username || '';
+    const i = document.getElementById('btsSetInn'); if (i && !i.value) i.value = d.inn || '';
+    document.getElementById('btsClearBtn').style.display = d.source === 'panel' ? '' : 'none';
+  } catch (e) {}
+}
+async function saveBtsSettings() {
+  const v = id => (document.getElementById(id)?.value || '').trim();
+  setBtnLoading('btsSetBtn', true, 'Tekshirilmoqda...');
+  try {
+    const r = await fetch('/api/admin/bts-settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' },
+      body: JSON.stringify({ username: v('btsSetUser'), password: document.getElementById('btsSetPass').value, inn: v('btsSetInn') }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Xatolik');
+    document.getElementById('btsSetPass').value = '';
+    showToast('BTS ulandi ✓', '✓', 'var(--green)');
+    loadBtsSettings();
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); } finally { setBtnLoading('btsSetBtn', false); }
+}
+async function clearBtsSettings() {
+  if (!(await confirmAsync("BTS login va paroli o'chirilsinmi? Holat endi qo'lda yangilanadi."))) return;
+  try {
+    await fetch('/api/admin/bts-settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' }, body: JSON.stringify({ clear: true }) });
+    document.getElementById('btsSetUser').value = ''; document.getElementById('btsSetInn').value = '';
+    loadBtsSettings();
+  } catch (e) {}
+}
+
 // ===== KARTA XABARLARINI KUZATISH: akkaunt ulash (@HUMOcardbot, @CardXabarBot) =====
 function pwHeaders() { return { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' }; }
 async function pwApi(path, body) {
@@ -6940,7 +6988,7 @@ function copyPayHook() {
 }
 
 function loadSettingsUI() {
-  if (adminUnlocked && document.getElementById('payLog')) { loadPaymentHookInfo(); loadPaywatch(); }
+  if (adminUnlocked && document.getElementById('payLog')) { loadPaymentHookInfo(); loadPaywatch(); loadBtsSettings(); }
   document.getElementById('settCardNumber').value = CARD_NUMBER;
   document.getElementById('settCardOwner').value = CARD_OWNER;
   if(document.getElementById('settBotToken')) document.getElementById('settBotToken').value = BOT_TOKEN;
@@ -8646,9 +8694,9 @@ async function refreshOrdersTracking() {
 }
 
 function btsTrackHtml(b, fmtDate) {
-  if (!b || !b.id) return '';
-  const head = `<div class="bts-head"><span><i class="ti ti-map-pin"></i> BTS kuzatuv</span><button class="bts-id" onclick="copyText('${escText(b.id)}')">${escText(b.id)} <i class="ti ti-copy"></i></button></div>`;
-  if (!b.live) return `<div class="bts-box">${head}</div>`;
+  if (!b || (!b.id && !b.status)) return '';
+  const head = `<div class="bts-head"><span><i class="ti ti-map-pin"></i> ${b.live ? 'BTS kuzatuv' : 'Jo\'natma holati'}</span>${b.id ? `<button class="bts-id" onclick="copyText('${escText(b.id)}')">${escText(b.id)} <i class="ti ti-copy"></i></button>` : ''}</div>`;
+  if (!b.status && !b.live) return `<div class="bts-box">${head}<div class="bts-empty">Holat do'kon tomonidan shu yerda yangilab boriladi.</div></div>`;
   if (!b.status) return `<div class="bts-box">${head}<div class="bts-empty">${b.error ? "BTS'dan ma'lumot olib bo'lmadi, birozdan keyin yana tekshiriladi." : "BTS tizimida hali holat yo'q — jo'natma ro'yxatga olingach shu yerda ko'rinadi."}</div></div>`;
   const ev = (b.events || []).slice().reverse().slice(0, 6);
   const rows = ev.length ? `<div class="bts-ev">${ev.map((e, i) => `<div class="bts-e${i === 0 ? ' cur' : ''}"><i></i><div><b>${escText(e.status)}</b>${e.place || e.at ? `<small>${[e.place ? escText(e.place) : '', e.at ? fmtDate(e.at) : ''].filter(Boolean).join(' · ')}</small>` : ''}</div></div>`).join('')}</div>` : '';
@@ -9582,6 +9630,12 @@ function openChek(name, prod, price, time, status, userId, chekImg, userUsername
         <div class="ship-title"><i class="ti ti-map-pin"></i> BTS kuzatuv</div>
         <input class="form-input" id="btsIdInput" maxlength="40" value="${escHtml(extra?.order?.fulfillment?.btsId || '')}" placeholder="BTS jo'natma raqami">
         <button class="btn-approve" id="btsSaveBtn" style="width:100%" onclick="saveOrderBts('${extra.id}')"><i class="ti ti-refresh"></i> Saqlash va holatni yangilash</button>
+        <div class="ship-title" style="margin-top:14px"><i class="ti ti-pencil"></i> Holatni qo'lda yangilash</div>
+        <div class="as-hint" style="margin:-2px 0 8px">BTS'da tekshirib, jo'natma qayerdaligini yozing — xaridor "Buyurtmalarim"da ko'radi va botga xabar boradi.</div>
+        <div class="bts-quick">${["Qabul qilindi", "Yo'lda", "Filialga yetib keldi", "Topshirishga tayyor", "Topshirildi"].map(t => `<button type="button" onclick="document.getElementById('btsManStatus').value=this.textContent">${t}</button>`).join('')}</div>
+        <input class="form-input" id="btsManStatus" maxlength="120" placeholder="Holat (masalan: Yo'lda)">
+        <input class="form-input" id="btsManPlace" maxlength="120" placeholder="Joy (ixtiyoriy, masalan: Samarqand filiali)">
+        <button class="btn-approve" id="btsManBtn" style="width:100%" onclick="saveManualBts('${extra.id}')"><i class="ti ti-send"></i> Holatni saqlash va xaridorga yuborish</button>
       </div>` : ''}
       ${extra?.order?.shipProof ? `<button class="ot-btn" style="width:100%;margin-bottom:10px;height:46px" onclick="openZoomFromSrc('${extra.order.shipProof}')"><i class="ti ti-file-invoice"></i> BTS chekini ko'rish</button>` : ''}
       ${uid ? `<button onclick="openTgUserDirect('${uid}','${uname||''}')" style="width:100%;height:50px;border-radius:14px;background:linear-gradient(135deg,#29a8eb,#0088cc);border:none;color:#fff;font-family:'Manrope',sans-serif;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 16px rgba(0,136,204,0.4);margin-bottom:10px">
@@ -9652,6 +9706,24 @@ async function shipFromPanel(id) {
   } finally {
     setBtnLoading('shipBtn', false);
   }
+}
+
+async function saveManualBts(id) {
+  const status = document.getElementById('btsManStatus').value.trim();
+  const place = document.getElementById('btsManPlace').value.trim();
+  if (!status) return showToast('Holatni yozing yoki tanlang', '⚠️', 'var(--orange)');
+  setBtnLoading('btsManBtn', true, 'Saqlanmoqda...');
+  try {
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(id)}/bts-status`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' },
+      body: JSON.stringify({ status, place })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Xatolik');
+    showToast('Holat saqlandi — xaridorga yuborildi', '✓', 'var(--green)');
+    closeModal('chekModal');
+    loadAdminOrders();
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); } finally { setBtnLoading('btsManBtn', false); }
 }
 
 async function saveOrderBts(id) {

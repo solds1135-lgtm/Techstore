@@ -273,4 +273,5 @@ function createPayWatch({ load, save, onPaymentText }) {
   return { init, status, refresh, checkNow, sendCode, verifyCode, verifyPassword, disconnect, isConnected, BANK_BOTS };
 }
 
-module.exports = { createPayWatch, BANK_BOTS };
+// Boshqa maxfiy sozlamalar (masalan, BTS paroli) uchun ham shu shifrlash ishlatiladi
+module.exports = { createPayWatch, BANK_BOTS, encrypt, decrypt };

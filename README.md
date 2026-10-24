@@ -41,7 +41,8 @@ Istalgan foydalanuvchi TechStore Mini App → Profil → **Do'kon ochish** orqal
 - Muddat tugashidan oldin eslatma; tugagach do'kon to'xtaydi. To'lanmasa butunlay o'chiriladi: faqat bepul sinovdan o'tgan do'kon — 2 kundan keyin,
   avval to'lagan do'kon — 7 kundan keyin (`PLATFORM_DELETE_TRIAL_DAYS`, `PLATFORM_DELETE_PAID_DAYS`). O'chirishdan bir kun oldin ogohlantiriladi.
 - Hozircha: bitta foydalanuvchiga bitta do'kon; yetkazib berish — BTS (mijozga bepul ko'rinadi); kategoriyalar elektronikaga moslangan;
-  BTS kuzatuvi do'konlarda o'z BTS kalitlarisiz ishlamaydi.
+  BTS kuzatuvi: har do'kon admin panel → Sozlamalar → BTS pochta'da o'z login/parolini kiritadi (Ideal+), aks holda
+  jo'natma holatini buyurtma oynasida qo'lda yangilaydi (barcha tariflar).
 
 ## Ma'lumotlarni saqlash (muhim)
 
