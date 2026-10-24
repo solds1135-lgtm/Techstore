@@ -96,7 +96,7 @@ function createPlatform(deps) {
     });
   }
   const KEEP_ENV = ['PATH', 'HOME', 'NODE_ENV', 'TZ', 'LANG', 'RAILWAY_ENVIRONMENT', 'RAILWAY_ENVIRONMENT_ID', 'RAILWAY_PROJECT_ID',
-    'RAILWAY_SERVICE_ID', 'FIREBASE_SERVICE_ACCOUNT', 'FIREBASE_DB_URL', 'TELEGRAM_API_URL'];
+    'RAILWAY_SERVICE_ID', 'FIREBASE_SERVICE_ACCOUNT', 'FIREBASE_DB_URL', 'TELEGRAM_API_URL', 'TELEGRAM_API_ID', 'TELEGRAM_API_HASH'];
   function childEnv(s, port) {
     const env = {};
     for (const k of KEEP_ENV) if (process.env[k] !== undefined) env[k] = process.env[k];

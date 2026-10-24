@@ -20,6 +20,7 @@ npm start
 
 | `FIREBASE_SERVICE_ACCOUNT` | Tavsiya etiladi. Firebase Console → Project settings → Service accounts → "Generate new private key" faylining matni. Shundan keyin bazaning qoidalarini yopish mumkin. |
 | `PAYMENT_SMS_SENDERS` | Ixtiyoriy. To'lov SMS'i qabul qilinadigan yuboruvchilar (vergul bilan). |
+| `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` | Tavsiya etiladi. my.telegram.org → API development tools. Berilsa, admin panelda karta akkauntini ulashda faqat telefon raqami so'raladi (barcha do'konlar uchun). |
 | `PAYMENT_BOT_USERNAMES` | Ixtiyoriy. Yordamchi akkauntga to'lov xabari yuboradigan bank botlari. |
 | `PLATFORM_MAX_SHOPS` | Ixtiyoriy. Platformada ochish mumkin bo'lgan do'konlar soni (standart 50). |
 | `PLATFORM_SECRET` | Ixtiyoriy. Do'kon bot tokenlarini shifrlash kaliti (berilmasa `SESSION_SECRET` yoki Railway ID'lari). |

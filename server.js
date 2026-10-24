@@ -9,6 +9,7 @@ const { createAssistant, CATEGORY_ENUM } = require('./assistant');
 const PRODUCT_TYPES = require('./product-types');
 const { createModel3D } = require('./model3d');
 const bts = require('./bts');
+const { createPayWatch } = require('./paywatch');
 
 // ===== DO'KON (PLATFORMA) REJIMI =====
 // SHOP_ID bo'sh — bu asosiy do'kon (TechStore) va platforma. SHOP_ID berilgan bo'lsa — bu server platformada
@@ -1175,7 +1176,7 @@ const PLAN_ROUTE_GATES = [
   [/^\/api\/admin\/(models3d|products\/[^/]+\/model3d)/, 'model3d'],
   [/^\/api\/admin\/products\/[^/]+\/post-channel/, 'autopost'],
   [/^\/api\/admin\/stickers/, 'stickers'],
-  [/^\/api\/admin\/(payment-hook|payment-channel)/, 'autoPayment'],
+  [/^\/api\/admin\/(payment-hook|payment-channel|paywatch)/, 'autoPayment'],
   [/^\/api\/payment-hook\//, 'autoPayment'],
   [/^\/api\/admin\/weekly-insights/, 'reports'],
   [/^\/api\/me\/orders\/[^/]+\/review/, 'reviews'],
@@ -3163,7 +3164,9 @@ const assistant = createAssistant({
   getShopInfo: () => ({ botUsername, adminIds: ADMIN_IDS, adminContact: '@Jahongir_1220', appUrl: APP_URL }),
   getStorageInfo,
   dataDir: VOLUME_DIR ? path.join(VOLUME_DIR, '.data') : null,
-  onPaymentText: (text, source, key) => (hasFeature('autoPayment') ? matchPaymentText(text, source, key) : Promise.resolve([])),
+  // Bank botlarini karta kuzatuvi (paywatch) kuzatayotgan bo'lsa, yordamchi ularni qayta tekshirmaydi
+  onPaymentText: (text, source, key) => (hasFeature('autoPayment') && !(String(source).startsWith('@') && paywatch.isConnected())
+    ? matchPaymentText(text, source, key) : Promise.resolve([])),
   onSearchMiss: (q, source) => { recordSearchMiss(q, source).catch(() => {}); },
   onCustomerQuestion: (text) => logCustomerQuestion(text),
   getStickerSet: async () => {
@@ -3623,6 +3626,7 @@ const botFeatures = createBotFeatures({
     const d = await firebaseGet('');
     if (d && typeof d === 'object') {
       delete d.models3d_data;
+      if (d.settings) delete d.settings.paywatch;
       // Platformadagi do'konlarning ma'lumotlari ularning o'z zaxirasiga ketadi; tokenlar zaxiraga kirmaydi
       delete d.shops;
       if (d.platform && d.platform.shops) {
@@ -3863,6 +3867,29 @@ app.get('/api/reviews/:pid/:rid/photo', apiRateLimiter, async (req, res) => {
     res.status(500).end();
   }
 });
+
+// ===== KARTA XABARLARINI KUZATISH (@HUMOcardbot, @CardXabarBot) =====
+const paywatch = createPayWatch({
+  load: () => firebaseGet('settings/paywatch'),
+  save: (cfg) => firebasePut('settings/paywatch', cfg),
+  onPaymentText: (text, source, key) => (hasFeature('autoPayment') ? matchPaymentText(text, source, key) : Promise.resolve([])),
+});
+function paywatchRoute(handler) {
+  return async (req, res) => {
+    try {
+      const data = await handler(req);
+      res.json({ success: true, ...(data || {}), status: paywatch.status() });
+    } catch (e) {
+      console.error('Karta kuzatuvi API xatosi:', e.message);
+      res.status(400).json({ error: e.errorMessage ? `Telegram: ${e.errorMessage}` : e.message, status: paywatch.status() });
+    }
+  };
+}
+app.get('/api/admin/paywatch', apiRateLimiter, verifyAdmin, paywatchRoute(() => paywatch.refresh().then(() => ({}))));
+app.post('/api/admin/paywatch/send-code', apiRateLimiter, verifyAdmin, paywatchRoute(req => paywatch.sendCode(req.body || {})));
+app.post('/api/admin/paywatch/verify-code', apiRateLimiter, verifyAdmin, paywatchRoute(req => paywatch.verifyCode(req.body?.code)));
+app.post('/api/admin/paywatch/verify-password', apiRateLimiter, verifyAdmin, paywatchRoute(req => paywatch.verifyPassword(req.body?.password)));
+app.post('/api/admin/paywatch/disconnect', apiRateLimiter, verifyAdmin, paywatchRoute(() => paywatch.disconnect()));
 
 function assistantRoute(handler) {
   return async (req, res) => {
@@ -4201,6 +4228,8 @@ function reportUnmatchedPayment(text, source, amounts, orders, now) {
     if (!o || !o.total || (o.createdAt && now - o.createdAt > 30 * 86400e3)) continue;
     const t = Math.round(Number(o.total));
     const exact = nums.includes(t);
+    // Shu to'lov bir necha manbadan (bank boti, kanal, SMS) kelgan bo'lsa — takrorni "ikki marta to'lov" demaymiz
+    if (exact && o.paidAt && now - Number(o.paidAt) < 15 * 60e3) continue;
     const close = nums.some(n => Math.abs(n - t) <= Math.max(1000, t * 0.1));
     if (exact || (close && o.status === 'pending')) near.push({ id, o, exact });
   }
@@ -4248,6 +4277,7 @@ app.listen(PORT, IS_TENANT ? '127.0.0.1' : undefined, async () => {
   initializeTelegramBot();
   if (hasFeature('assistant')) await assistant.init();
   if (platform) await platform.init().catch(e => console.error('Platformani ishga tushirishda xato:', e.message));
+  if (hasFeature('autoPayment')) paywatch.init().catch(e => console.error('Karta kuzatuvini ishga tushirishda xato:', e.message));
   setTimeout(sweepConfirmedOrders, 20000);
   setInterval(sweepConfirmedOrders, 60000);
   setTimeout(sweepBts, 45000);
