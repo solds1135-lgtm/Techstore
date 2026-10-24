@@ -1172,6 +1172,19 @@ function createAssistant(deps) {
     }
   }
 
+  // Forward qilingan "to'lov" xabari faqat bank boti yoki kanaldan bo'lsa ishonchli (oddiy odamniki soxta bo'lishi mumkin)
+  async function isTrustedForward(fwd) {
+    try {
+      const from = fwd && fwd.fromId;
+      if (!from) return false;   // yashirin yuboruvchi
+      if (from.className === 'PeerChannel' || from.className === 'PeerChat') return true;
+      const ent = await client.getEntity(from);
+      return !!(ent && ent.bot);
+    } catch (e) {
+      return false;
+    }
+  }
+
   async function onNewMessage(event) {
     try {
       const msg = event.message;
@@ -1182,6 +1195,9 @@ function createAssistant(deps) {
       if (!sender || sender.self) return;
       // Bank/karta botlari xabarlari (HUMO, CardXabar va h.k.) — to'lovni avtomatik tekshirish uchun
       if (sender.bot) {
+        // PAYMENT_BOT_USERNAMES berilgan bo'lsa — faqat o'sha bank botlari to'lov manbai
+        const allowBots = String(process.env.PAYMENT_BOT_USERNAMES || '').split(',').map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
+        if (allowBots.length && !allowBots.includes(String(sender.username || '').toLowerCase())) return;
         if (msg.message && deps.onPaymentText) {
           deps.onPaymentText(msg.message, '@' + (sender.username || 'bot'))
             .then(list => { if (list.length) log(`To'lov tasdiqlandi (${sender.username}): ${list.map(m => m.orderNum).join(', ')}`); })
@@ -1192,7 +1208,7 @@ function createAssistant(deps) {
 
       const role = adminIdSet().has(senderId) ? 'admin' : 'customer';
       // Admin bank xabarini forward qilsa — avval to'lovni tekshiramiz
-      if (role === 'admin' && msg.fwdFrom && msg.message && deps.onPaymentText) {
+      if (role === 'admin' && msg.fwdFrom && msg.message && deps.onPaymentText && await isTrustedForward(msg.fwdFrom)) {
         const list = await deps.onPaymentText(msg.message, 'admin forward (yordamchi)').catch(() => []);
         if (list.length) {
           await client.sendMessage(msg.peerId, { message: `✅ To'lov topildi va tasdiqlandi: ${list.map(m => `${m.orderNum} (${m.userName || 'xaridor'})`).join(', ')}`, parseMode: false });

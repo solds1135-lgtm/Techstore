@@ -2517,14 +2517,29 @@ function paymentHookKey() {
 }
 app.all('/api/payment-hook/:key', express.text({ type: '*/*', limit: '64kb' }), async (req, res) => {
   if (req.params.key !== paymentHookKey()) return res.status(403).json({ error: 'kalit noto\'g\'ri' });
-  let text = '';
+  let text = '', sender = '';
+  const pickSender = (o) => String(o.from || o.sender || o.address || o.originatingAddress || o.phone || o.number || '').trim();
   const b = req.body;
   if (typeof b === 'string') {
-    try { const j = JSON.parse(b); text = [j.text, j.message, j.body, j.sms, j.msg, j.content].filter(Boolean).join('\n') || b; } catch (_) { text = b; }
+    try { const j = JSON.parse(b); text = [j.text, j.message, j.body, j.sms, j.msg, j.content].filter(Boolean).join('\n') || b; sender = pickSender(j); } catch (_) { text = b; }
   } else if (b && typeof b === 'object') {
     text = [b.text, b.message, b.body, b.sms, b.msg, b.content].filter(Boolean).join('\n');
+    sender = pickSender(b);
   }
   if (!text && req.query.text) text = String(req.query.text);
+  if (!sender) sender = pickSender(req.query || {});
+  // Ba'zi ilovalar yuboruvchini matn ichiga yozadi: "From: +998901234567"
+  if (!sender) { const m = String(text).match(/^\s*(?:from|от|kimdan)\s*:\s*(\S+)/im); if (m) sender = m[1]; }
+  // Soxta SMS: bank xabarlari qisqa nom/raqamdan keladi (masalan, bank nomi yoki 4 xonali raqam). Oddiy telefon
+  // raqamidan kelgan "to'lov" SMS qabul qilinmaydi; PAYMENT_SMS_SENDERS berilgan bo'lsa — faqat o'sha yuboruvchilar
+  const allow = String(process.env.PAYMENT_SMS_SENDERS || '').split(',').map(x => x.trim().toLowerCase().replace(/[\s()-]/g, '')).filter(Boolean);
+  const sNorm = sender.toLowerCase().replace(/[\s()-]/g, '');
+  if (allow.length ? !allow.includes(sNorm) : /^\+?\d{9,}$/.test(sNorm)) {
+    console.warn(`⚠️ To'lov SMS'i rad etildi: yuboruvchi "${sender || "noma'lum"}" ruxsat etilmagan`);
+    paymentLog.unshift({ at: Date.now(), source: 'SMS', text: String(text).slice(0, 200), matched: [], rejected: `yuboruvchi: ${sender || "noma'lum"}` });
+    if (paymentLog.length > 20) paymentLog.pop();
+    return res.json({ ok: true, matched: [], rejected: 'sender' });
+  }
   try {
     const matched = await matchPaymentText(text, 'SMS');
     res.json({ ok: true, matched });
@@ -3971,15 +3986,16 @@ function amountsInText(text) {
     const tokens = line.match(/\d[\d\s.,  ']*\d|\d/g) || [];
     for (const tok of tokens) {
       const clean = tok.replace(/[.,]\d{1,2}$/, '');              // tiyinlar (.00)
+      // Faqat to'liq sonlar: "18 500 003" → 18500003 (uning bo'laklari 500003, 3 emas — aks holda
+      // bitta katta to'lov kichik summali boshqa buyurtmani ham tasdiqlab yuborardi)
       const groups = clean.split(/[\s.,  ']+/).filter(Boolean);
-      for (let i = 0; i < groups.length; i++) {
-        let acc = '';
-        for (let j = i; j < groups.length; j++) {
-          if (j > i && groups[j].length !== 3) break;
-          acc += groups[j];
-          found.add(acc.replace(/^0+/, ''));
-        }
+      let acc = '';
+      for (const g of groups) {
+        if (acc && g.length === 3) { acc += g; continue; }
+        if (acc) found.add(acc.replace(/^0+/, ''));
+        acc = g;
       }
+      if (acc) found.add(acc.replace(/^0+/, ''));
     }
   }
   return found;
@@ -3989,7 +4005,7 @@ function amountsInText(text) {
 // karta raqami va yechilgan pul (➖) qatorlari hisobga olinmaydi.
 const BALANCE_LINE_RE = /💰|balans|qoldiq|остаток|баланс|balance|dostupno|доступно/i;
 const DEBIT_LINE_RE = /➖|списан|spisan|pokupka|покупка|oplata|оплата|yechib|chiqim/i;
-const CREDIT_LINE_RE = /➕|^\s*\+\s*\d|пополн|popoln|зачисл|zachisl|to'ldirish|tushdi|kirim|приход/im;
+const CREDIT_LINE_RE = /➕|^\s*\+\s*\d|пополн|popoln|зачисл|zachisl|to'ldirish|tushdi|kirim|приход|поступл|postupl|qabul qilindi|o'tkazma keldi/im;
 function looksLikeCredit(text) { return CREDIT_LINE_RE.test(String(text || '')); }
 function paymentAmounts(text) {
   // Qatordagi shovqinni kesamiz: qoldiq so'zidan keyingi qism, karta raqami, sana va vaqt
@@ -4001,8 +4017,9 @@ function paymentAmounts(text) {
   const lines = String(text || '').split(/\n/);
   const plusLines = lines.filter(l => /➕|^\s*\+\s*\d/.test(l));
   if (plusLines.length) return amountsInText(plusLines.map(clean).join('\n'));
-  // ➕ belgisi yo'q (masalan, SMS): pul yechilgani haqidagi xabar bo'lsa — hech narsa
-  if (DEBIT_LINE_RE.test(text) && !CREDIT_LINE_RE.test(text)) return new Set();
+  // ➕ belgisi yo'q (masalan, SMS): pul tushgani aniq yozilmagan bo'lsa — hech narsa
+  // ("Perevod 1 000 037" chiqim ham bo'lishi mumkin)
+  if (!CREDIT_LINE_RE.test(text)) return new Set();
   return amountsInText(lines.filter(l => !DEBIT_LINE_RE.test(l) || CREDIT_LINE_RE.test(l)).map(clean).join('\n'));
 }
 
@@ -4039,14 +4056,44 @@ async function matchPaymentTextNow(text, source) {
       matched.push({ id, order: orders[id] });
     }
   }
-  paymentLog.unshift({ at: now, source, text: String(text).slice(0, 200), matched: matched.map(m => m.order.orderNum || '#' + m.id) });
+  // Bir xabar bir nechta buyurtmaga mos kelsa — hech birini avtomatik tasdiqlamaymiz, adminga yuboramiz
+  const ambiguous = matched.length > 1;
+  paymentLog.unshift({ at: now, source, text: String(text).slice(0, 200), matched: matched.map(m => m.order.orderNum || '#' + m.id), ambiguous });
   if (paymentLog.length > 20) paymentLog.pop();
+  if (ambiguous) {
+    notifyAdminsPayment(`⚠️ <b>To'lov bir nechta buyurtmaga mos keldi</b> — avtomatik tasdiqlanmadi, qo'lda tekshiring:\n${matched.map(m => `• ${escStored(m.order.orderNum || '#' + m.id)} — ${Math.round(m.order.total).toLocaleString('ru-RU')} so'm, ${escStored(m.order.userName || '')}`).join('\n')}\n\nManba: ${escHtml(source)}\n<code>${escHtml(String(text).slice(0, 300))}</code>`);
+    return [];
+  }
+  if (!matched.length && amounts.size) reportUnmatchedPayment(text, source, amounts, orders, now);
   for (const m of matched) {
     console.log(`🎯 TO'LOV MOS KELDI (${source}): ${m.order.total} so'm → ${m.order.orderNum}`);
     await setOrderStatus(m.id, 'confirmed').catch(e => console.error("Buyurtma holatini yangilab bo'lmadi:", e.message));
     await firebasePatch(`orders/${m.id}`, { paidVia: source, paidAt: now }).catch(() => {});
   }
   return matched.map(m => ({ id: m.id, orderNum: m.order.orderNum, total: m.order.total, userName: m.order.userName }));
+}
+
+function notifyAdminsPayment(html) {
+  if (!botInstance) return;
+  for (const id of ADMIN_IDS) botInstance.sendMessage(id, html, { parse_mode: 'HTML' }).catch(() => {});
+}
+
+// Pul tushdi, lekin kutilayotgan buyurtmaga mos kelmadi: noto'g'ri summa, ikki marta to'lov,
+// bekor qilingan yoki eskirgan buyurtmaga to'lov — admin bilsin (pul "yo'qolib" qolmasin)
+function reportUnmatchedPayment(text, source, amounts, orders, now) {
+  const nums = [...amounts].map(Number).filter(n => n >= 1000);
+  if (!nums.length) return;
+  const near = [];
+  for (const [id, o] of Object.entries(orders)) {
+    if (!o || !o.total || (o.createdAt && now - o.createdAt > 30 * 86400e3)) continue;
+    const t = Math.round(Number(o.total));
+    const exact = nums.includes(t);
+    const close = nums.some(n => Math.abs(n - t) <= Math.max(1000, t * 0.1));
+    if (exact || (close && o.status === 'pending')) near.push({ id, o, exact });
+  }
+  if (!near.length) return;
+  const st = { pending: 'kutilmoqda', confirmed: 'allaqachon tasdiqlangan', shipped: "jo'natilgan", delivered: 'yetkazilgan', cancelled: 'bekor qilingan', rejected: 'rad etilgan' };
+  notifyAdminsPayment(`💸 <b>To'lov keldi, lekin avtomatik tasdiqlanmadi</b>\nSumma: ${nums.map(n => n.toLocaleString('ru-RU')).join(', ')} so'm (${escHtml(source)})\n\nO'xshash buyurtmalar:\n${near.slice(0, 5).map(x => `• ${escStored(x.o.orderNum || '#' + x.id)} — ${Math.round(x.o.total).toLocaleString('ru-RU')} so'm, ${st[x.o.status] || x.o.status}${x.exact ? '' : ' (summa farq qiladi)'}`).join('\n')}\n\nKerak bo'lsa admin paneldan qo'lda tasdiqlang yoki pulni qaytaring.`);
 }
 
 function handlePaymentMessage(msg, { trusted = false } = {}) {
@@ -4056,7 +4103,15 @@ function handlePaymentMessage(msg, { trusted = false } = {}) {
   // Faqat ishonchli manbalar: admin (forward qilingan bank xabari) yoki kanal posti
   if (!trusted && !ADMIN_IDS.includes(fromId)) return;
   const isChan = msg.chat?.type === 'channel';
-  const source = isChan ? "to'lov kanali (bot)" : (msg.forward_from || msg.forward_sender_name || msg.forward_origin ? 'admin forward' : 'admin');
+  const fwd = msg.forward_origin || (msg.forward_from ? { type: 'user', sender_user: msg.forward_from } : msg.forward_sender_name ? { type: 'hidden_user' } : msg.forward_from_chat ? { type: 'channel' } : null);
+  // Oddiy odamdan forward qilingan "to'lov" xabari soxta bo'lishi mumkin — faqat bank botlari yoki kanallaridan
+  if (!isChan && fwd && !(fwd.type === 'channel' || fwd.type === 'chat' || (fwd.type === 'user' && fwd.sender_user?.is_bot))) {
+    if (msg.chat?.type === 'private' && botInstance && /\d{4,}/.test(String(text).replace(/[\s.,]/g, '')) && looksLikeCredit(text)) {
+      botInstance.sendMessage(msg.chat.id, "⚠️ Bu xabar bank botidan emas, oddiy foydalanuvchidan forward qilingan — xavfsizlik uchun to'lov sifatida qabul qilinmadi. Bank botidagi asl xabarni forward qiling yoki buyurtmani admin paneldan tasdiqlang.").catch(() => {});
+    }
+    return;
+  }
+  const source = isChan ? "to'lov kanali (bot)" : (fwd ? 'admin forward' : 'admin');
   matchPaymentText(text, source, isChan ? `ch:${chanKey(msg.chat.id)}:${msg.message_id}` : '').then(list => {
     if (msg.chat?.type === 'private' && botInstance && (list.length || source === 'admin forward')) {
       botInstance.sendMessage(msg.chat.id, list.length
