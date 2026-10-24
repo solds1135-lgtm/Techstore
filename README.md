@@ -35,6 +35,8 @@ Istalgan foydalanuvchi TechStore Mini App → Profil → **Do'kon ochish** orqal
 - Tarif imkoniyatlari — `plans.js`. Cheklovlar serverda tekshiriladi, ilovada esa yopiq imkoniyatlar ko'rinmaydi.
 - Obuna to'lovi: egasi "Mening do'konim" → "Obunani to'lash" → unikal summa sizning kartangizga. To'lov sizning to'lov kuzatuvingizdan
   (kanal / SMS) avtomatik aniqlanadi yoki admin panel → Do'konlar → "To'landi" bilan tasdiqlanadi.
+- Tugash kuni do'kon egasiga do'kon botidan 3 ta eslatma (24, 8 va 1 soat qolganda) "Tarifni to'lash" tugmasi bilan; egasi do'kon Mini App'ini
+  ochganda yopib bo'lmaydigan to'lov oynasi chiqadi (`sub-pay.js`, mijozlarga ko'rinmaydi). To'xtagan do'kon havolasida ham egasiga to'lov oynasi.
 - Muddat tugashidan oldin eslatma; tugagach do'kon to'xtaydi. To'lanmasa butunlay o'chiriladi: faqat bepul sinovdan o'tgan do'kon — 2 kundan keyin,
   avval to'lagan do'kon — 7 kundan keyin (`PLATFORM_DELETE_TRIAL_DAYS`, `PLATFORM_DELETE_PAID_DAYS`). O'chirishdan bir kun oldin ogohlantiriladi.
 - Hozircha: bitta foydalanuvchiga bitta do'kon; yetkazib berish — BTS (mijozga bepul ko'rinadi); kategoriyalar elektronikaga moslangan;

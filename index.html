@@ -20,6 +20,13 @@
       .forEach(function (f) { if (!window.shopHas(f)) css += '[data-feat~="' + f + '"]{display:none!important}'; });
   } else css += '[data-tenant-only]{display:none!important}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  // Do'kon egasi uchun tarif to'lovi oynasi (muddat tugaydigan kuni yopib bo'lmaydi)
+  if (si) {
+    var sp = document.createElement('script'); sp.src = 'sub-pay.js'; sp.defer = true;
+    sp.onload = function () { var go = function () { window.SubPay && SubPay.auto({ base: window.SHOP_BASE }); };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); };
+    document.head.appendChild(sp);
+  }
   if (!m) return;
   var base = window.SHOP_BASE, of = window.fetch;
   window.fetch = function (u, o) {
@@ -6265,7 +6272,8 @@ async function loadData() {
   // API dan real mahsulotlarni va settingsni yuklash
   const ok = await loadProductsFromServer();
   if (!ok && !(Array.isArray(cached) && cached.length)) {
-    products = DEFAULT_PRODUCTS.map(p => ({ ...p, rating: null, reviews: 0 }));
+    // Platformadagi do'konda namunaviy (TechStore) mahsulotlar hech qachon ko'rsatilmaydi
+    products = window.SHOP_INFO ? [] : DEFAULT_PRODUCTS.map(p => ({ ...p, rating: null, reviews: 0 }));
     filterProducts();
     buildSlides();
   }
@@ -6278,6 +6286,14 @@ async function loadProductsFromServer() {
     const res = await fetch('/api/products');
     if (res.ok) {
       const data = await res.json();
+      // Yangi do'konda mahsulot hali yo'q — bo'sh ro'yxat ham haqiqiy javob
+      if (window.SHOP_INFO && Array.isArray(data) && !data.length) {
+        products = [];
+        try { localStorage.removeItem('ts_products_cache'); } catch (e) {}
+        filterProducts(true);
+        buildSlides();
+        return true;
+      }
       if (data && data.length) {
         // Merge bannerImage from DEFAULT_PRODUCTS into server data
         const bannerMap = {};
@@ -6782,6 +6798,7 @@ async function saveBotSettings() {
 }
 
 async function resetToDefaultProducts() {
+  if (window.SHOP_INFO) return;
   if(!confirm('20 ta mahsulot yuklanadi. Mavjud mahsulotlar o\'chiriladi. Davom etasizmi?')) return;
   
   try {
@@ -7013,6 +7030,16 @@ function renderProducts(list, opts = {}) {
   const grid = document.getElementById('productsGrid');
   grid.innerHTML = '';
   if(!list || !list.length) {
+    // Do'konda umuman mahsulot yo'q (yangi do'kon) — "Topilmadi" emas, tushunarli bo'sh holat
+    if (!products.length) {
+      document.getElementById('noResultsMsg').style.display='none';
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+        <div class="empty-icon"><img class="i3 i3-empty" src="icons/box.webp" alt=""></div>
+        <div class="empty-title">Hozircha mahsulotlar yo'q</div>
+        <div class="empty-sub">Do'kon tez orada mahsulotlarni qo'shadi. Keyinroq kiring 🙂</div>
+      </div>`;
+      return;
+    }
     document.getElementById('noResultsMsg').style.display='flex';
     return;
   }
@@ -12124,6 +12151,8 @@ async function initFirebaseAndLoad() {
   if (!shopHas('ru')) uiLang = 'uz';
   applyLang();
   openProductFromLink();
+  // Asosiy botdagi "Tarifni to'lash" tugmasi: ?shopPay=1 — "Mening do'konim" oynasi
+  if (!window.SHOP_INFO && /[?&]shopPay=1\b/.test(location.search)) setTimeout(() => openShopModal(), 600);
 }
 
 // ===== RUS TILI: mijoz ekranlaridagi matnlar lug'at orqali tarjima qilinadi =====

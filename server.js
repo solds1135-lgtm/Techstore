@@ -913,7 +913,7 @@ app.use(express.json({ limit: '10mb' }));
 // Yo'l avval dekodlanadi — "/db%2Ejson", "//server.js", "/%2Edata/..." kabi aylanib o'tishlar ham yopiq.
 const PUBLIC_DIRS = new Set(['icons', 'intro', 'stickers']);
 const PUBLIC_EXT = /\.(webp|jpe?g|png|svg|gif|ico|mp4|webm|mp3|woff2?)$/i;
-const PUBLIC_FILES = new Set(['/product-types.js']);
+const PUBLIC_FILES = new Set(['/product-types.js', '/sub-pay.js']);
 function isPublicStatic(rawPath) {
   let p;
   try { p = decodeURIComponent(rawPath); } catch (e) { return false; }
@@ -2747,6 +2747,7 @@ app.post('/api/admin/settings', apiRateLimiter, verifyAdmin, async (req, res) =>
 
 // Mahsulotlarni default holatga reset qilish
 app.post('/api/admin/products/reset', apiRateLimiter, verifyAdmin, async (req, res) => {
+  if (IS_TENANT) return res.status(403).json({ error: "Platformadagi do'konda namunaviy mahsulotlar yuklanmaydi" });
   try {
     const { products: defaultProducts } = req.body;
     if (Array.isArray(defaultProducts)) {

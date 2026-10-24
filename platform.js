@@ -208,9 +208,14 @@ function createPlatform(deps) {
     }
     const s = shops.get(t.id);
     if (!s || s.status === 'deleted') return isApi ? res.status(404).json({ error: "Do'kon topilmadi" }) : page(res, 404, "Do'kon topilmadi", "Bu manzilda do'kon yo'q yoki o'chirilgan.");
+    // Obuna to'lovi oynasi uchun (do'kon to'xtagan bo'lsa ham ishlaydi): /s/<id>/__platform/sub | invoice
+    const pm = t.strip && req.url.slice(`/s/${t.id}`.length).match(/^\/__platform\/(sub|invoice)(\?|$)/);
+    if (pm) return handleSub(req, res, s, pm[1]).catch(e => { console.error('Obuna oynasi xatosi:', e); if (!res.headersSent) res.status(500).json({ error: 'Xatolik, qayta urining' }); });
     if (!isActive(s)) {
-      return isApi ? res.status(402).json({ error: "Do'kon vaqtincha ishlamayapti" })
-        : page(res, 402, `${s.name} vaqtincha ishlamayapti`, "Do'kon egasi tez orada uni qayta ochadi. Keyinroq kiring.");
+      if (isApi) return res.status(402).json({ error: "Do'kon vaqtincha ishlamayapti" });
+      // To'xtagan do'kon: egasiga — to'lov oynasi, mijozlarga — "vaqtincha ishlamayapti"
+      if (s.status !== 'suspended' && req.method === 'GET') return payPage(res, s);
+      return page(res, 402, `${s.name} vaqtincha ishlamayapti`, "Do'kon egasi tez orada uni qayta ochadi. Keyinroq kiring.");
     }
     const e = procs.get(t.id);
     if (!e || !e.ready) {
@@ -234,6 +239,93 @@ function createPlatform(deps) {
     });
     req.pipe(preq);
   }
+
+  // ----- Obuna to'lovi oynasi (do'kon egasi uchun, do'konning o'z Mini App'ida) -----
+  // Do'kon Mini App'i do'kon boti bilan ochiladi — initData o'sha bot tokeni bilan tekshiriladi
+  function shopUserFromInitData(s, initData) {
+    if (!initData || !s.tokenEnc) return null;
+    let token;
+    try { token = decrypt(s.tokenEnc); } catch (e) { return null; }
+    try {
+      const p = new URLSearchParams(initData);
+      const hash = String(p.get('hash') || '');
+      p.delete('hash');
+      const dcs = [...p.keys()].sort().map(k => `${k}=${p.get(k)}`).join('\n');
+      const key = crypto.createHmac('sha256', 'WebAppData').update(token).digest();
+      const gen = Buffer.from(crypto.createHmac('sha256', key).update(dcs).digest('hex'), 'hex');
+      const got = Buffer.from(hash, 'hex');
+      if (gen.length !== got.length || !crypto.timingSafeEqual(gen, got)) return null;
+      if (Date.now() - Number(p.get('auth_date')) * 1000 > 48 * 3600e3) return null;
+      const u = JSON.parse(p.get('user') || '{}');
+      return u && u.id ? u : null;
+    } catch (e) { return null; }
+  }
+  function readJson(req, limit = 8192) {
+    return new Promise((resolve) => {
+      let b = '';
+      req.on('data', (c) => { b += c; if (b.length > limit) req.destroy(); });
+      req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch (e) { resolve({}); } });
+      req.on('error', () => resolve({}));
+    });
+  }
+  async function subInfo(s) {
+    const invoices = (await firebaseGet('platform/invoices').catch(() => null)) || {};
+    const pend = Object.entries(invoices).find(([, i]) => i && i.shopId === s.id && i.status === 'pending' && Date.now() - i.createdAt < 3 * DAY);
+    const exp = expiresAt(s);
+    const everPaid = Number(s.paidUntil) > 0;
+    return {
+      owner: true, shop: publicShop(s), now: Date.now(),
+      dueSoon: exp - Date.now() < DAY, expired: !isActive(s), suspended: s.status === 'suspended',
+      deleteAt: exp + (everPaid ? DELETE_AFTER_DAYS.paid : DELETE_AFTER_DAYS.trial) * DAY,
+      plans: Object.entries(PLANS).map(([k, v]) => ({ id: k, name: v.name, price: prices[k] })), months: MONTHS,
+      pendingInvoice: pend ? { id: pend[0], ...pend[1], planName: PLANS[pend[1].plan]?.name, card: getCard() } : null,
+    };
+  }
+  async function handleSub(req, res, s, kind) {
+    res.set('Cache-Control', 'no-store');
+    const u = shopUserFromInitData(s, String(req.headers['x-telegram-init-data'] || ''));
+    if (!u || String(u.id) !== String(s.ownerId)) return res.status(403).json({ owner: false });
+    if (kind === 'sub') return res.json(await subInfo(s));
+    if (req.method !== 'POST') return res.status(405).json({ error: 'POST' });
+    if (s.status === 'suspended') return res.status(400).json({ error: "Do'kon platforma tomonidan to'xtatilgan" });
+    const r = await createInvoice({ id: s.ownerId }, s.id, await readJson(req));
+    if (r.error) return res.status(400).json(r);
+    res.json(r);
+  }
+  function payPage(res, s) {
+    res.status(402).set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', 'no-store').send(`<!doctype html><html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>${escHtml(s.name)}</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script><script src="/sub-pay.js"></script>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0f1e;color:#e8ebff;font-family:system-ui,-apple-system,sans-serif;padding:24px;box-sizing:border-box;text-align:center}.c{max-width:360px}.i{font-size:46px;margin-bottom:12px}h1{font-size:20px;margin:0 0 8px}p{color:#a3abd0;font-size:14px;line-height:1.5;margin:0}</style></head>
+<body><div class="c"><div class="i">🏪</div><h1>${escHtml(s.name)} vaqtincha ishlamayapti</h1><p>Do'kon egasi tez orada uni qayta ochadi. Keyinroq kiring.</p></div>
+<script>try{Telegram.WebApp.ready();Telegram.WebApp.expand()}catch(e){}SubPay.auto({ base: '/s/${s.id}', expiredPage: true });</script></body></html>`);
+  }
+  // Egasiga xabar: avval do'konning o'z botidan ("To'lash" tugmasi do'kon Mini App'ida to'lov oynasini ochadi),
+  // bo'lmasa asosiy botdan (tugma asosiy Mini App'dagi "Mening do'konim"ni ochadi)
+  async function notifyOwner(s, html, { pay = false, silent = false } = {}) {
+    const base = appUrl().replace(/\/$/, '');
+    try {
+      const token = decrypt(s.tokenEnc);
+      await tg(token, 'sendMessage', {
+        chat_id: String(s.ownerId), text: html, parse_mode: 'HTML', disable_web_page_preview: true, disable_notification: silent,
+        ...(pay ? { reply_markup: { inline_keyboard: [[{ text: "💳 Tarifni to'lash", web_app: { url: `${base}/s/${s.id}/?pay=1` } }]] } } : {}),
+      });
+      return true;
+    } catch (e) { /* egasi do'kon botini ishga tushirmagan yoki token yo'q */ }
+    const bot = getBot();
+    if (!bot) return false;
+    return bot.sendMessage(String(s.ownerId), html, {
+      parse_mode: 'HTML', disable_web_page_preview: true, disable_notification: silent,
+      ...(pay ? { reply_markup: { inline_keyboard: [[{ text: "💳 Tarifni to'lash", web_app: { url: `${base}/?shopPay=1` } }]] } } : {}),
+    }).then(() => true).catch(() => false);
+  }
+  // Toshkent vaqti bilan 23:00–08:00 — tun: eslatmalar ovozsiz
+  const isNight = () => { const h = (new Date().getUTCHours() + 5) % 24; return h >= 23 || h < 8; };
+  // Toshkent vaqti (UTC+5, yozgi vaqt yo'q): "13:39" va "26-oktabr"
+  const MON = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+  const tash = (ts) => new Date(Number(ts) + 5 * 3600e3);
+  const tashTime = (ts) => { const d = tash(ts); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+  const tashDate = (ts) => { const d = tash(ts); return `${d.getUTCDate()}-${MON[d.getUTCMonth()]}`; };
 
   // ----- Telegram -----
   async function tg(token, method, params) {
@@ -343,7 +435,7 @@ function createPlatform(deps) {
     const paidUntil = from + inv.months * 30 * DAY;
     const planChanged = inv.plan !== s.plan;
     await firebasePatch(`platform/invoices/${iid}`, { status: 'paid', paidAt: now, paidVia: source || 'admin' });
-    await saveShop(inv.shopId, { plan: inv.plan, paidUntil, status: 'active', lastError: '' });
+    await saveShop(inv.shopId, { plan: inv.plan, paidUntil, status: s.status === 'suspended' ? 'suspended' : 'active', lastError: '' });
     if (planChanged || !procs.has(inv.shopId)) restart(inv.shopId).catch(() => {});
     const until = new Date(paidUntil).toLocaleDateString('uz-UZ', { timeZone: 'Asia/Tashkent' });
     notifyUser(s.ownerId, `✅ <b>To'lov qabul qilindi!</b>\n🏪 ${escHtml(s.name)} — ${PLANS[inv.plan].name} tarifi\n📅 ${until} gacha faol. Rahmat! 💜`);
@@ -394,11 +486,11 @@ function createPlatform(deps) {
         const everPaid = Number(s.paidUntil) > 0;
         const graceDays = everPaid ? DELETE_AFTER_DAYS.paid : DELETE_AFTER_DAYS.trial;
         const deleteAt = exp + graceDays * DAY;
-        const deleteDate = new Date(deleteAt).toLocaleDateString('uz-UZ', { timeZone: 'Asia/Tashkent' });
+        const deleteDate = tashDate(deleteAt);
         if (s.status !== 'expired') {
           await saveShop(s.id, { status: 'expired' });
           stop(s.id);
-          notifyUser(s.ownerId, `⏰ <b>${escHtml(s.name)}</b> do'konining ${everPaid ? 'obunasi' : 'bepul sinov muddati'} tugadi — do'kon to'xtatildi.\n\n⚠️ <b>${deleteDate}</b> gacha to'lov qilinmasa, do'kon va barcha ma'lumotlari (mahsulotlar, buyurtmalar) <b>butunlay o'chiriladi</b>.\n\nTo'lash: asosiy botdagi Mini App → Profil → Mening do'konim → "Obunani to'lash".`);
+          notifyOwner(s, `⏰ <b>${escHtml(s.name)}</b> do'konining ${everPaid ? 'obunasi' : 'bepul sinov muddati'} tugadi — do'kon to'xtatildi, mijozlar uni ocha olmaydi.\n\n⚠️ <b>${deleteDate}</b> gacha to'lov qilinmasa, do'kon va barcha ma'lumotlari (mahsulotlar, buyurtmalar) <b>butunlay o'chiriladi</b>.\n\nTo'lasangiz, do'kon avvalgidek ishlayveradi 👇`, { pay: true, silent: isNight() });
           notifySuper(`⏰ Muddati tugadi: <b>${escHtml(s.name)}</b> (@${escHtml(s.botUsername || '')}) — to'lanmasa ${deleteDate} da o'chiriladi`);
         } else if (now >= deleteAt) {
           await purgeShop(s.id, everPaid ? "obuna to'lanmadi" : "bepul sinovdan keyin to'lanmadi");
@@ -406,15 +498,31 @@ function createPlatform(deps) {
           notifySuper(`🗑 To'lanmagani uchun o'chirildi: <b>${escHtml(s.name)}</b> (@${escHtml(s.botUsername || '')})`);
         } else if (deleteAt - now < DAY && s.deleteWarnedFor !== deleteAt) {
           await saveShop(s.id, { deleteWarnedFor: deleteAt });
-          notifyUser(s.ownerId, `⚠️ <b>${escHtml(s.name)}</b>: ertaga do'kon va barcha ma'lumotlari butunlay o'chiriladi. Saqlab qolish uchun obunani to'lang: Mini App → Profil → Mening do'konim.`);
+          notifyOwner(s, `⚠️ <b>${escHtml(s.name)}</b>: ertaga do'kon va barcha ma'lumotlari butunlay o'chiriladi. Saqlab qolish uchun tarifni to'lang 👇`, { pay: true, silent: isNight() });
         }
         continue;
       }
-      // Eslatma: bepul sinovda 1 kun, obunada 2 kun qolganda
-      if (exp - now < (Number(s.paidUntil) ? 2 : 1) * DAY && s.remindedFor !== exp) {
+      // Tugash kuni (oxirgi 24 soat) — 3 ta eslatma: 24, 8 va 1 soat qolganda. Kechikkan bo'lsa ham bittadan ortiq yubormaymiz.
+      const left = exp - now;
+      if (left < DAY) {
+        const due = [DAY, 8 * 3600e3, 3600e3].filter(t => left <= t).length;
+        const sent = s.dueRemind && s.dueRemind.exp === exp ? s.dueRemind.n : 0;
+        if (due > sent) {
+          await saveShop(s.id, { dueRemind: { exp, n: due } });
+          const everPaid = Number(s.paidUntil) > 0;
+          const what = everPaid ? 'obuna muddati' : 'bepul sinov muddati';
+          const grace = everPaid ? DELETE_AFTER_DAYS.paid : DELETE_AFTER_DAYS.trial;
+          const head = due === 1 ? `⏰ <b>${escHtml(s.name)}</b>: ${what} <b>bugun ${tashTime(exp)}</b> da tugaydi.`
+            : due === 2 ? `⏳ <b>${escHtml(s.name)}</b>: ${what} tugashiga <b>${Math.max(1, Math.round(left / 3600e3))} soat</b> qoldi.`
+            : `🚨 <b>${escHtml(s.name)}</b>: ${what} <b>1 soatdan keyin</b> tugaydi!`;
+          notifyOwner(s, `${head}\n\nTarif to'lanmasa:\n• do'kon to'xtaydi — mijozlar uni ocha olmaydi va buyurtma bera olmaydi\n• bot xaridorlarga javob bermaydi\n• ${grace} kundan keyin do'kon va barcha ma'lumotlari (mahsulotlar, buyurtmalar) butunlay o'chiriladi\n\nTarif: <b>${PLANS[s.plan]?.name || s.plan}</b> — ${som(prices[s.plan])} so'm/oy. To'lasangiz, do'kon avvalgidek ishlayveradi 👇`, { pay: true, silent: isNight() });
+        }
+      }
+      // Obunada qo'shimcha: 2 kun qolganda bitta eslatma
+      if (Number(s.paidUntil) && left >= DAY && left < 2 * DAY && s.remindedFor !== exp) {
         await saveShop(s.id, { remindedFor: exp });
         const days = Math.max(1, Math.ceil((exp - now) / DAY));
-        notifyUser(s.ownerId, `🔔 <b>${escHtml(s.name)}</b>: ${Number(s.paidUntil) ? 'obuna' : 'bepul sinov'} muddati ${days} kundan keyin tugaydi.\n\nDo'kon to'xtab qolmasligi uchun: Mini App → Profil → Mening do'konim → "Obunani to'lash".`);
+        notifyOwner(s, `🔔 <b>${escHtml(s.name)}</b>: obuna muddati ${days} kundan keyin tugaydi. Do'kon to'xtab qolmasligi uchun tarifni to'lang 👇`, { pay: true, silent: isNight() });
       }
       if (!procs.has(s.id)) start(s.id).catch(() => {});
     }
