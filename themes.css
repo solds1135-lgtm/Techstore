@@ -1,0 +1,503 @@
+/* ===== DO'KON DIZAYNLARI (mavzular) =====
+   html[data-theme="..."] — neon (standart, index.html :root), minimal, warm, bright.
+   Admin panel va admin oynalari har doim neon ko'rinishda qoladi (pastda .admin-scope). */
+
+/* ---------- 2 · OQ MINIMAL ---------- */
+html[data-theme="minimal"] {
+  --bg: #FAFAF8; --bg-rgb: 250 250 248;
+  --bg2: rgba(255, 255, 255, 0.92); --bg3: rgba(20, 20, 20, 0.04);
+  --card: #FFFFFF; --glass: #FFFFFF; --glass-border: #E7E5E0; --border: #E7E5E0;
+  --accent: #141414; --accent2: #3A3A3A; --grad: linear-gradient(135deg, #141414 0%, #2B2B2B 100%);
+  --text: #141414; --text2: rgba(20, 20, 20, 0.62); --text3: rgba(20, 20, 20, 0.42);
+  --green: #2F7D4F; --orange: #B7791F; --red: #C2412D;
+  --shadow: 0 10px 30px rgba(20, 20, 20, 0.06);
+  --fg-rgb: 20 20 20; --ac-rgb: 20 20 20; --ac2-rgb: 60 60 60; --ac3-rgb: 20 20 20;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-head: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --n-151a52: #F1F0EC; --n-12164a: #F1F0EC; --n-0f1240: #FFFFFF; --n-161a58: #F1F0EC; --n-171c5a: #EFEDE8;
+  --n-121548: #F4F3F0; --n-171c55: #EFEDE8; --n-12154a: #F4F3F0; --n-1c2163: #E9E6DF; --n-1a1f5c: #EFEDE8;
+  --n-1b1f4d: #EFEDE8; --n-2a2470: #E9E6DF; --n-2a2f7a: #E9E6DF; --n-0b0d24: #FAFAF8; --n-050833: #FAFAF8;
+  --n-c4b5fd: #3A3A3A; --n-a5b4fc: #3A3A3A; --n-c7d2fe: #3A3A3A; --n-a5b4ff: #3A3A3A; --n-8b9cff: #141414; --n-d9ddff: #141414; --n-7b6cff: #141414;
+  --th-radius: 14px; --th-chip-radius: 999px;
+  color-scheme: light;
+}
+
+/* ---------- 3 · ILIQ TABIIY ---------- */
+html[data-theme="warm"] {
+  --bg: #F7F0E5; --bg-rgb: 247 240 229;
+  --bg2: rgba(255, 251, 244, 0.94); --bg3: rgba(51, 36, 26, 0.05);
+  --card: #FFFBF4; --glass: #FFFBF4; --glass-border: #EADCC7; --border: #EADCC7;
+  --accent: #B8582F; --accent2: #6E8A3A; --grad: linear-gradient(135deg, #C2643A 0%, #A84E28 100%);
+  --text: #33241A; --text2: rgba(51, 36, 26, 0.68); --text3: rgba(51, 36, 26, 0.45);
+  --green: #6E8A3A; --orange: #D08A2E; --red: #B8402A;
+  --shadow: 0 10px 26px rgba(120, 80, 40, 0.10);
+  --fg-rgb: 51 36 26; --ac-rgb: 184 88 47; --ac2-rgb: 110 138 58; --ac3-rgb: 184 88 47;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-head: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;   /* sarlavhalarga Lora alohida beriladi */
+  --n-151a52: #F1E3CC; --n-12164a: #F1E3CC; --n-0f1240: #FFFBF4; --n-161a58: #F1E3CC; --n-171c5a: #EFDFC5;
+  --n-121548: #F6EBDA; --n-171c55: #EFDFC5; --n-12154a: #F6EBDA; --n-1c2163: #EAD6B8; --n-1a1f5c: #EFDFC5;
+  --n-1b1f4d: #EFDFC5; --n-2a2470: #EAD6B8; --n-2a2f7a: #EAD6B8; --n-0b0d24: #F7F0E5; --n-050833: #F7F0E5;
+  --n-c4b5fd: #8A4A2A; --n-a5b4fc: #8A4A2A; --n-c7d2fe: #8A4A2A; --n-a5b4ff: #8A4A2A; --n-8b9cff: #B8582F; --n-d9ddff: #33241A; --n-7b6cff: #B8582F;
+  --th-radius: 22px; --th-chip-radius: 16px;
+  color-scheme: light;
+}
+
+/* ---------- 4 · YORQIN BOZOR ---------- */
+html[data-theme="bright"] {
+  --bg: #FFFFFF; --bg-rgb: 255 255 255;
+  --bg2: rgba(255, 255, 255, 0.94); --bg3: rgba(31, 27, 46, 0.04);
+  --card: #FFFFFF; --glass: #FFFFFF; --glass-border: #F0ECF5; --border: #F0ECF5;
+  --accent: #FF4D3D; --accent2: #FF8A1F; --grad: linear-gradient(135deg, #FF9A1F 0%, #FF3D6E 100%);
+  --text: #1F1B2E; --text2: rgba(31, 27, 46, 0.66); --text3: rgba(31, 27, 46, 0.42);
+  --green: #1FAF5A; --orange: #FFB020; --red: #FF3D6E;
+  --shadow: 0 12px 28px rgba(31, 27, 46, 0.08);
+  --fg-rgb: 31 27 46; --ac-rgb: 255 77 61; --ac2-rgb: 255 138 31; --ac3-rgb: 255 61 110;
+  --font-body: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-head: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
+  --n-151a52: #F6F3FA; --n-12164a: #F6F3FA; --n-0f1240: #FFFFFF; --n-161a58: #F6F3FA; --n-171c5a: #FFF1E2;
+  --n-121548: #FAF8FC; --n-171c55: #FFF1E2; --n-12154a: #FAF8FC; --n-1c2163: #FFE8D2; --n-1a1f5c: #FFF1E2;
+  --n-1b1f4d: #FFF1E2; --n-2a2470: #FFE8D2; --n-2a2f7a: #FFE8D2; --n-0b0d24: #FFFFFF; --n-050833: #FFFFFF;
+  --n-c4b5fd: #E8336D; --n-a5b4fc: #E8336D; --n-c7d2fe: #E8336D; --n-a5b4ff: #E8336D; --n-8b9cff: #FF4D3D; --n-d9ddff: #1F1B2E; --n-7b6cff: #FF4D3D;
+  --th-radius: 24px; --th-chip-radius: 18px;
+  color-scheme: light;
+}
+
+/* ---------- Umumiy: yorug' dizaynlar ---------- */
+html[data-theme="minimal"], html[data-theme="warm"], html[data-theme="bright"] { background: var(--bg) !important; }
+html[data-theme="minimal"] body, html[data-theme="warm"] body, html[data-theme="bright"] body { background: var(--bg) !important; }
+html[data-theme="minimal"] body::before, html[data-theme="bright"] body::before { background: none !important; }
+html[data-theme="warm"] body::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E") !important;
+}
+
+
+/* ---------- Qolgan to'q fonlar (--d-*) va och matnlar (--l-*) ---------- */
+html[data-theme="minimal"] {
+  --d-10-10-20: 255 255 255;
+  --d-40-10-90: 255 255 255;
+  --d-28-27-51: 255 255 255;
+  --d-5-5-12: 255 255 255;
+  --d-14-14-28: 255 255 255;
+  --d-58-36-0: 255 255 255;
+  --d-6-43-25: 255 255 255;
+  --d-16-18-52: 255 255 255;
+  --d-7-7-18: 255 255 255;
+  --d-18-18-58: 255 255 255;
+  --d-8-10-40: 255 255 255;
+  --d-16-18-58: 255 255 255;
+  --d-10-12-42: 255 255 255;
+  --d-10-12-48: 255 255 255;
+  --d-30-33-86: 255 255 255;
+  --d-11-13-43: 255 255 255;
+  --d-5-6-30: 255 255 255;
+  --d-10-10-30: 255 255 255;
+  --d-42-27-94: 255 255 255;
+  --d-18-13-43: 255 255 255;
+  --d-7-6-15: 255 255 255;
+  --d-4-5-20: 255 255 255;
+  --d-24-27-84: 255 255 255;
+  --d-13-15-52: 255 255 255;
+  --d-20-24-82: 255 255 255;
+  --d-23-27-85: 255 255 255;
+  --d-19-49-74: 255 255 255;
+  --d-28-34-104: 255 255 255;
+  --d-21-26-85: 255 255 255;
+  --d-20-24-80: 255 255 255;
+  --d-8-8-28: 255 255 255;
+  --d-5-8-51: 255 255 255;
+  --d-4-5-41: 255 255 255;
+  --d-13-13-30: 255 255 255;
+  --d-30-27-75: 255 255 255;
+  --d-49-46-129: 255 255 255;
+  --d-6-78-59: 255 255 255;
+  --d-2-44-34: 255 255 255;
+  --d-76-5-25: 255 255 255;
+  --d-136-19-55: 255 255 255;
+  --d-69-26-3: 255 255 255;
+  --d-120-53-15: 255 255 255;
+  --d-59-7-100: 255 255 255;
+  --d-88-28-135: 255 255 255;
+  --l-233-229-255: 20 20 20;
+  --l-244-245-255: 20 20 20;
+  --l-238-240-255: 20 20 20;
+  --l-199-210-255: 20 20 20;
+  --l-199-210-254: 20 20 20;
+  --l-150-255-200: 20 20 20;
+  --l-210-190-255: 20 20 20;
+}
+html[data-theme="warm"] {
+  --d-10-10-20: 255 251 244;
+  --d-40-10-90: 255 251 244;
+  --d-28-27-51: 255 251 244;
+  --d-5-5-12: 255 251 244;
+  --d-14-14-28: 255 251 244;
+  --d-58-36-0: 255 251 244;
+  --d-6-43-25: 255 251 244;
+  --d-16-18-52: 255 251 244;
+  --d-7-7-18: 255 251 244;
+  --d-18-18-58: 255 251 244;
+  --d-8-10-40: 255 251 244;
+  --d-16-18-58: 255 251 244;
+  --d-10-12-42: 255 251 244;
+  --d-10-12-48: 255 251 244;
+  --d-30-33-86: 255 251 244;
+  --d-11-13-43: 255 251 244;
+  --d-5-6-30: 255 251 244;
+  --d-10-10-30: 255 251 244;
+  --d-42-27-94: 255 251 244;
+  --d-18-13-43: 255 251 244;
+  --d-7-6-15: 255 251 244;
+  --d-4-5-20: 255 251 244;
+  --d-24-27-84: 255 251 244;
+  --d-13-15-52: 255 251 244;
+  --d-20-24-82: 255 251 244;
+  --d-23-27-85: 255 251 244;
+  --d-19-49-74: 255 251 244;
+  --d-28-34-104: 255 251 244;
+  --d-21-26-85: 255 251 244;
+  --d-20-24-80: 255 251 244;
+  --d-8-8-28: 255 251 244;
+  --d-5-8-51: 255 251 244;
+  --d-4-5-41: 255 251 244;
+  --d-13-13-30: 255 251 244;
+  --d-30-27-75: 255 251 244;
+  --d-49-46-129: 255 251 244;
+  --d-6-78-59: 255 251 244;
+  --d-2-44-34: 255 251 244;
+  --d-76-5-25: 255 251 244;
+  --d-136-19-55: 255 251 244;
+  --d-69-26-3: 255 251 244;
+  --d-120-53-15: 255 251 244;
+  --d-59-7-100: 255 251 244;
+  --d-88-28-135: 255 251 244;
+  --l-233-229-255: 51 36 26;
+  --l-244-245-255: 51 36 26;
+  --l-238-240-255: 51 36 26;
+  --l-199-210-255: 51 36 26;
+  --l-199-210-254: 51 36 26;
+  --l-150-255-200: 51 36 26;
+  --l-210-190-255: 51 36 26;
+}
+html[data-theme="bright"] {
+  --d-10-10-20: 255 255 255;
+  --d-40-10-90: 255 255 255;
+  --d-28-27-51: 255 255 255;
+  --d-5-5-12: 255 255 255;
+  --d-14-14-28: 255 255 255;
+  --d-58-36-0: 255 255 255;
+  --d-6-43-25: 255 255 255;
+  --d-16-18-52: 255 255 255;
+  --d-7-7-18: 255 255 255;
+  --d-18-18-58: 255 255 255;
+  --d-8-10-40: 255 255 255;
+  --d-16-18-58: 255 255 255;
+  --d-10-12-42: 255 255 255;
+  --d-10-12-48: 255 255 255;
+  --d-30-33-86: 255 255 255;
+  --d-11-13-43: 255 255 255;
+  --d-5-6-30: 255 255 255;
+  --d-10-10-30: 255 255 255;
+  --d-42-27-94: 255 255 255;
+  --d-18-13-43: 255 255 255;
+  --d-7-6-15: 255 255 255;
+  --d-4-5-20: 255 255 255;
+  --d-24-27-84: 255 255 255;
+  --d-13-15-52: 255 255 255;
+  --d-20-24-82: 255 255 255;
+  --d-23-27-85: 255 255 255;
+  --d-19-49-74: 255 255 255;
+  --d-28-34-104: 255 255 255;
+  --d-21-26-85: 255 255 255;
+  --d-20-24-80: 255 255 255;
+  --d-8-8-28: 255 255 255;
+  --d-5-8-51: 255 255 255;
+  --d-4-5-41: 255 255 255;
+  --d-13-13-30: 255 255 255;
+  --d-30-27-75: 255 255 255;
+  --d-49-46-129: 255 255 255;
+  --d-6-78-59: 255 255 255;
+  --d-2-44-34: 255 255 255;
+  --d-76-5-25: 255 255 255;
+  --d-136-19-55: 255 255 255;
+  --d-69-26-3: 255 255 255;
+  --d-120-53-15: 255 255 255;
+  --d-59-7-100: 255 255 255;
+  --d-88-28-135: 255 255 255;
+  --l-233-229-255: 31 27 46;
+  --l-244-245-255: 31 27 46;
+  --l-238-240-255: 31 27 46;
+  --l-199-210-255: 31 27 46;
+  --l-199-210-254: 31 27 46;
+  --l-150-255-200: 31 27 46;
+  --l-210-190-255: 31 27 46;
+}
+
+/* ---------- Admin panel har doim neon ---------- */
+html[data-theme] :is(#admin, #adminLock, #addModal, #editModal, #chekModal, .admin-scope) {
+  --bg: #050833;
+  --bg2: rgba(18, 18, 36, 0.85);
+  --bg3: rgba(255, 255, 255, 0.06);
+  --card: rgba(17, 20, 66, 0.94);       /* yaxlit to'q fon — orqadagi naqsh matn orasidan ko'rinmasin */
+  --border: rgba(255, 255, 255, 0.12);
+  --accent: #6B7FFF;
+  --accent2: #A78BFA;
+  --grad: linear-gradient(135deg, #6B7FFF 0%, #A78BFA 100%);
+  --text: #FFFFFF;
+  --text2: rgba(255, 255, 255, 0.78);
+  --text3: rgba(255, 255, 255, 0.52);
+  --green: #10B981;
+  --orange: #FBBF24;
+  --red: #EF4444;
+  --glass: rgba(20, 23, 74, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --blur: none;
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  /* Dizayn (mavzu) o'zgaruvchilari — html[data-theme] bilan almashtiriladi */
+  --fg-rgb: 255 255 255;
+  --ac-rgb: 107 127 255;
+  --ac2-rgb: 167 139 250;
+  --ac3-rgb: 124 92 255;
+  --bg-rgb: 5 8 51;
+  --d-10-10-20: 10 10 20;
+  --d-10-10-30: 10 10 30;
+  --d-10-12-42: 10 12 42;
+  --d-10-12-48: 10 12 48;
+  --d-11-13-43: 11 13 43;
+  --d-120-53-15: 120 53 15;
+  --d-13-13-30: 13 13 30;
+  --d-13-15-52: 13 15 52;
+  --d-136-19-55: 136 19 55;
+  --d-14-14-28: 14 14 28;
+  --d-16-18-52: 16 18 52;
+  --d-16-18-58: 16 18 58;
+  --d-18-13-43: 18 13 43;
+  --d-18-18-58: 18 18 58;
+  --d-19-49-74: 19 49 74;
+  --d-2-44-34: 2 44 34;
+  --d-20-24-80: 20 24 80;
+  --d-20-24-82: 20 24 82;
+  --d-21-26-85: 21 26 85;
+  --d-23-27-85: 23 27 85;
+  --d-24-27-84: 24 27 84;
+  --d-28-27-51: 28 27 51;
+  --d-28-34-104: 28 34 104;
+  --d-30-27-75: 30 27 75;
+  --d-30-33-86: 30 33 86;
+  --d-4-5-20: 4 5 20;
+  --d-4-5-41: 4 5 41;
+  --d-40-10-90: 40 10 90;
+  --d-42-27-94: 42 27 94;
+  --d-49-46-129: 49 46 129;
+  --d-5-5-12: 5 5 12;
+  --d-5-6-30: 5 6 30;
+  --d-5-8-51: 5 8 51;
+  --d-58-36-0: 58 36 0;
+  --d-59-7-100: 59 7 100;
+  --d-6-43-25: 6 43 25;
+  --d-6-78-59: 6 78 59;
+  --d-69-26-3: 69 26 3;
+  --d-7-6-15: 7 6 15;
+  --d-7-7-18: 7 7 18;
+  --d-76-5-25: 76 5 25;
+  --d-8-10-40: 8 10 40;
+  --d-8-8-28: 8 8 28;
+  --d-88-28-135: 88 28 135;
+  --l-150-255-200: 150 255 200;
+  --l-199-210-254: 199 210 254;
+  --l-199-210-255: 199 210 255;
+  --l-210-190-255: 210 190 255;
+  --l-233-229-255: 233 229 255;
+  --l-238-240-255: 238 240 255;
+  --l-244-245-255: 244 245 255;
+  --font-body: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-head: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+  --n-151a52: #151a52;
+  --n-12164a: #12164a;
+  --n-0f1240: #0f1240;
+  --n-161a58: #161a58;
+  --n-171c5a: #171c5a;
+  --n-121548: #121548;
+  --n-171c55: #171c55;
+  --n-12154a: #12154a;
+  --n-1c2163: #1c2163;
+  --n-1a1f5c: #1a1f5c;
+  --n-1b1f4d: #1b1f4d;
+  --n-2a2470: #2a2470;
+  --n-2a2f7a: #2a2f7a;
+  --n-0b0d24: #0b0d24;
+  --n-050833: #050833;
+  --n-c4b5fd: #c4b5fd;
+  --n-a5b4fc: #a5b4fc;
+  --n-c7d2fe: #c7d2fe;
+  --n-a5b4ff: #a5b4ff;
+  --n-8b9cff: #8b9cff;
+  --n-d9ddff: #d9ddff;
+  --n-7b6cff: #7b6cff;
+
+  color-scheme: dark;
+  color: var(--text);
+}
+html[data-theme]:not([data-theme="neon"]) #admin.screen { background: #050833; min-height: 100vh; }
+
+/* =====================================================================
+   Komponentlar — yorug' dizaynlar uchun umumiy tuzatishlar
+   ===================================================================== */
+html:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) {
+  --l-th-light: 1;
+}
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) :is(.prod-name, .cart-item-name, .pd-sim-name) { color: var(--text) !important; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .wm1 { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--text); }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .wm2 { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .add-btn:not(.added) { background: var(--grad) !important; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .add-btn::after { display: none; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) #detail .detail-price { background: none; -webkit-text-fill-color: var(--text); color: var(--text); }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) :is(.prod-price, .pd-sim-price) { background: none !important; -webkit-text-fill-color: currentColor !important; color: var(--text) !important; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) :is(.prod-price span, .pd-sim-price small, #detail .detail-price small) { -webkit-text-fill-color: var(--text2) !important; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .pd-hero { background: var(--border); box-shadow: var(--shadow); animation: pdIn .55s cubic-bezier(0.16,1,0.3,1) backwards; padding: 1px; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) :is(.prod-card, .pd-sim, .modal-sheet, .tab-nav) { box-shadow: var(--shadow) !important; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .prod-card .prod-info { background: var(--card); border-top: 0; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .prod-card .prod-info::before { display: none; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .tab-nav { border-top: 1px solid var(--border); background: rgb(var(--bg-rgb) / 0.94); }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) :is(.tab-btn.active i, .tab-btn.active) { filter: none; color: var(--accent); }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .tab-btn::after { box-shadow: none; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .modal-overlay { background: rgba(20, 16, 12, 0.32) !important; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .fav-btn-card { background: rgb(var(--bg-rgb) / 0.88); box-shadow: none; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .prod-img img.ph-ico, :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .prod-img .ph-ico { filter: none; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .logo-mark { display: none; }
+
+/* =====================================================================
+   2 · OQ MINIMAL — kiyim do'konlaridagidek: tekis, qora-oq, katta harfli sarlavhalar
+   ===================================================================== */
+[data-theme="minimal"] .section-title, [data-theme="minimal"] .hs-title { font-size: 12px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--text); }
+[data-theme="minimal"] .hs-title img, [data-theme="minimal"] .hs-title .i3 { display: none; }
+[data-theme="minimal"] .wm { letter-spacing: 0.3em; text-transform: uppercase; font-weight: 700; }
+[data-theme="minimal"] .wm2 { background: none; color: var(--text); }
+/* Kategoriyalar: kvadrat plitka ichida chiziqli ikonka, ostida nomi */
+[data-theme="minimal"] .cats-wrap { gap: 10px; }
+[data-theme="minimal"] .cat-chip { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; min-width: 62px; background: none !important; border: 0 !important; box-shadow: none !important; font-size: 11px; font-weight: 500; color: var(--text2); letter-spacing: 0; }
+[data-theme="minimal"] .cat-chip::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 58px; height: 58px; border-radius: 18px; background: #EFEDE8; }
+[data-theme="minimal"] .cat-chip .ci { position: relative; width: 26px; height: 26px; margin: 16px 0 8px; filter: none; }
+[data-theme="minimal"] .cat-chip { padding-top: 0; }
+[data-theme="minimal"] .cat-chip > :not(.ci) { position: relative; }
+[data-theme="minimal"] .cat-chip { line-height: 1; }
+[data-theme="minimal"] .cat-chip .ci + * { margin-top: 0; }
+[data-theme="minimal"] .cat-chip.active { color: var(--text); font-weight: 700; }
+[data-theme="minimal"] .cat-chip.active::before { background: #141414; }
+[data-theme="minimal"] .cat-chip.active .ci { filter: invert(1); }
+[data-theme="minimal"] .cat-chip { padding-bottom: 2px; }
+/* Mahsulot kartochkasi: ramkasiz, och kulrang rasm foni, mayda yozuvlar */
+[data-theme="minimal"] .prod-card { background: transparent !important; border: 0; border-radius: 4px; box-shadow: none !important; overflow: visible; }
+[data-theme="minimal"] .prod-card .prod-img { background: #EFEDE8; border-radius: 4px; }
+[data-theme="minimal"] .prod-card .prod-info { background: transparent; padding: 10px 2px 2px; }
+[data-theme="minimal"] .prod-name { font-weight: 500; }
+[data-theme="minimal"] .prod-badge { background: #fff; color: var(--red); border-radius: 3px; box-shadow: none; border: 1px solid var(--border); letter-spacing: 0.08em; }
+[data-theme="minimal"] .fav-btn-card { background: transparent; border: 0; color: var(--text); }
+[data-theme="minimal"] .add-btn { border-radius: 50% !important; }
+[data-theme="minimal"] .pd-sim { background: transparent; border: 0; box-shadow: none !important; }
+[data-theme="minimal"] .pd-sim-img { background: #EFEDE8; border-radius: 4px; }
+[data-theme="minimal"] :is(.checkout-btn, .addr-next-btn, .detail-add-btn, .send-pay-btn, .settings-save-btn, .home-btn) { border-radius: 6px !important; letter-spacing: 0.06em; box-shadow: none !important; }
+[data-theme="minimal"] .search-bar { border-radius: 10px; }
+[data-theme="minimal"] .tab-nav { border-radius: 0; background: #fff; }
+[data-theme="minimal"] .tab-btn { color: var(--text3); font-weight: 500; }
+[data-theme="minimal"] .tab-btn.active { color: var(--text); font-weight: 700; }
+[data-theme="minimal"] .tab-btn::after { width: 0 !important; height: 4px; border-radius: 50%; background: var(--text); }
+[data-theme="minimal"] .tab-btn.active::after { width: 4px !important; }
+
+/* =====================================================================
+   3 · ILIQ TABIIY — krem qog'oz, serifli sarlavhalar, yumaloq kategoriyalar, suzuvchi to'q menyu
+   ===================================================================== */
+[data-theme="warm"] :is(.section-title, .hs-title, .screen-title, .detail-name, .pd-title, .empty-title, .wm, h1, h2, h3) { font-family: 'Lora', Georgia, serif !important; font-weight: 600; letter-spacing: -0.01em; }
+[data-theme="warm"] .section-title, [data-theme="warm"] .hs-title { font-size: 20px; color: var(--text); }
+[data-theme="warm"] .wm { font-weight: 700; }
+[data-theme="warm"] .wm2 { background: none; color: var(--accent); font-style: italic; }
+[data-theme="warm"] :is(.prod-price, .pd-sim-price, #detail .detail-price) { font-family: 'Lora', Georgia, serif; color: var(--accent) !important; -webkit-text-fill-color: var(--accent) !important; }
+/* Kategoriyalar: yumaloq doiracha ichida rangli ikonka, ostida nomi */
+[data-theme="warm"] .cats-wrap { gap: 12px; }
+[data-theme="warm"] .cat-chip { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 0; min-width: 62px; background: none !important; border: 0 !important; box-shadow: none !important; font-size: 11.5px; font-weight: 500; color: var(--text2); letter-spacing: 0; }
+[data-theme="warm"] .cat-chip .ci { width: 60px; height: 60px; margin: 0; padding: 14px; border-radius: 50%; background: #F1E3CC; box-sizing: border-box; filter: none; }
+[data-theme="warm"] .cat-chip.active { color: var(--accent); font-weight: 700; }
+[data-theme="warm"] .cat-chip.active .ci { background: #F6D9C6; box-shadow: 0 0 0 2px var(--accent); }
+/* Kartochkalar: krem fon, yumshoq ramka, rasm ostida iliq yorug'lik */
+[data-theme="warm"] .prod-card { background: var(--card) !important; border: 1px solid var(--border); border-radius: 22px; padding: 7px; }
+[data-theme="warm"] .prod-card .prod-img { border-radius: 16px; background: radial-gradient(circle at 50% 42%, #FBF0DE, #F1E3CC 72%); }
+[data-theme="warm"] .prod-card .prod-info { padding: 9px 5px 3px; }
+[data-theme="warm"] .prod-badge { background: var(--accent); box-shadow: none; border: 0; border-radius: 999px; }
+[data-theme="warm"] .add-btn:not(.added) { background: var(--accent2) !important; border-radius: 50% !important; }
+[data-theme="warm"] .pd-sim-img { background: radial-gradient(circle at 50% 42%, #FBF0DE, #F1E3CC 72%); }
+[data-theme="warm"] .search-bar { border-radius: 18px; }
+/* Pastki menyu (telefon): ekran ustida suzuvchi to'q rangli panel. Kompyuterda yuqori panel — oddiy ko'rinishda */
+@media (max-width: 1023px) {
+[data-theme="warm"] .tab-nav { left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: none; width: auto; max-width: none; margin: 0 auto; border-radius: 22px; background: #33241A; border: 0; padding: 8px 6px; box-shadow: 0 12px 26px rgba(51, 36, 26, 0.3) !important; }
+[data-theme="warm"] .tab-btn { color: #D9C8B4; }
+html[data-theme="warm"] .tab-btn.active, html[data-theme="warm"] .tab-btn.active i { color: #fff; }
+[data-theme="warm"] .tab-btn.active::before { content: ''; position: absolute; inset: 0 8px; border-radius: 15px; background: var(--accent); z-index: -1; }
+[data-theme="warm"] .tab-btn { z-index: 0; }
+[data-theme="warm"] .tab-btn::after { display: none; }
+  @media (min-width: 460px) { [data-theme="warm"] .tab-nav { left: 50%; right: auto; width: 400px; transform: translateX(-50%); } }
+}
+
+/* =====================================================================
+   4 · YORQIN BOZOR — oq fon, to'q sariq-pushti gradient, katta yumaloq shrift, yaltiroq ikonkalar
+   ===================================================================== */
+[data-theme="bright"] .section-title, [data-theme="bright"] .hs-title { font-size: 21px; font-weight: 900; color: var(--text); }
+[data-theme="bright"] .wm { font-weight: 900; }
+[data-theme="bright"] .wm1 { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-theme="bright"] .cat-chip { background: #fff; border: 0; border-radius: 18px; box-shadow: 0 6px 16px rgba(31, 27, 46, 0.08); font-weight: 800; color: var(--text); padding: 7px 15px 7px 8px; }
+[data-theme="bright"] .cat-chip .ci { width: 30px; height: 30px; margin: -4px 8px -4px 0; filter: none; }
+[data-theme="bright"] .cat-chip.active { background: var(--grad); color: #fff; box-shadow: 0 8px 18px rgba(255, 77, 61, 0.35); }
+[data-theme="bright"] .cat-chip.active .ci { background: rgba(255, 255, 255, 0.92); border-radius: 12px; padding: 2px; box-sizing: border-box; }
+[data-theme="bright"] .prod-card { background: #fff !important; border: 0; border-radius: 24px; padding: 7px; box-shadow: 0 10px 26px rgba(31, 27, 46, 0.08) !important; }
+[data-theme="bright"] .prod-card .prod-img { border-radius: 18px; background: #FFF1E2; }
+[data-theme="bright"] .products-grid .prod-card:nth-child(4n+2) .prod-img { background: #E8F4FF; }
+[data-theme="bright"] .products-grid .prod-card:nth-child(4n+3) .prod-img { background: #EAF8E4; }
+[data-theme="bright"] .products-grid .prod-card:nth-child(4n+4) .prod-img { background: #FFECEE; }
+[data-theme="bright"] .prod-name { font-weight: 800; }
+[data-theme="bright"] .prod-price { font-weight: 900; }
+[data-theme="bright"] .prod-badge { background: var(--red); border-radius: 999px; border: 0; box-shadow: none; }
+[data-theme="bright"] .add-btn { border-radius: 14px !important; box-shadow: 0 6px 14px rgba(255, 77, 61, 0.4); }
+[data-theme="bright"] .search-bar { border-radius: 18px; background: #F6F3FA; border-color: transparent; }
+[data-theme="bright"] .tab-nav { background: #fff; border-top: 0; border-radius: 26px 26px 0 0; box-shadow: 0 -8px 24px rgba(31, 27, 46, 0.08) !important; }
+[data-theme="bright"] .tab-btn { font-weight: 700; }
+[data-theme="bright"] .tab-btn.active { color: var(--accent); font-weight: 900; }
+[data-theme="bright"] body::before { background: radial-gradient(240px 170px at 92% 0%, rgba(255, 176, 32, 0.28), transparent 70%), radial-gradient(260px 180px at 0% 8%, rgba(62, 193, 211, 0.18), transparent 70%) !important; }
+
+/* Kategoriya nomi uzun bo'lsa kesiladi (yumaloq/kvadrat plitkali dizaynlarda) */
+:is([data-theme="minimal"], [data-theme="warm"]) .cat-chip { font-size: 11px; padding-bottom: 2px; }
+[data-theme="minimal"] .detail-add-btn { letter-spacing: 0; }
+
+/* Platformadagi do'kon introsi — tanlangan dizayn ranglarida */
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) #intro.tn { background: var(--bg); }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) #intro.tn .in-aur { opacity: .35; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) #intro.tn .tn-logo { background: var(--grad); box-shadow: var(--shadow); }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) #intro.tn .tn-name { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--text); font-family: var(--font-head); }
+[data-theme="warm"] #intro.tn .tn-name { font-family: 'Lora', Georgia, serif; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) #intro.tn .tn-desc { color: var(--text2); }
+[data-theme="minimal"] #intro.tn .in-aur { display: none; }
+
+/* ===== Admin: dizayn tanlash ===== */
+.th-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.th-card { border-radius: 16px; padding: 8px; background: rgb(255 255 255 / 0.05); border: 1.5px solid rgb(255 255 255 / 0.1); cursor: pointer; transition: border-color .2s, transform .2s; }
+.th-card.on { border-color: #A78BFA; box-shadow: 0 0 0 3px rgb(167 139 250 / 0.25); }
+.th-card:active { transform: scale(.98); }
+.th-prev { aspect-ratio: 390 / 520; border-radius: 10px; overflow: hidden; background: rgb(255 255 255 / 0.06); }
+.th-prev img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.th-name { font-size: 13px; font-weight: 800; margin-top: 8px; color: #fff; }
+.th-cur { font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: rgb(16 185 129 / 0.2); color: #34D399; vertical-align: middle; }
+.th-desc { font-size: 11px; color: rgb(255 255 255 / 0.55); margin: 2px 0 8px; min-height: 28px; }
+.th-mini { width: 100%; height: 32px; border-radius: 10px; border: 1px solid rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.06); color: #fff; font: 700 12px var(--font-head); display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.th-accent { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; padding: 10px 12px; border-radius: 14px; background: rgb(255 255 255 / 0.04); border: 1px solid rgb(255 255 255 / 0.08); }
+.th-accent > div { flex: 1; display: flex; flex-direction: column; font-size: 13px; color: #fff; }
+.th-accent small { font-size: 11px; color: rgb(255 255 255 / 0.55); }
+.th-accent input[type=color] { width: 42px; height: 34px; border: 0; padding: 0; background: none; border-radius: 8px; cursor: pointer; }
+.th-accent .th-mini { width: auto; padding: 0 12px; }
+.th-bar { position: fixed; left: 12px; right: 12px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 2000; display: none; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-radius: 16px; background: #141852; color: #fff; font: 600 13px 'Manrope', sans-serif; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); max-width: 520px; margin: 0 auto; }
+.th-bar span { flex: 1; min-width: 0; }
+.th-bar button { height: 36px; padding: 0 14px; border-radius: 11px; border: 0; font: 800 13px 'Manrope', sans-serif; cursor: pointer; }
+.th-bar-ok { background: linear-gradient(135deg, #6B7FFF, #A78BFA); color: #fff; }
+.th-bar-no { background: rgb(255 255 255 / 0.12); color: #fff; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) :is(.filter-btn, .filter-btn i) { color: #fff; }
+@media (min-width: 1024px) {
+  :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .tab-btn.active { background: rgb(var(--ac-rgb) / 0.10); }
+  :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .tab-btn:hover { color: var(--text); }
+  :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .tab-nav .tab-btn.active { border-color: var(--accent); box-shadow: none; }
+}

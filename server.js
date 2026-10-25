@@ -191,6 +191,16 @@ let SHOP_INTRO = true;      // Mini App ochilganda kirish introsi (do'kon egasi 
 // CATEGORY_ENUM joyida o'zgartiriladi — yordamchi (AI) va mahsulot tekshiruvi ham shu ro'yxatni ko'radi.
 const DEFAULT_CATEGORIES = [...CATEGORY_ENUM];
 let SHOP_CATEGORIES = null;
+// Do'kon dizayni (themes.css / themes.js): neon (standart), minimal, warm, bright + ixtiyoriy brend rangi
+const THEME_IDS = ['neon', 'minimal', 'warm', 'bright'];
+let SHOP_THEME = { id: 'neon', accent: '' };
+function cleanTheme(t) {
+  if (!t || typeof t !== 'object') return null;
+  const id = THEME_IDS.includes(t.id) ? t.id : null;
+  if (!id) return null;
+  const accent = /^#[0-9a-f]{6}$/i.test(String(t.accent || '')) ? String(t.accent).toUpperCase() : '';
+  return { id, accent };
+}
 function cleanCategories(list) {
   if (!Array.isArray(list)) return null;
   const seen = new Set(), out = [];
@@ -1128,7 +1138,7 @@ app.use(express.json({ limit: '10mb' }));
 // Yo'l avval dekodlanadi — "/db%2Ejson", "//server.js", "/%2Edata/..." kabi aylanib o'tishlar ham yopiq.
 const PUBLIC_DIRS = new Set(['icons', 'intro', 'stickers']);
 const PUBLIC_EXT = /\.(webp|jpe?g|png|svg|gif|ico|mp4|webm|mp3|woff2?)$/i;
-const PUBLIC_FILES = new Set(['/product-types.js', '/sub-pay.js']);
+const PUBLIC_FILES = new Set(['/product-types.js', '/sub-pay.js', '/themes.js', '/themes.css']);
 function isPublicStatic(rawPath) {
   let p;
   try { p = decodeURIComponent(rawPath); } catch (e) { return false; }
@@ -1145,15 +1155,17 @@ function isPublicStatic(rawPath) {
 let indexTpl = null;
 app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
-  if (!IS_TENANT) return res.sendFile(path.join(__dirname, 'index.html'));
   if (!indexTpl) indexTpl = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  // Dizayn sahifa chizilishidan oldin qo'llanadi (eski dizayn bir lahza ham ko'rinmasin)
+  const themeJs = `<script>window.SHOP_THEME=${JSON.stringify(SHOP_THEME).replace(/</g, '\\u003c')};</script>`;
+  if (!IS_TENANT) return res.type('html').send(indexTpl.replace('<title>TechStore</title>', () => `<title>TechStore</title>\n${themeJs}`));
   const info = {
     id: SHOP_ID, name: SHOP_NAME, plan: SHOP_PLAN, planName: PLAN_INFO[SHOP_PLAN]?.name || SHOP_PLAN,
     features: PLAN_FEATURES[SHOP_PLAN] || [], intro: SHOP_INTRO, desc: process.env.SHOP_DESC || '',
     contact: process.env.SHOP_CONTACT || '', platformBot: process.env.PLATFORM_BOT || '', productLimit: Number.isFinite(PLAN_LIMITS[SHOP_PLAN]?.products) ? PLAN_LIMITS[SHOP_PLAN].products : null,
   };
   const json = JSON.stringify(info).replace(/</g, '\\u003c');
-  res.type('html').send(indexTpl.replace('<title>TechStore</title>', () => `<title>${escHtml(SHOP_NAME)}</title>\n<script>window.SHOP_INFO=${json};</script>`));
+  res.type('html').send(indexTpl.replace('<title>TechStore</title>', () => `<title>${escHtml(SHOP_NAME)}</title>\n<script>window.SHOP_INFO=${json};</script>\n${themeJs}`));
 });
 
 // Rasmlar va ikonalar keshlanadi, index.html esa har doim yangilanadi
@@ -1288,6 +1300,7 @@ async function loadSettingsFromDb() {
       if (typeof settings.shop?.autoPost === 'boolean') SHOP_AUTOPOST = settings.shop.autoPost;
       if (typeof settings.shop?.intro === 'boolean') SHOP_INTRO = settings.shop.intro;
       if (Array.isArray(settings.shop?.categories)) applyCategories(settings.shop.categories);
+      if (settings.shop?.theme) SHOP_THEME = cleanTheme(settings.shop.theme) || SHOP_THEME;
       if (settings.payment && typeof settings.payment.channelId === 'string') PAYMENT_CHANNEL = { id: settings.payment.channelId, title: settings.payment.channelTitle || '' };
       console.log("⚙️ Settings loaded from Firebase");
     }
@@ -1434,6 +1447,7 @@ app.get('/api/public-settings', apiRateLimiter, (req, res) => {
       contact: process.env.SHOP_CONTACT || '', desc: process.env.SHOP_DESC || '',
       intro: SHOP_INTRO,
       categories: SHOP_CATEGORIES,
+      theme: SHOP_THEME,
     },
   });
 });
@@ -3049,6 +3063,12 @@ app.post('/api/admin/settings', apiRateLimiter, verifyAdmin, async (req, res) =>
     if (shop && typeof shop.intro === 'boolean') {
       SHOP_INTRO = shop.intro;
       updates['settings/shop/intro'] = SHOP_INTRO;
+    }
+    if (shop && shop.theme !== undefined) {
+      const th = cleanTheme(shop.theme);
+      if (!th) return res.status(400).json({ error: "Noto'g'ri dizayn" });
+      SHOP_THEME = th;
+      updates['settings/shop/theme'] = th;
     }
     if (shop && (Array.isArray(shop.categories) || shop.categories === null)) {
       const next = cleanCategories(shop.categories);

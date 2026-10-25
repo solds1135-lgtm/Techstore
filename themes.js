@@ -1,0 +1,169 @@
+// ===== DO'KON DIZAYNLARI: tanlangan mavzuni qo'llash (ranglar themes.css da) =====
+// Mavzu sahifa chizilishidan oldin qo'yiladi (window.SHOP_THEME ni server beradi), shuning uchun eski dizayn miltillamaydi.
+(function () {
+  var THEMES = {
+    neon: { name: 'Neon tun', desc: "Elektronika va gadjetlar", bg: '#050833', icons: 'webp', fonts: null },
+    minimal: { name: 'Oq minimal', desc: 'Kiyim, poyabzal, kosmetika', bg: '#FAFAF8', icons: 'line', fonts: 'Inter:wght@300;400;500;600;700;800' },
+    warm: { name: 'Iliq tabiiy', desc: "Oziq-ovqat, gul, qo'l ishi", bg: '#F7F0E5', icons: 'soft', fonts: 'Lora:ital,wght@0,500;0,600;0,700;1,600&family=Inter:wght@400;500;600;700;800' },
+    bright: { name: 'Yorqin bozor', desc: "O'yinchoq, uy-ro'zg'or, sovg'a", bg: '#FFFFFF', icons: 'glossy', fonts: 'Nunito:wght@500;600;700;800;900' },
+  };
+  var root = document.documentElement;
+  var cur = 'neon', curAccent = '';
+
+  function hexRgb(h) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(h || ''));
+    if (!m) return null;
+    var n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function loadFonts(t) {
+    if (!t.fonts) return;
+    var id = 'th-font-' + cur;
+    if (document.getElementById(id)) return;
+    var l = document.createElement('link');
+    l.id = id; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=' + t.fonts + '&display=swap';
+    document.head.appendChild(l);
+  }
+  // Ikonka: neon — asl 3D rasmlar, boshqalari — shu dizayn uslubidagi SVG to'plam
+  var missing = {};
+  // Asl 3D (webp) ikonkalar; neon dizaynda yo'q nomlar (kiyim, oziq-ovqat...) yaltiroq SVG to'plamidan olinadi
+  var WEBP = ' accessories all audio bell box cameras card cart chat check compare delivered discount drones flash games gift globe heart hot laptops lock new orders party phone phones pin receipt recent recommend region shield truck tv warning ';
+  var ADMIN_SEL = '#admin, #adminLock, #addModal, #editModal, #chekModal, .admin-scope';
+  function neonSrc(name) { return WEBP.indexOf(' ' + name + ' ') >= 0 ? 'icons/' + name + '.webp' : 'icons/t/glossy/' + name + '.svg'; }
+  function iconSrc(name) {
+    var t = THEMES[cur];
+    if (!t || t.icons === 'webp') return neonSrc(name);
+    return missing[t.icons + '/' + name] ? 'icons/' + name + '.webp' : 'icons/t/' + t.icons + '/' + name + '.svg';
+  }
+  var ICON_RE = /(^|\/)icons\/(?:t\/[a-z]+\/)?([a-z0-9-]+)\.(?:webp|svg)(\?.*)?$/;
+  function fixImg(img) {
+    var src = img.getAttribute('src');
+    if (!src) return;
+    var m = ICON_RE.exec(src);
+    if (!m) return;
+    // Admin panel har doim neon ko'rinishda — u yerda asl ikonkalar
+    var want = img.closest && img.closest(ADMIN_SEL) ? neonSrc(m[2]) : iconSrc(m[2]);
+    // Bir marta almashtiramiz; rasm ochilmay boshqa kod (xato bo'lsa) o'zgartirsa — qayta tegmaymiz
+    if (src === want || img.__thSet === want) return;
+    img.__thSet = want;
+    img.setAttribute('src', want);
+  }
+  function fixAll(node) {
+    if (!node || node.nodeType !== 1) return;
+    if (node.tagName === 'IMG') fixImg(node);
+    var list = node.querySelectorAll ? node.querySelectorAll('img[src*="icons/"]') : [];
+    for (var i = 0; i < list.length; i++) fixImg(list[i]);
+  }
+  // Dizayn to'plamida yo'q ikonka — jimgina asl rasmga qaytamiz (ilovaning boshqa "rasm ochilmadi" ishlovchilari ishlamasin)
+  document.addEventListener('error', function (e) {
+    var img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.__thSet) return;
+    var m = ICON_RE.exec(img.getAttribute('src') || '');
+    if (!m || !/\.svg/.test(img.getAttribute('src'))) return;
+    e.stopImmediatePropagation();
+    missing[THEMES[cur].icons + '/' + m[2]] = 1;
+    img.__thSet = 'icons/' + m[2] + '.webp';
+    img.setAttribute('src', img.__thSet);
+  }, true);
+  var obs = null;
+  function watch() {
+    if (obs || !document.body) return;
+    obs = new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var m = muts[i];
+        if (m.type === 'attributes') fixImg(m.target);
+        else if (m.type === 'characterData') swapNode(m.target);
+        else for (var j = 0; j < m.addedNodes.length; j++) { fixAll(m.addedNodes[j]); swapTree(m.addedNodes[j]); }
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['src'] });
+  }
+
+  // Har bir dizaynning o'z matnlari (faqat o'zbekcha interfeysda; ruschada tarjimalar ishlaydi)
+  var TEXTS = {
+    minimal: { "Yangi qo'shilganlar": 'Yangi kelganlar', 'Mahsulotlar': 'Barcha mahsulotlar', "Ko'p sotilganlar": "Ko'p tanlanganlar", 'Mahsulot qidirish...': 'Qidirish', "Savat bo'sh": "Savatingiz bo'sh" },
+    warm: { "Yangi qo'shilganlar": 'Yangi kelganlar', 'Mahsulotlar': 'Barcha mahsulotlar', "Ko'p sotilganlar": 'Eng sevimlilar', 'Mahsulot qidirish...': 'Nima qidiryapsiz?', "Savat bo'sh": "Savatingiz hali bo'sh" },
+    bright: { "Yangi qo'shilganlar": 'Yangi kelganlar 🎉', 'Mahsulotlar': 'Hammasi shu yerda', "Ko'p sotilganlar": "Eng ko'p sotilganlar 🔥", 'Mahsulot qidirish...': 'Nimani qidiramiz?', "Savat bo'sh": 'Savat hali bo\'sh 🛒' },
+  };
+  function langRu() { try { return localStorage.getItem('ts_lang') === 'ru'; } catch (e) { return false; } }
+  var textNodes = [];   // almashtirilgan matnlar: asl holiga qaytarish uchun
+  function swapNode(n) {
+    var map = TEXTS[cur];
+    if (n.nodeType === 3) {
+      if (n.__thOrig !== undefined) { if (n.nodeValue !== n.__thNew) n.__thOrig = undefined; else return; }
+      var k = n.nodeValue.trim();
+      if (map && map[k] && !langRu() && !(n.parentElement && n.parentElement.closest(ADMIN_SEL))) {
+        n.__thOrig = n.nodeValue; n.__thNew = n.nodeValue.replace(k, map[k]); n.nodeValue = n.__thNew; textNodes.push(n);
+      }
+    } else if (n.nodeType === 1 && n.tagName === 'INPUT') {
+      var ph = n.getAttribute('data-th-ph') || n.getAttribute('placeholder');
+      if (!ph) return;
+      if (map && map[ph] && !langRu()) { n.setAttribute('data-th-ph', ph); n.setAttribute('placeholder', map[ph]); }
+      else if (n.hasAttribute('data-th-ph')) { n.setAttribute('placeholder', n.getAttribute('data-th-ph')); n.removeAttribute('data-th-ph'); }
+    }
+  }
+  function swapTree(root) {
+    if (!root) return;
+    if (root.nodeType === 3) return swapNode(root);
+    if (root.nodeType !== 1) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    var n; while ((n = w.nextNode())) swapNode(n);
+    if (root.tagName === 'INPUT') swapNode(root);
+    var ins = root.querySelectorAll ? root.querySelectorAll('input[placeholder]') : [];
+    for (var i = 0; i < ins.length; i++) swapNode(ins[i]);
+  }
+  function restoreTexts() {
+    textNodes.forEach(function (n) { if (n.__thOrig !== undefined && n.nodeValue === n.__thNew) n.nodeValue = n.__thOrig; n.__thOrig = undefined; });
+    textNodes = [];
+  }
+  window.refreshThemeTexts = function () { restoreTexts(); if (document.body) swapTree(document.body); };
+
+  function setTgColors(bg) {
+    try {
+      var tg = window.Telegram && Telegram.WebApp;
+      if (!tg) return;
+      tg.setHeaderColor && tg.setHeaderColor(bg);
+      tg.setBackgroundColor && tg.setBackgroundColor(bg);
+      tg.setBottomBarColor && tg.setBottomBarColor(bg);
+    } catch (e) {}
+  }
+
+  function apply(id, opts) {
+    opts = opts || {};
+    if (!THEMES[id]) id = 'neon';
+    cur = id;
+    root.setAttribute('data-theme', id);
+    var t = THEMES[id];
+    loadFonts(t);
+    // Do'kon egasining brend rangi (ixtiyoriy): urg'u rangi va gradient almashadi
+    var acc = hexRgb(opts.accent);
+    curAccent = acc ? opts.accent : '';
+    ['--accent', '--ac-rgb', '--grad', '--ac3-rgb'].forEach(function (k) { root.style.removeProperty(k); });
+    if (acc) {
+      var dk = acc.map(function (c) { return Math.round(c * 0.78); });
+      root.style.setProperty('--accent', opts.accent);
+      root.style.setProperty('--ac-rgb', acc.join(' '));
+      root.style.setProperty('--ac3-rgb', acc.join(' '));
+      root.style.setProperty('--grad', 'linear-gradient(135deg, ' + opts.accent + ' 0%, rgb(' + dk.join(',') + ') 100%)');
+    }
+    root.style.backgroundColor = t.bg;
+    setTgColors(t.bg);
+    if (document.body) { fixAll(document.body); restoreTexts(); swapTree(document.body); }
+    watch();
+    try { document.dispatchEvent(new CustomEvent('themechange', { detail: { id: id } })); } catch (e) {}
+  }
+
+  window.THEMES = THEMES;
+  window.themeIcon = iconSrc;
+  window.themeBg = function () { return THEMES[cur].bg; };
+  window.applyTheme = apply;
+  window.currentTheme = function () { return { id: cur, accent: curAccent }; };
+  // Ko'rib chiqish: saqlamasdan qo'llaydi (admin "Ko'rib chiqish" tugmasi va testlar uchun)
+  window.previewTheme = function (id, accent) { apply(id, { accent: accent }); };
+
+  var init = window.SHOP_THEME || {};
+  if (window.__QA_THEME) init = { id: window.__QA_THEME };
+  apply(init.id || 'neon', { accent: init.accent });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { apply(cur, { accent: curAccent }); });
+})();

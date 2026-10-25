@@ -70,6 +70,13 @@ Istalgan foydalanuvchi TechStore Mini App → Profil → **Do'kon ochish** orqal
   BTS kuzatuvi: har do'kon admin panel → Sozlamalar → BTS pochta'da o'z login/parolini kiritadi (Ideal+), aks holda
   jo'natma holatini buyurtma oynasida qo'lda yangilaydi (barcha tariflar).
 
+## Do'kon dizaynlari
+
+Admin panel → Sozlamalar → 🎨 Dizayn: 4 ta tayyor dizayn — **Neon tun** (standart), **Oq minimal**, **Iliq tabiiy**, **Yorqin bozor**.
+Ranglar, ikonkalar, shriftlar va ba'zi matnlar o'zgaradi; "Ko'rib chiqish" saqlamasdan sinab ko'rish imkonini beradi, ixtiyoriy brend rangi ham bor.
+Admin panel har doim neon ko'rinishda qoladi. Fayllar: `themes.css` (ranglar va uslublar), `themes.js` (qo'llash, ikonkalar, matnlar),
+`icons/t/<uslub>/` (ikonkalar — `node tools/theme-icons.js` bilan qayta yaratiladi). Dizayn bazada `settings/shop/theme`.
+
 ## Ma'lumotlarni saqlash (muhim)
 
 Railway har deploy'da server diskini tozalaydi. Ma'lumotlar (mahsulotlar, buyurtmalar, yordamchi akkaunti, API kalitlar) o'chmasligi uchun:
