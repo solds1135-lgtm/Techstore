@@ -42,7 +42,7 @@
   } catch (e) {}
 })();
 </script>
-<style>html, body { background: #040529; } html.tenant .wm { display: inline-block; max-width: 56vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }</style>
+<style>html, body { background: #040529; overflow-x: hidden; max-width: 100%; } html.tenant .wm { display: inline-block; max-width: 56vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }</style>
 <link rel="icon" href="logo.jpg">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="product-types.js"></script>
@@ -300,6 +300,9 @@ button:active, .tab-btn:active, .cat-chip:active, .filter-btn:active, .back-btn:
 .screen.active {
   display: block;
   overflow-y: auto;
+  /* Sahifa faqat tik aylanadi: iOS'da biror element 1px kengroq chiqsa ham ekran yonga siljimasin */
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
   height: 100vh;
   padding-top: calc(24px + max(env(safe-area-inset-top, 0px), var(--tg-content-safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)));
   padding-bottom: 90px;
