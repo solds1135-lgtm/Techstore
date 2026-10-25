@@ -1155,7 +1155,7 @@ function isPublicStatic(rawPath) {
 let indexTpl = null;
 app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
-  if (!indexTpl) indexTpl = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  if (!indexTpl) indexTpl = versionAssets(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'));
   // Dizayn sahifa chizilishidan oldin qo'llanadi (eski dizayn bir lahza ham ko'rinmasin)
   const themeJs = `<script>window.SHOP_THEME=${JSON.stringify(SHOP_THEME).replace(/</g, '\\u003c')};</script>`;
   if (!IS_TENANT) return res.type('html').send(indexTpl.replace('<title>TechStore</title>', () => `<title>TechStore</title>\n${themeJs}`));
@@ -1171,8 +1171,20 @@ app.get('/', (req, res) => {
 // Rasmlar va ikonalar keshlanadi, index.html esa har doim yangilanadi
 const staticFiles = express.static(path.join(__dirname), {
   index: false, dotfiles: 'deny',
-  setHeaders: (res) => res.setHeader('Cache-Control', 'public, max-age=604800'),
+  // Rasmlar 7 kun keshlanadi; JS/CSS esa har safar tekshiriladi (o'zgarmagan bo'lsa 304 — tez),
+  // aks holda deploy'dan keyin telefon bir hafta eski dizayn fayllarini ishlatib qoladi
+  setHeaders: (res, fp) => res.setHeader('Cache-Control', /\.(js|css)$/.test(fp) ? 'no-cache' : 'public, max-age=604800'),
 });
+// index.html dagi JS/CSS havolalariga fayl mazmunidan olingan versiya: yangi deploy — yangi manzil
+const ASSET_FILES = ['themes.css', 'themes.js', 'product-types.js', 'sub-pay.js'];
+function versionAssets(html) {
+  for (const f of ASSET_FILES) {
+    let v = '';
+    try { v = crypto.createHash('sha1').update(fs.readFileSync(path.join(__dirname, f))).digest('hex').slice(0, 10); } catch (e) { continue; }
+    html = html.split(`"${f}"`).join(`"${f}?v=${v}"`).split(`'${f}'`).join(`'${f}?v=${v}'`);
+  }
+  return html;
+}
 app.use((req, res, next) => (isPublicStatic(req.path) ? staticFiles(req, res, next) : next()));
 
 app.get('/health', (req, res) => {
