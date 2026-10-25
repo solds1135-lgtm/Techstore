@@ -378,9 +378,7 @@ html:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) {
 [data-theme="minimal"] .cat-chip::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 58px; height: 58px; border-radius: 18px; background: #EFEDE8; }
 [data-theme="minimal"] .cat-chip .ci { position: relative; width: 26px; height: 26px; margin: 16px 0 8px; filter: none; }
 [data-theme="minimal"] .cat-chip { padding-top: 0; }
-[data-theme="minimal"] .cat-chip > :not(.ci) { position: relative; }
 [data-theme="minimal"] .cat-chip { line-height: 1; }
-[data-theme="minimal"] .cat-chip .ci + * { margin-top: 0; }
 [data-theme="minimal"] .cat-chip.active { color: var(--text); font-weight: 700; }
 [data-theme="minimal"] .cat-chip.active::before { background: #141414; }
 [data-theme="minimal"] .cat-chip.active .ci { filter: invert(1); }
@@ -507,3 +505,5 @@ html[data-theme="warm"] .tab-btn.active, html[data-theme="warm"] .tab-btn.active
   :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .tab-nav .tab-btn.active { border-color: var(--accent); box-shadow: none; }
 }
 [data-theme="bright"] .profile-menu-item { background: #fff; }
+/* Plitkali kategoriyalarda bosish to'lqini kerak emas (fon yo'q) — u joy egallab, tugmani kattalashtirmasin */
+:is([data-theme="minimal"], [data-theme="warm"]) .cat-chip .ripple-wave { display: none; }
