@@ -59,6 +59,16 @@ process.on('unhandledRejection', (reason) => {
 });
 
 const app = express();
+// async route xatolari Express 4'da so'rovni "osilib" qoldirmasin: rad etilgan promise → next(err) → 500 javob
+for (const m of ['get', 'post', 'put', 'delete', 'patch', 'all']) {
+  const orig = app[m].bind(app);
+  app[m] = (route, ...handlers) => {
+    if (!handlers.length) return orig(route);   // app.get('sozlama')
+    return orig(route, ...handlers.map(h => (typeof h === 'function' && h.length < 4 ? function (req, res, next) {
+      try { const r = h(req, res, next); if (r && typeof r.catch === 'function') r.catch(next); return r; } catch (e) { next(e); }
+    } : h)));
+  };
+}
 const PORT = process.env.PORT || 3000;
 
 // ===== DATABASE CONFIGURATION =====
@@ -292,7 +302,10 @@ function readLocalDb() {
 
 function writeLocalDb(data) {
   try {
-    fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8');
+    // Avval vaqtinchalik faylga, keyin almashtiramiz — yozish o'rtasida server o'chsa ham fayl buzilmaydi
+    const tmp = DB_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+    fs.renameSync(tmp, DB_FILE);
   } catch (e) {
     console.error('Error writing local db:', e.message);
   }
@@ -397,85 +410,69 @@ async function prepareStorage() {
 }
 
 // ===== FIREBASE REST CLIENT =====
+// Vaqtinchalik xatolarda (tarmoq, 5xx, 429) 3 marta qayta urinadi. Baribir bo'lmasa — xato qaytaradi (ma'lumot
+// eskirgan lokal faylga jimgina yozilmaydi va server vaqtinchalik rejimga o'tib qolmaydi). Lokal fayl faqat
+// ishga tushishda Firebase umuman ishlamasa (sozlanmagan) ishlatiladi.
+let dbFailures = [], dbAlertAt = 0;
+function noteDbFailure(msg) {
+  const now = Date.now();
+  dbFailures = dbFailures.filter(t => now - t < 5 * 60e3).concat(now);
+  if (dbFailures.length >= 5 && now - dbAlertAt > 3600e3) {
+    dbAlertAt = now;
+    console.error(`❌ Baza bilan aloqa muammosi: oxirgi 5 daqiqada ${dbFailures.length} ta xato (${msg})`);
+    try { for (const id of ADMIN_IDS) botInstance && botInstance.sendMessage(id, `⚠️ Baza (Firebase) bilan aloqa muammosi: oxirgi 5 daqiqada ${dbFailures.length} ta xato.\n<code>${escHtml(String(msg).slice(0, 200))}</code>`, { parse_mode: 'HTML' }).catch(() => {}); } catch (_) {}
+  }
+}
+async function fbRequest(method, path, body) {
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise(r => setTimeout(r, attempt * 700));
+    try {
+      const res = await fetch(await fbUrl(path), {
+        method, headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20000),
+      });
+      if (res.ok) return await res.json();
+      const txt = (await res.text().catch(() => '')).slice(0, 120);
+      lastErr = new Error(`HTTP ${res.status} ${txt}`.trim());
+      if (res.status < 500 && res.status !== 429) break;   // 401/403/400 — qayta urinishdan foyda yo'q
+    } catch (e) { lastErr = e; }
+  }
+  noteDbFailure(`${method} ${path}: ${lastErr && lastErr.message}`);
+  throw Object.assign(new Error(`Bazaga ulanib bo'lmadi: ${lastErr && lastErr.message}`), { db: true });
+}
+
 async function firebaseGet(path) {
   try { assertDbPath(path); } catch (e) { return null; }
   if (storageMode !== 'firebase') return getNestedValue(readLocalDb(), path) ?? null;
-  try {
-    const res = await fetch(await fbUrl(path));
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (e) {
-    console.error(`Firebase GET error at ${path}: ${e.message} - falling back to local db.json`);
-    const dbData = readLocalDb();
-    return getNestedValue(dbData, path) ?? null;
-  }
+  return fbRequest('GET', path);
 }
 
 async function firebasePut(path, data) {
   assertDbPath(path);   // noto'g'ri yo'l — xato, lekin saqlash rejimi o'zgarmaydi
-  try {
-    if (storageMode !== 'firebase') throw new Error('local');
-    const res = await fetch(await fbUrl(path), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (e) {
-    if (e.message !== 'local') {
-      console.error(`Firebase PUT error at ${path}: ${e.message} - falling back to local db.json`);
-      switchToLocalStorage(e.message);
-    }
-    let dbData = readLocalDb();
-    dbData = setNestedValue(dbData, path, data);
-    writeLocalDb(dbData);
+  if (storageMode !== 'firebase') {
+    writeLocalDb(setNestedValue(readLocalDb(), path, data));
     return data;
   }
+  return fbRequest('PUT', path, data);
 }
 
 async function firebasePatch(path, data) {
-  assertDbPath(path);   // noto'g'ri yo'l — xato, lekin saqlash rejimi o'zgarmaydi
-  try {
-    if (storageMode !== 'firebase') throw new Error('local');
-    const res = await fetch(await fbUrl(path), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (e) {
-    if (e.message !== 'local') {
-      console.error(`Firebase PATCH error at ${path}: ${e.message} - falling back to local db.json`);
-      switchToLocalStorage(e.message);
-    }
-    let dbData = readLocalDb();
-    dbData = patchNestedValue(dbData, path, data);
-    writeLocalDb(dbData);
+  assertDbPath(path);
+  if (storageMode !== 'firebase') {
+    writeLocalDb(patchNestedValue(readLocalDb(), path, data));
     return data;
   }
+  return fbRequest('PATCH', path, data);
 }
 
 async function firebaseDelete(path) {
-  assertDbPath(path);   // noto'g'ri yo'l — xato, lekin saqlash rejimi o'zgarmaydi
-  try {
-    if (storageMode !== 'firebase') throw new Error('local');
-    const res = await fetch(await fbUrl(path), {
-      method: 'DELETE'
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (e) {
-    if (e.message !== 'local') {
-      console.error(`Firebase DELETE error at ${path}: ${e.message} - falling back to local db.json`);
-      switchToLocalStorage(e.message);
-    }
-    let dbData = readLocalDb();
-    dbData = deleteNestedValue(dbData, path);
-    writeLocalDb(dbData);
+  assertDbPath(path);
+  if (storageMode !== 'firebase') {
+    writeLocalDb(deleteNestedValue(readLocalDb(), path));
     return null;
   }
+  return fbRequest('DELETE', path);
 }
 
 
@@ -4399,6 +4396,13 @@ function handlePaymentMessage(msg, { trusted = false } = {}) {
 }
 
 // ===== SERVER =====
+// Yakuniy xato ishlovchisi: ichki xato matni mijozga ko'rsatilmaydi
+app.use((err, req, res, next) => {
+  console.error(`API xato (${req.method} ${req.path}):`, err && err.stack || err);
+  if (res.headersSent) return next(err);
+  res.status(500).json({ error: err && err.db ? "Ma'lumotlar bazasi vaqtincha javob bermayapti, birozdan keyin qayta urining" : "Serverda xatolik, qayta urinib ko'ring" });
+});
+
 // Platformadagi do'kon jarayoni faqat ichki tarmoqda tinglaydi (tashqaridan asosiy server orqali kiriladi)
 app.listen(PORT, IS_TENANT ? '127.0.0.1' : undefined, async () => {
   console.log(`🚀 Server: http://localhost:${PORT}${IS_TENANT ? ` (do'kon: ${SHOP_ID})` : ''}`);
