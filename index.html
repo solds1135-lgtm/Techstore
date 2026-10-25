@@ -11744,10 +11744,12 @@ function startSliderProgress() {
   }, SLIDE_INTERVAL);
 }
 
+// Dizayn almashganda (ko'rib chiqish ham) banner yangi ranglarda qayta chiziladi
+document.addEventListener('themechange', () => { if (document.querySelector('#sliderBanner .slide')) buildSlides(); });
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearTimeout(sliderTimer);
   else if (document.querySelector('#sliderBanner .slide')) startSliderProgress();
-  document.addEventListener('themechange', () => { if (typeof buildSlides === 'function' && document.getElementById('sliderBanner')) buildSlides(); });
 });
 
 // Swipe support for slider
