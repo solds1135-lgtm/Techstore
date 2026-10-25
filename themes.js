@@ -5,7 +5,7 @@
     neon: { name: 'Neon tun', desc: "Elektronika va gadjetlar", bg: '#050833', icons: 'webp', fonts: null },
     minimal: { name: 'Oq minimal', desc: 'Kiyim, poyabzal, kosmetika', bg: '#FAFAF8', icons: 'line', fonts: 'Inter:wght@300;400;500;600;700;800' },
     warm: { name: 'Iliq tabiiy', desc: "Oziq-ovqat, gul, qo'l ishi", bg: '#F7F0E5', icons: 'soft', fonts: 'Lora:ital,wght@0,500;0,600;0,700;1,600&family=Inter:wght@400;500;600;700;800' },
-    bright: { name: 'Yorqin bozor', desc: "O'yinchoq, uy-ro'zg'or, sovg'a", bg: '#FFFFFF', icons: 'glossy', fonts: 'Nunito:wght@500;600;700;800;900' },
+    bright: { name: 'Yorqin bozor', desc: "O'yinchoq, uy-ro'zg'or, sovg'a", bg: '#EFEBF3', icons: 'glossy', fonts: 'Nunito:wght@500;600;700;800;900' },
   };
   var root = document.documentElement;
   var cur = 'neon', curAccent = '';

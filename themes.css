@@ -44,7 +44,7 @@ html[data-theme="warm"] {
 
 /* ---------- 4 · YORQIN BOZOR ---------- */
 html[data-theme="bright"] {
-  --bg: #FFFFFF; --bg-rgb: 255 255 255;
+  --bg: #EFEBF3; --bg-rgb: 239 235 243;   /* sof oq emas — ko'zni charchatmaydigan yumshoq fon, oq kartochkalar ajralib turadi */
   --bg2: rgba(255, 255, 255, 0.94); --bg3: rgba(31, 27, 46, 0.04);
   --card: #FFFFFF; --glass: #FFFFFF; --glass-border: #F0ECF5; --border: #F0ECF5;
   --accent: #FF4D3D; --accent2: #FF8A1F; --grad: linear-gradient(135deg, #FF9A1F 0%, #FF3D6E 100%);
@@ -56,7 +56,7 @@ html[data-theme="bright"] {
   --font-head: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
   --n-151a52: #F6F3FA; --n-12164a: #F6F3FA; --n-0f1240: #FFFFFF; --n-161a58: #F6F3FA; --n-171c5a: #FFF1E2;
   --n-121548: #FAF8FC; --n-171c55: #FFF1E2; --n-12154a: #FAF8FC; --n-1c2163: #FFE8D2; --n-1a1f5c: #FFF1E2;
-  --n-1b1f4d: #FFF1E2; --n-2a2470: #FFE8D2; --n-2a2f7a: #FFE8D2; --n-0b0d24: #FFFFFF; --n-050833: #FFFFFF;
+  --n-1b1f4d: #FFF1E2; --n-2a2470: #FFE8D2; --n-2a2f7a: #FFE8D2; --n-0b0d24: #EFEBF3; --n-050833: #EFEBF3;
   --n-c4b5fd: #E8336D; --n-a5b4fc: #E8336D; --n-c7d2fe: #E8336D; --n-a5b4ff: #E8336D; --n-8b9cff: #FF4D3D; --n-d9ddff: #1F1B2E; --n-7b6cff: #FF4D3D;
   --th-radius: 24px; --th-chip-radius: 18px;
   color-scheme: light;
@@ -65,7 +65,7 @@ html[data-theme="bright"] {
 /* ---------- Umumiy: yorug' dizaynlar ---------- */
 html[data-theme="minimal"], html[data-theme="warm"], html[data-theme="bright"] { background: var(--bg) !important; }
 html[data-theme="minimal"] body, html[data-theme="warm"] body, html[data-theme="bright"] body { background: var(--bg) !important; }
-html[data-theme="minimal"] body::before, html[data-theme="bright"] body::before { background: none !important; }
+html[data-theme="minimal"] body::before { background: none !important; }
 html[data-theme="warm"] body::before {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E") !important;
 }
@@ -446,7 +446,12 @@ html[data-theme="warm"] .tab-btn.active, html[data-theme="warm"] .tab-btn.active
 [data-theme="bright"] .cat-chip .ci { width: 30px; height: 30px; margin: -4px 8px -4px 0; filter: none; }
 [data-theme="bright"] .cat-chip.active { background: var(--grad); color: #fff; box-shadow: 0 8px 18px rgba(255, 77, 61, 0.35); }
 [data-theme="bright"] .cat-chip.active .ci { background: rgba(255, 255, 255, 0.92); border-radius: 12px; padding: 2px; box-sizing: border-box; }
-[data-theme="bright"] .prod-card { background: #fff !important; border: 0; border-radius: 24px; padding: 7px; box-shadow: 0 10px 26px rgba(31, 27, 46, 0.08) !important; }
+/* Kartochka "havoda turgandek": yaqin yumshoq soya + uzoqroq tushgan keng soya */
+[data-theme="bright"] .prod-card { background: #fff !important; border: 0; border-radius: 24px; padding: 7px; box-shadow: 0 1px 2px rgba(31, 27, 46, 0.05), 0 10px 18px -6px rgba(31, 27, 46, 0.10), 0 28px 46px -18px rgba(70, 40, 110, 0.32) !important; }
+[data-theme="bright"] .prod-card:active { transform: translateY(1px) scale(0.985); box-shadow: 0 1px 2px rgba(31, 27, 46, 0.06), 0 6px 14px -6px rgba(31, 27, 46, 0.16) !important; }
+@media (hover: hover) { [data-theme="bright"] .prod-card:hover { transform: translateY(-4px); box-shadow: 0 2px 4px rgba(31, 27, 46, 0.05), 0 16px 26px -8px rgba(31, 27, 46, 0.14), 0 38px 60px -20px rgba(70, 40, 110, 0.38) !important; } }
+[data-theme="bright"] :is(.pd-sim, .profile-menu-item, .cart-item, .empty-state, .pd-price-card) { box-shadow: 0 1px 2px rgba(31, 27, 46, 0.05), 0 10px 18px -6px rgba(31, 27, 46, 0.10), 0 28px 46px -18px rgba(70, 40, 110, 0.32) !important; border-color: transparent !important; }
+[data-theme="bright"] .pd-sim { background: #fff; }
 [data-theme="bright"] .prod-card .prod-img { border-radius: 18px; background: #FFF1E2; }
 [data-theme="bright"] .products-grid .prod-card:nth-child(4n+2) .prod-img { background: #E8F4FF; }
 [data-theme="bright"] .products-grid .prod-card:nth-child(4n+3) .prod-img { background: #EAF8E4; }
@@ -455,11 +460,11 @@ html[data-theme="warm"] .tab-btn.active, html[data-theme="warm"] .tab-btn.active
 [data-theme="bright"] .prod-price { font-weight: 900; }
 [data-theme="bright"] .prod-badge { background: var(--red); border-radius: 999px; border: 0; box-shadow: none; }
 [data-theme="bright"] .add-btn { border-radius: 14px !important; box-shadow: 0 6px 14px rgba(255, 77, 61, 0.4); }
-[data-theme="bright"] .search-bar { border-radius: 18px; background: #F6F3FA; border-color: transparent; }
-[data-theme="bright"] .tab-nav { background: #fff; border-top: 0; border-radius: 26px 26px 0 0; box-shadow: 0 -8px 24px rgba(31, 27, 46, 0.08) !important; }
+[data-theme="bright"] .search-bar { border-radius: 18px; background: #fff; border-color: transparent; box-shadow: 0 6px 18px -8px rgba(70, 40, 110, 0.25); }
+[data-theme="bright"] .tab-nav { background: #fff; border-top: 0; border-radius: 26px 26px 0 0; box-shadow: 0 -10px 30px -8px rgba(70, 40, 110, 0.22) !important; }
 [data-theme="bright"] .tab-btn { font-weight: 700; }
 [data-theme="bright"] .tab-btn.active { color: var(--accent); font-weight: 900; }
-[data-theme="bright"] body::before { background: radial-gradient(240px 170px at 92% 0%, rgba(255, 176, 32, 0.28), transparent 70%), radial-gradient(260px 180px at 0% 8%, rgba(62, 193, 211, 0.18), transparent 70%) !important; }
+[data-theme="bright"] body::before { background: radial-gradient(260px 180px at 92% 0%, rgba(255, 176, 32, 0.20), transparent 70%), radial-gradient(280px 200px at 0% 8%, rgba(62, 193, 211, 0.14), transparent 70%) !important; }
 
 /* Kategoriya nomi uzun bo'lsa kesiladi (yumaloq/kvadrat plitkali dizaynlarda) */
 :is([data-theme="minimal"], [data-theme="warm"]) .cat-chip { font-size: 11px; padding-bottom: 2px; }
@@ -501,3 +506,4 @@ html[data-theme="warm"] .tab-btn.active, html[data-theme="warm"] .tab-btn.active
   :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .tab-btn:hover { color: var(--text); }
   :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .tab-nav .tab-btn.active { border-color: var(--accent); box-shadow: none; }
 }
+[data-theme="bright"] .profile-menu-item { background: #fff; }
