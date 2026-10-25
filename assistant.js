@@ -47,7 +47,7 @@ const PROVIDERS = {
   },
   anthropic: {
     label: 'Anthropic Claude',
-    defaultModel: 'claude-opus-5-5',
+    defaultModel: 'claude-sonnet-5-5',
     envKey: 'ANTHROPIC_API_KEY',
   },
   custom: {
@@ -78,7 +78,7 @@ const MAX_AUDIO_BYTES = 15 * 1024 * 1024;   // ovozli xabar hajmi chegarasi
 const MAX_AUDIO_SECONDS = 600;              // 10 daqiqagacha ovozli xabar
 const CUSTOMER_HOURLY_LIMIT = 40;
 const PHOTO_DEBOUNCE_MS = 2500;    // izohsiz rasmdan keyin matn kelishini kutamiz (rasm + "shuni qo'sh")
-const TEXT_DEBOUNCE_MS = 700;     // ketma-ket yozilgan qisqa xabarlarni birlashtirish uchun
+const TEXT_DEBOUNCE_MS = 2200;    // ketma-ket yozilgan qisqa xabarlarni birlashtirish uchun (odam 2-3 bo'lib yozadi)
 const MAX_CHATS = 500;
 
 // ---------- Maxfiy ma'lumotlarni saqlash ----------
@@ -1369,7 +1369,9 @@ function createAssistant(deps) {
       if (img) {
         const photoId = `photo_${++chat.photoSeq}`;
         chat.photos.set(photoId, `data:${img.mime};base64,${img.buffer.toString('base64')}`);
-        while (chat.photos.size > MAX_PHOTOS_PER_CHAT) chat.photos.delete(chat.photos.keys().next().value);
+        // Xaridor rasmlari faqat joriy suhbat uchun kerak — xotirada 3 tadan ortiq saqlanmaydi
+        const maxPhotos = chat.role === 'admin' ? MAX_PHOTOS_PER_CHAT : 3;
+        while (chat.photos.size > maxPhotos) chat.photos.delete(chat.photos.keys().next().value);
         blocks.push({ type: 'image', source: { type: 'base64', media_type: img.mime, data: img.buffer.toString('base64') } });
         blocks.push({ type: 'text', text: `[Rasm ID: ${photoId}]` });
         plain.push(`[rasm yubordi: ${photoId}]`);
@@ -1766,15 +1768,19 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         const period = input.period || 'today';
         const list = (await customerDialogs(period)).slice(0, 50);
         if (!list.length) return { sent: 0, note: `Bu davrda (${period}) yozishgan xaridor yo'q` };
-        const sentTo = [], failed = [];
-        for (const t of list) {
-          try { await sendToDialog(t, input.text); sentTo.push(t.name); }
-          catch (e) { failed.push(t.name); }
-          await sleep(1200); // Telegram flood cheklovidan saqlanish
-        }
+        const peer = chat.peer;
+        (async () => {
+          const sentTo = [], failed = [];
+          for (const t of list) {
+            try { await sendToDialog(t, input.text); sentTo.push(t.name); }
+            catch (e) { failed.push(t.name); }
+            await sleep(2500); // Telegram flood cheklovidan saqlanish
+          }
+          log(`${sentTo.length} ta xaridorga xabar yuborildi`);
+          client && client.sendMessage(peer, { message: `✉️ ${sentTo.length} ta xaridorga yuborildi${failed.length ? `, yetmadi: ${failed.length}` : ''}.`, parseMode: false }).catch(() => {});
+        })().catch(() => {});
         stats.actions++;
-        log(`${sentTo.length} ta xaridorga xabar yuborildi`);
-        return { sent: sentTo.length, recipients: sentTo, failed };
+        return { started: true, recipients: list.length, note: "Yuborish boshlandi (har biriga 2–3 soniya oraliq bilan) — tugagach natija keladi" };
       }
       case 'create_order': {
         if (chat.role !== 'customer' || !store.createOrder) return { error: 'Mavjud emas' };
@@ -1855,7 +1861,7 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         const ok = await sendStickerTo(chat.peer, key).catch(e => { console.warn('Stiker yuborilmadi:', e.message); return false; });
         if (!ok) return { skipped: true, note: "Stiker to'plami hali tayyor emas — oddiy matn bilan javob ber" };
         chat.lastStickerAt = now; chat.stickers[key] = now;
-        chat.history.push({ role: 'assistant', content: `[stiker: ${STICKER_KEYS[key]}]` });
+        if (chat.role === 'admin') chat.history.push({ role: 'assistant', content: `[stiker: ${STICKER_KEYS[key]}]` });
         return { sent: true, note: 'Stiker yuborildi — endi qisqa matnli javobingni yoz (stikerdagi gapni takrorlama)' };
       }
       case 'cancel_my_order': {
@@ -2032,10 +2038,16 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
           const n = await store.broadcast({ countOnly: true });
           return { needs_confirmation: true, recipients: n, note: "Adminga matnni ko'rsatib, nechta odamga ketishini ayt va tasdiqlashini so'ra" };
         }
-        const r = await store.broadcast({ text: String(input.text).slice(0, 3500), photoData: photo });
+        // Ko'p odamga yuborish uzoq davom etadi — orqa fonda; tugagach adminga natija yoziladi.
+        // Shunda javob kechikib qayta urinilsa ham reklama ikki marta ketmaydi.
+        const total = await store.broadcast({ countOnly: true }).catch(() => null);
+        const peer = chat.peer;
+        store.broadcast({ text: String(input.text).slice(0, 3500), photoData: photo }).then(r => {
+          log(`Reklama yuborildi: ${r.ok} ta`);
+          client && client.sendMessage(peer, { message: `📣 Reklama yuborildi: ${r.ok} ta${r.fail ? `, yetmadi: ${r.fail} ta` : ''}.`, parseMode: false }).catch(() => {});
+        }).catch(e => console.warn('Reklama yuborishda xato:', e.message));
         stats.actions++;
-        log(`Reklama yuborildi: ${r.ok} ta`);
-        return { sent: r.ok, failed: r.fail };
+        return { started: true, recipients: total, note: "Yuborish boshlandi — tugagach natija alohida xabar bilan keladi" };
       }
       case 'remind_pending_payments': {
         if (!store.remindPending) return { error: 'Mavjud emas' };
@@ -2061,6 +2073,10 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         return { success: true, user_id: key };
       }
       case 'notify_admin': {
+        // Bir xaridordan soatiga 3 tadan ortiq emas (adminni ko'mib tashlamasin)
+        chat.notifyAt = (chat.notifyAt || []).filter(t => Date.now() - t < 3600e3);
+        if (chat.notifyAt.length >= 3) return { notified: false, note: "Adminga allaqachon xabar berilgan — xaridorga admin tez orada javob berishini ayt" };
+        chat.notifyAt.push(Date.now());
         const text = `🔔 Xaridor so'rovi\n👤 ${chat.name}${chat.username ? ' (@' + chat.username + ')' : ''} — ID: ${chat.id}\n${input.customer_phone ? '📞 ' + input.customer_phone + '\n' : ''}\n${input.summary}`;
         await notifyAdmins(text);
         log(`Adminga xabar: ${chat.name}`);
@@ -2146,11 +2162,10 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
   async function sendToCustomer({ userId, username, text, photo, sticker }) {
     if (!client || state !== 'connected' || !config.enabled) return false;
     const id = String(userId || '');
+    // Faqat yordamchi akkauntga avval o'zi yozgan xaridorga yozamiz. Notanish odamga birinchi bo'lib yozish
+    // Telegram'da spam shikoyatiga va akkaunt bloklanishiga olib keladi — bunday holatda xabarni bot yuboradi.
     let peer = chats.get(id)?.peer || null;
-    if (!peer && id) { try { peer = await client.getInputEntity(id); } catch (_) { peer = null; } }
-    if (!peer && username) { try { peer = await client.getInputEntity('@' + String(username).replace(/^@/, '')); } catch (_) { peer = null; } }
     if (!peer && id) {
-      // Yaqinda yozishganlar ichidan qidiramiz (sessiya keshi bo'sh bo'lsa)
       try { peer = (await customerDialogs('all')).find(c => c.id === id)?.entity || null; } catch (_) { peer = null; }
     }
     if (!peer) return false;
@@ -2197,7 +2212,12 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
   }
 
   // Asbob natijasini qayta ishlash (har ikki provayder uchun umumiy)
-  async function runToolCall(chat, name, input, actions) {
+  const READONLY_TOOLS = new Set(['list_products', 'get_product', 'get_stats', 'list_users', 'list_orders', 'list_customer_chats', 'get_order', 'sales_report', 'low_stock_products', 'list_reviews', 'recommend_products', 'compare_products', 'my_orders']);
+  async function runToolCall(chat, name, input, actions, turn) {
+    // Javob vaqti tugab bekor qilingan navbatning (orqada davom etayotgan) amallari bajarilmaydi
+    if (turn && turn.cancelled) return { error: 'Bu javob bekor qilindi' };
+    // O'zgartiruvchi amal boshlanishidan oldin belgilaymiz: xato bo'lsa xabar qayta ishlanmaydi (amal takrorlanmasin)
+    if (turn && !READONLY_TOOLS.has(name)) turn.sideEffects++;
     let result;
     try {
       result = await executeTool(chat, name, input);
@@ -2369,6 +2389,7 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
   }
 
   async function runOpenAICompat(chat, userBlocks) {
+    const turn = chat.turn;
     const toolNames = chat.role === 'admin' ? ADMIN_TOOLS : CUSTOMER_TOOLS;
     const tools = toolNames.map(n => ({
       type: 'function',
@@ -2420,7 +2441,7 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         } catch (e) {
           return { role: 'tool', tool_call_id: call.id, content: JSON.stringify({ error: "Argumentlar noto'g'ri JSON" }) };
         }
-        const result = await runToolCall(chat, call.function.name, input, actions);
+        const result = await runToolCall(chat, call.function.name, input, actions, turn);
         return { role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) };
       }));
       messages.push(...results);
@@ -2469,6 +2490,7 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
 
   // ----- Claude bilan suhbat -----
   async function runClaude(chat, userBlocks) {
+    const turn = chat.turn;
     const ai = getAnthropic();
     const tools = buildTools(chat.role === 'admin' ? ADMIN_TOOLS : CUSTOMER_TOOLS);
     const system = [{ type: 'text', text: systemPrompt(chat.role, chat), cache_control: { type: 'ephemeral' } }];
@@ -2481,7 +2503,8 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       const params = {
         model: config.model,
-        max_tokens: 8000,
+        // Xaridorga javob qisqa — katta limit faqat xarajatni oshiradi
+        max_tokens: chat.role === 'admin' ? 4000 : 1200,
         system,
         tools,
         messages,
@@ -2510,7 +2533,7 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
 
       const toolUses = response.content.filter(b => b.type === 'tool_use');
       const results = await Promise.all(toolUses.map(async (tu) => {
-        const result = await runToolCall(chat, tu.name, tu.input, actions);
+        const result = await runToolCall(chat, tu.name, tu.input, actions, turn);
         return {
           type: 'tool_result',
           tool_use_id: tu.id,
@@ -2768,6 +2791,7 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
     const msgs = chat.pending.splice(0);
     let typingTimer = null;
     let retryScheduled = false;
+    let turn = null;
     try {
       // Xaridorlar uchun soatlik limit (AI xarajatlarini cheklash)
       if (chat.role === 'customer') {
@@ -2810,9 +2834,11 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
 
       // Javob tayyorlash hech qachon cheksiz osilib qolmasin
       let turnTimer;
+      turn = { cancelled: false, sideEffects: 0 };
+      chat.turn = turn;
       const { text, actions } = await Promise.race([
         runAgent(chat, blocks),
-        new Promise((_, reject) => { turnTimer = setTimeout(() => reject(Object.assign(new Error('AI juda uzoq javob bermadi'), { aiError: true, transient: true })), TURN_TIMEOUT_MS); }),
+        new Promise((_, reject) => { turnTimer = setTimeout(() => { turn.cancelled = true; reject(Object.assign(new Error('AI juda uzoq javob bermadi'), { aiError: true, transient: true })); }, TURN_TIMEOUT_MS); }),
       ]).finally(() => clearTimeout(turnTimer));
       clearInterval(typingTimer);
       typingTimer = null;
@@ -2838,7 +2864,8 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
 
       chat.aiRetries = 0;
       chat.history.push({ role: 'user', content: plain || '[media]' });
-      chat.history.push({ role: 'assistant', content: (reply || '…') + (actions.length ? `\n[Bajarilgan amallar: ${actions.join('; ')}]` : '') });
+      // Xaridor suhbatida ichki belgilar tarixga yozilmaydi (aks holda AI ularni xaridorga ham yoza boshlaydi)
+      chat.history.push({ role: 'assistant', content: (reply || '…') + (chat.role === 'admin' && actions.length ? `\n[Bajarilgan amallar: ${actions.join('; ')}]` : '') });
       if (chat.history.length > MAX_HISTORY) chat.history.splice(0, chat.history.length - MAX_HISTORY);
       while (chat.history.length && chat.history[0].role !== 'user') chat.history.shift();
       persistChatMemory(chat);
@@ -2853,7 +2880,17 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
       const transient = e.transient || e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError
         || (e instanceof Anthropic.APIError && [429, 500, 502, 503, 504, 529].includes(e.status));
 
-      if (transient && (chat.aiRetries || 0) < MAX_AI_RETRIES) {
+      if (turn) turn.cancelled = true;
+      const didActions = !!(turn && turn.sideEffects);
+      if (didActions) {
+        // Amal (buyurtma, xabar yuborish va h.k.) allaqachon bajarilgan — qayta urinsak takrorlanadi
+        chat.aiRetries = 0;
+        chat.history.push({ role: 'user', content: '[oldingi xabar]' }, { role: 'assistant', content: '(amal bajarildi, javob yakunlanmadi)' });
+        await client.sendMessage(chat.peer, {
+          message: chat.role === 'admin' ? `⚠️ Amal bajarildi, lekin javobni yakunlab bo'lmadi (${msg}). Natijani tekshiring — qayta yubormang.` : "Uzr, javob biroz kechikdi. Savolingiz bo'lsa, qayta yozing 🙏",
+          parseMode: false,
+        }).catch(() => {});
+      } else if (transient && (chat.aiRetries || 0) < MAX_AI_RETRIES) {
         // AI vaqtincha band: xabarni yo'qotmaymiz, birozdan keyin o'zimiz qayta urinamiz
         chat.aiRetries = (chat.aiRetries || 0) + 1;
         chat.pending.unshift(...msgs);

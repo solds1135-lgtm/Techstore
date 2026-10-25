@@ -3700,6 +3700,7 @@ async function remindPendingPayments(hours = 1) {
     const text = `Assalomu alaykum! 😊 ${num} buyurtmangiz bo'yicha to'lovni hali ko'rmadik.\n\n💳 Karta: ${CARD_NUMBER} (${CARD_OWNER})\n💰 Aynan ${sum} o'tkazing — shunda to'lov avtomatik tasdiqlanadi.\n\nTo'lagan bo'lsangiz yoki savolingiz bo'lsa, shu yerga yozing.`;
     const html = `⏳ <b>${escHtml(num)}</b> buyurtmangiz bo'yicha to'lovni hali ko'rmadik.\n\n💳 Karta: <code>${escHtml(CARD_NUMBER)}</code> (${escHtml(CARD_OWNER)})\n💰 Aynan <b>${sum}</b> o'tkazing — to'lov avtomatik tasdiqlanadi.\n\nSavolingiz bo'lsa, yozing 😊`;
     const via = await messageCustomer(o, { text, html }).catch(() => false);
+    await new Promise(r => setTimeout(r, 1500));   // Telegram flood cheklovi: xabarlar orasida tanaffus
     await firebasePatch(`orders/${id}`, { paymentReminderAt: now });
     if (via) { sent++; list.push(num); } else failed++;
     if (sent + failed >= 30) break;
