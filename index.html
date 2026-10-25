@@ -5093,7 +5093,7 @@ input, textarea, select, button { font-family: inherit; }
             <span class="form-step-badge">4</span>
             <span class="form-step-text">Telefon raqami <img class="i3 i3-step" src="icons/phone.webp" alt=""></span>
           </label>
-          <input class="form-input" placeholder="+998 90 123 45 67" id="addrPhone" type="tel">
+          <input class="form-input" placeholder="+998 (90) 123-45-67" id="addrPhone" type="tel" autocomplete="tel">
         </div>
       </div>
       <div style="background:linear-gradient(135deg,rgba(16,185,129,0.1),rgba(16,185,129,0.02));border:1px solid rgba(16,185,129,0.25);border-radius:18px;padding:14px;backdrop-filter:var(--blur)">
@@ -7153,7 +7153,10 @@ function showAdminTab() {
 
 // ===== TOAST =====
 const TOAST_ICONS = { '🛒': 'cart', '⚠️': 'warning', '🔔': 'bell', '⚖️': 'compare', '📦': 'orders', '🚚': 'truck', '💳': 'card', '😔': 'warning', '⭐': 'recommend', '🎉': 'party', '🔒': 'lock', '📤': 'chat', '👆': 'warning' };
+const NET_ERR_RE = /failed to fetch|networkerror|load failed|network request failed|internet connection appears to be offline/i;
 function showToast(msg, icon='✓', color='var(--green)') {
+  // Brauzerning inglizcha tarmoq xatolari o'rniga tushunarli matn
+  if (NET_ERR_RE.test(String(msg))) msg = "Internet aloqasi yo'q yoki zaif. Tekshirib, qayta urinib ko'ring";
   const t = document.getElementById('toast');
   const ic = TOAST_ICONS[icon] ? `<img class="i3 i3-toast" src="icons/${TOAST_ICONS[icon]}.webp" alt="">` : `<span style="color:${color}">${icon}</span>`;
   t.innerHTML = `${ic} ${msg}`;
@@ -8283,6 +8286,7 @@ async function proceedToPayment() {
   const phoneRegex = /^\+998\s\(\d{2}\)\s\d{3}-\d{2}-\d{2}$/;
   if(!phone) { showToast('Telefon raqamini kiriting','⚠️','var(--orange)'); return; }
   if(!phoneRegex.test(phone)) { showToast('Telefon raqamini to\'liq kiriting (+998 (90) 123-45-67)','⚠️','var(--orange)'); return; }
+  try { localStorage.setItem('ts_phone', phone); } catch (e) {}
 
   const baseTotal = cart.reduce((s,c) => s + c.price * c.qty, 0);
   currentBasePrice = baseTotal;
@@ -8326,6 +8330,16 @@ async function proceedToPayment() {
   showTab('payment');
   startPayAutoCheck();
 }
+
+window.addEventListener('offline', () => showToast("Internet uzildi — ulanish tiklangach davom etasiz", '⚠️', 'var(--orange)'));
+window.addEventListener('online', () => showToast('Internet tiklandi', '✓', 'var(--green)'));
+
+// Oxirgi buyurtmadagi telefon raqami keyingi safar o'zi qo'yiladi
+function savedPhone() { try { return localStorage.getItem('ts_phone') || ''; } catch (e) { return ''; } }
+document.addEventListener('DOMContentLoaded', () => {
+  const el = document.getElementById('addrPhone');
+  if (el && (!el.value || el.value.trim() === '+998') && savedPhone()) el.value = savedPhone();
+});
 
 function anonUserId() {
   let id = '';
@@ -8428,6 +8442,7 @@ async function renderUsersList() {
       }
       
       const sorted = [...usersList].sort((a,b) => new Date(b.joinedAt||0) - new Date(a.joinedAt||0));
+      window._adminUsersCache = sorted;
       
       list.innerHTML = sorted.map(u => {
         const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Foydalanuvchi';
@@ -8534,9 +8549,26 @@ function openTelegramAdmin() {
   else window.open(link, '_blank');
 }
 
+// Xaridor bilan Telegram'da bog'lanish: username bo'lsa — t.me/username, bo'lmasa telefon raqami orqali
+// (t.me/+998...), u ham bo'lmasa — ID nusxalanadi. Telegram Mini App faqat t.me havolalarini ocha oladi.
+function openTgUserDirect(uid, uname, phone) {
+  const u = String(uname || '').replace(/^@/, '').trim();
+  const ph = String(phone || '').replace(/[^\d+]/g, '');
+  const url = /^[A-Za-z0-9_]{4,32}$/.test(u) ? `https://t.me/${u}` : (ph.replace(/\D/g, '').length >= 9 ? `https://t.me/${ph.startsWith('+') ? ph : '+' + ph}` : '');
+  if (!url) {
+    copyText(String(uid || ''));
+    showToast("Xaridorda username yo'q — Telegram ID nusxalandi", 'ℹ️', 'var(--accent)');
+    return;
+  }
+  if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+}
 function openTgUser(uid) {
-  if(tg) tg.openTelegramLink('tg://user?id='+uid);
-  else window.open('tg://user?id='+uid,'_blank');
+  const u = (window._adminUsersCache || []).find(x => String(x.id) === String(uid)) || {};
+  openTgUserDirect(uid, u.username, u.phone);
+}
+function openUserProfile() {
+  const d = currentChekData || {};
+  openTgUserDirect(d.userId, d.userUsername, d.phone);
 }
 
 function copyCard() {
@@ -8645,7 +8677,7 @@ function goHomeAfterOrder() {
   document.getElementById('addrDistrict').value = '';
   document.getElementById('addrStreet').value = '';
   document.getElementById('addrHouse').value = 'BTS Express';
-  document.getElementById('addrPhone').value = '+998 ';
+  document.getElementById('addrPhone').value = savedPhone() || '+998 ';
   document.getElementById('addrDistrictLabel').textContent = 'Avval viloyatni tanlang';
   document.getElementById('addrBtsLabel').textContent = 'Avval tumanni tanlang';
   showTab('home');
@@ -9576,7 +9608,7 @@ function decodeEntities(str) {
 
 function openChek(name, prod, price, time, status, userId, chekImg, userUsername, userPhoto, orderId, extra) {
   name = decodeEntities(name);
-  currentChekData = {name, prod, price, time, status, userId: userId||null, chekImg: chekImg||null, userUsername: userUsername||null, userPhoto: userPhoto||null, orderId: orderId || null};
+  currentChekData = {name, prod, price, time, status, userId: userId||null, chekImg: chekImg||null, userUsername: userUsername||null, userPhoto: userPhoto||null, orderId: orderId || null, phone: (extra && extra.phone) ? decodeEntities(extra.phone) : ''};
 
   document.getElementById('chekModalTitle').textContent = name + ' buyurtmasi';
 
@@ -9643,7 +9675,7 @@ function openChek(name, prod, price, time, status, userId, chekImg, userUsername
         <button class="btn-approve" id="btsManBtn" style="width:100%" onclick="saveManualBts('${extra.id}')"><i class="ti ti-send"></i> Holatni saqlash va xaridorga yuborish</button>
       </div>` : ''}
       ${extra?.order?.shipProof ? `<button class="ot-btn" style="width:100%;margin-bottom:10px;height:46px" onclick="openZoomFromSrc('${extra.order.shipProof}')"><i class="ti ti-file-invoice"></i> BTS chekini ko'rish</button>` : ''}
-      ${uid ? `<button onclick="openTgUserDirect('${uid}','${uname||''}')" style="width:100%;height:50px;border-radius:14px;background:linear-gradient(135deg,#29a8eb,#0088cc);border:none;color:#fff;font-family:'Manrope',sans-serif;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 16px rgba(0,136,204,0.4);margin-bottom:10px">
+      ${uid ? `<button onclick="openTgUserDirect('${String(uid).replace(/[^\w-]/g, '')}','${String(uname || '').replace(/[^\w]/g, '')}','${escHtml(decodeEntities(extra?.phone || '')).replace(/[^\d+]/g, '')}')" style="width:100%;height:50px;border-radius:14px;background:linear-gradient(135deg,#29a8eb,#0088cc);border:none;color:#fff;font-family:'Manrope',sans-serif;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 16px rgba(0,136,204,0.4);margin-bottom:10px">
         <i class="ti ti-brand-telegram" style="font-size:18px"></i> Telegram orqali bog'lanish
       </button>` : ''}
       <button onclick="closeModal('chekModal')" style="width:100%;height:44px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--glass-border);color:var(--text2);font-family:'Manrope',sans-serif;font-size:13px;font-weight:600;cursor:pointer">Yopish</button>`;

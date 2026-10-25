@@ -48,8 +48,11 @@ const IS_PROD = !!(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJEC
 const isLocalReq = (req) => !IS_PROD && (req.hostname === 'localhost' || req.hostname === '127.0.0.1');
 
 // ===== SERVER CRASH BO'LMASIN =====
+// Kutilmagan xatodan keyin jarayon noaniq holatda qolmasin: logga yozib chiqamiz — Railway (yoki platforma)
+// serverni qayta ishga tushiradi. Promise xatolari (unhandledRejection) faqat logga yoziladi.
 process.on('uncaughtException', (err) => {
-  console.error('⚠️ uncaughtException:', err.message);
+  console.error('❌ uncaughtException — server qayta ishga tushiriladi:', err && err.stack || err);
+  setTimeout(() => process.exit(1), 300).unref();
 });
 process.on('unhandledRejection', (reason) => {
   console.error('⚠️ unhandledRejection:', reason);
