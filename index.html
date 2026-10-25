@@ -5521,6 +5521,13 @@ input, textarea, select, button { font-family: inherit; }
           <div class="as-hint" style="margin-top:0" id="tnPlanInfo"></div>
           <label class="ap-toggle"><input type="checkbox" id="settIntro" checked onchange="saveIntroSetting(this.checked)"><span class="ap-sw"></span><span><b>Kirish introsi</b><small>Do'kon ochilganda nomingiz bilan qisqa animatsiya</small></span></label>
         </div>
+        <div class="settings-section card-cyan" style="margin-bottom:14px">
+          <div class="settings-section-title">🗂 KATEGORIYALAR</div>
+          <div class="as-hint" style="margin-top:0">Do'koningizdagi kategoriyalar — har qatorga bittasi (30 tagacha). Bo'sh qoldirsangiz standart ro'yxat (Telefonlar, Kompyuterlar, ...) ishlaydi. Mahsuloti bor kategoriyani o'chirishdan oldin mahsulotlarni boshqasiga o'tkazing.</div>
+          <textarea class="form-input" id="settCategories" rows="5" style="height:auto;min-height:110px;resize:vertical" placeholder="Masalan:&#10;Ko'ylaklar&#10;Shimlar&#10;Poyabzallar"></textarea>
+          <button class="settings-save-btn btn-cyan" id="catSaveBtn" onclick="saveCategorySettings(false)"><i class="ti ti-device-floppy"></i> Kategoriyalarni saqlash</button>
+          <button class="settings-save-btn" style="background:rgba(255,255,255,0.06);margin-top:8px" onclick="saveCategorySettings(true)"><i class="ti ti-refresh"></i> Standart ro'yxatga qaytarish</button>
+        </div>
         <div class="settings-section card-cyan" style="margin-bottom:0">
           <div class="settings-section-title">💳 KARTA MA'LUMOTLARI</div>
           <div class="form-group"><label class="form-label">Karta raqami</label><input class="form-input" id="settCardNumber" placeholder="0000 0000 0000 0000" maxlength="19"></div>
@@ -6618,11 +6625,53 @@ function applyShopBranding() {
   if (!CARD_NUMBER) updatePaymentCard();
 }
 
+// Do'kon egasi kiritgan kategoriyalar (bo'lmasa standart ro'yxat va chiplar qoladi)
+let shopCats = null, defaultCats = null;
+function applyShopCategories(list) {
+  const next = Array.isArray(list) && list.length ? list.map(String) : null;
+  if (JSON.stringify(next) === JSON.stringify(shopCats)) return;
+  shopCats = next;
+  if (!defaultCats) defaultCats = [...PT.CATEGORIES];
+  PT.CATEGORIES.splice(0, PT.CATEGORIES.length, ...(shopCats || defaultCats));
+  const dd = document.getElementById('prodCatDropdown'); if (dd) dd.innerHTML = '';
+  const wrap = document.getElementById('catWrap');
+  if (wrap) {
+    if (wrap.__def === undefined) wrap.__def = wrap.innerHTML;
+    if (shopCats) {
+      wrap.innerHTML = `<div class="cat-chip" data-cat="all"><img class="ci" src="icons/all.webp" alt="">Barchasi</div>` +
+        shopCats.map(c => `<div class="cat-chip" data-cat="${escHtml(c)}"><img class="ci" src="icons/${CAT_ICON[c] || 'box'}.webp" alt="">${escHtml(c)}</div>`).join('');
+      wrap.querySelectorAll('[data-cat]').forEach(el => { el.onclick = () => filterCat(el, el.dataset.cat); });
+    } else wrap.innerHTML = wrap.__def;
+    currentCat = 'all';
+    wrap.querySelectorAll('.cat-chip').forEach(el => el.classList.toggle('active', el === wrap.firstElementChild));
+  }
+  const ta = document.getElementById('settCategories');
+  if (ta && document.activeElement !== ta) ta.value = (shopCats || []).join('\n');
+  filterProducts(true);
+}
+async function saveCategorySettings(reset) {
+  const ta = document.getElementById('settCategories');
+  const list = reset ? null : ta.value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (list && !list.length) return showToast("Kamida bitta kategoriya yozing", '⚠️', 'var(--orange)');
+  setBtnLoading('catSaveBtn', true, 'Saqlanmoqda...');
+  try {
+    const res = await fetch('/api/admin/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' }, body: JSON.stringify({ shop: { categories: list } }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || "Saqlab bo'lmadi");
+    if (reset && ta) ta.value = '';
+    await loadPublicSettingsFromServer();
+    showToast(reset ? 'Standart kategoriyalar qaytarildi' : 'Kategoriyalar saqlandi', '✓', 'var(--green)');
+  } catch (e) {
+    showToast(e.message, '✗', 'var(--red)');
+  } finally { setBtnLoading('catSaveBtn', false); }
+}
+
 async function loadPublicSettingsFromServer() {
   try {
     const res = await fetch('/api/public-settings');
     if (res.ok) {
       const data = await res.json();
+      applyShopCategories(data.shop && data.shop.categories);
       applyAssistantContact(data.assistant);
       if (data.botUsername) window.BOT_LINK = `https://t.me/${data.botUsername}`;
       SHOP_CHANNEL = data.channel || '';
@@ -6692,11 +6741,6 @@ async function getUniqueSuffix(basePrice) {
   const fallbackSuffix = Math.floor(Math.random() * 100) + 1;
   return { suffix: fallbackSuffix, amount: basePrice + fallbackSuffix };
 }
-
-// Dummy functions since they are handled on the server
-async function registerPendingPayment(amount, suffix, orderNum, tgUser) {}
-async function removePendingPayment(suffix) {}
-function loadSettings() {}
 
 let SHOP_CHANNEL = '';
 async function postToChannel(pid, btn) {
@@ -7071,19 +7115,6 @@ function updatePaymentCard() {
   if(dispNum) dispNum.textContent = CARD_NUMBER;
   const dispOwner = document.getElementById('payDisplayCardOwner');
   if(dispOwner) dispOwner.textContent = CARD_OWNER;
-}
-
-// ===== SEND BOT MESSAGE =====
-async function sendBotMessage(chatId, text) {
-  if(!BOT_TOKEN || !chatId) return false;
-  try {
-    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({chat_id: chatId, text, parse_mode:'HTML'})
-    });
-    const data = await res.json();
-    return data.ok;
-  } catch(e) { return false; }
 }
 
 // ===== DATA =====
@@ -8580,99 +8611,11 @@ function copyCard() {
 }
 
 
-let currentChekBase64 = null;
-
-async function sendPayment() {
-  const btn = document.getElementById('sendPayBtn');
-  btn.innerHTML = '<i class="ti ti-loader" style="font-size:18px"></i> Yuborilmoqda...';
-  btn.disabled = true;
-
-  const tgUser  = tg?.initDataUnsafe?.user || null;
-  const phone   = document.getElementById('addrPhone').value.trim();
-
-  let orderNum = '#' + orderCounter++;
-  let uniqueAmt = currentUniqueAmount || cart.reduce((s,c)=>s+c.price*c.qty, 0);
-  const orderItems = [...cart];
-  const addrCity     = document.getElementById('addrCity').value;
-  const addrDistrict = document.getElementById('addrDistrict').value.trim();
-  const addrStreet   = document.getElementById('addrStreet').value.trim();
-  const addrHouse    = document.getElementById('addrHouse').value.trim();
-  const addr = [addrCity, addrDistrict, addrStreet, addrHouse].filter(Boolean).join(', ');
-  const uName = tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : 'Foydalanuvchi';
-  const suffix = window._currentSuffix || 0;
-
-  try {
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || ''
-      },
-      body: JSON.stringify({
-        amount: uniqueAmt,
-        userId: tgUser?.id || 'anon_' + Date.now(),
-        userName: uName,
-        orderNum: orderNum,
-        phone: phone,
-        addr: addr,
-        items: orderItems.map(item => ({ id: item.id, name: item.name, price: item.price, qty: item.qty, variant: item.variant || undefined })),
-        basePrice: currentBasePrice,
-        suffix: suffix,
-        chekImg: currentChekBase64
-      })
-    });
-    
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Server buyurtmani qabul qilmadi");
-    // Buyurtma raqami va summa serverda beriladi
-    if (data.orderNum) orderNum = data.orderNum;
-    if (data.amount) uniqueAmt = data.amount;
-  } catch (e) {
-    console.error('Order submission failed:', e);
-    showToast(e.message || 'Buyurtma yuborishda xatolik yuz berdi','✗','var(--red)');
-    btn.innerHTML = '<i class="ti ti-circle-check" style="font-size:18px"></i> Qayta urinib ko\'rish';
-    btn.disabled = false;
-    return;
-  }
-
-  orders.push({
-    num: orderNum, items: orderItems, total: uniqueAmt,
-    date: new Date(), addr, status: 'Tekshirilmoqda',
-    userId: tgUser?.id||null, userName: uName,
-    userUsername: tgUser?.username||null, userPhoto: tgUser?.photo_url||null,
-    chekImg: currentChekBase64,
-    uniqueAmount: uniqueAmt, suffix
-  });
-  updateProfileCounts();
-
-  document.getElementById('adminBadgeDot').classList.add('show');
-  saveData();
-
-  let rows = orderItems.map(c=>`<div class="sorder-row"><span>${c.name} x${c.qty}</span><span>${(c.price*c.qty/1000000).toFixed(1)}M</span></div>`).join('');
-  document.getElementById('successOrderCard').innerHTML = `
-    <div class="sorder-row"><span>Buyurtma raqami</span><span style="color:var(--accent);font-weight:700">${orderNum}</span></div>
-    <div class="sorder-row"><span>Manzil</span><span style="font-size:11px">${addr}</span></div>
-    ${rows}
-    <div class="sorder-row"><span>To'lanishi kerak</span><span style="color:var(--accent);font-weight:700">${uniqueAmt.toLocaleString('uz')} so'm</span></div>
-    <div style="margin-top:8px;padding:10px;background:rgba(34,216,126,0.08);border-radius:12px;border:1px solid rgba(34,216,126,0.2);font-size:11px;color:var(--green);text-align:center">🤖 Bot to'lovni avtomatik tekshirmoqda...</div>`;
-
-  document.getElementById('chekNotify').style.display = 'block';
-  addAdminOrder(orderNum, orderItems, uniqueAmt, tgUser, currentChekBase64, phone);
-
-  listenOrderStatus(orderNum.replace('#',''), tgUser);
-
-  showTab('success');
-  btn.innerHTML = '<i class="ti ti-circle-check" style="font-size:18px"></i> To\'lovni qildim, buyurtmani tasdiqlash';
-  currentUniqueAmount = 0;
-  window._currentSuffix = 0;
-}
-
 function goHomeAfterOrder() {
   cart = [];
   renderCart();
   updateCartBadge();
-  currentChekBase64 = null;
-  
+
   // Reset fields
   document.getElementById('addrDistrict').value = '';
   document.getElementById('addrStreet').value = '';
@@ -9156,26 +9099,6 @@ function autoConfirmOrderInAdmin(orderIdNum) {
   document.getElementById('adminBadgeDot').classList.remove('show');
 }
 
-function addAdminOrder(orderNum, items, total, tgUser, chekImg, phone) {
-  const list = document.getElementById('adminOrdersList');
-  const row = document.createElement('div');
-  row.className = 'order-row';
-  const prodNames = items.map(i=>i.name).join(', ');
-  const uName = tgUser ? [tgUser.first_name,tgUser.last_name].filter(Boolean).join(' ') : 'Foydalanuvchi';
-  const uUsername = tgUser?.username || null;
-  const uId = tgUser?.id || null;
-  const uPhoto = tgUser?.photo_url || null;
-  row.innerHTML = `
-    <div class="order-icon" style="background:rgba(245,91,91,0.1);color:var(--red);position:relative">
-      <i class="ti ti-receipt"></i>
-      <span style="position:absolute;top:-3px;right:-3px;width:8px;height:8px;background:var(--red);border-radius:50%"></span>
-    </div>
-    <div class="order-info"><div class="order-name">${uName} — ${prodNames.substring(0,20)}${prodNames.length>20?'...':''}</div><div class="order-time">Chek yuborildi · Hozir</div></div>
-    <div><div class="order-price">${(total/1000000).toFixed(1)}M</div><div class="status-badge status-chek">Chek ✓</div></div>`;
-  row.onclick = () => openChek(uName, prodNames, total, 'Hozir', 'new', uId, chekImg, uUsername, uPhoto, orderNum);
-  list.prepend(row);
-}
-
 // ===== MULTI-IMAGE HELPERS =====
 function renderImgGrid(images, gridId, countId, removeCallback) {
   const grid = document.getElementById(gridId);
@@ -9632,6 +9555,7 @@ function openChek(name, prod, price, time, status, userId, chekImg, userUsername
     status==='delivered' ? '<span class="status-badge status-done">Yetib bordi 📬</span>':
     status==='shipped' ? '<span class="status-badge status-done">Yuborildi 🚚</span>':
     (status==='done' || status==='confirmed' || status==='paid') ? '<span class="status-badge status-done">Tasdiqlandi</span>':
+    status==='cancelled' ? '<span class="status-badge status-proc">Bekor qilindi</span>':
     '<span class="status-badge status-proc">Rad etildi</span>';
   document.getElementById('chekInfo').innerHTML=`
     ${orderId ? `<div class="chek-row"><span>Buyurtma</span><span>${escHtml(decodeEntities(orderId))}</span></div>` : ''}
@@ -9675,6 +9599,12 @@ function openChek(name, prod, price, time, status, userId, chekImg, userUsername
         <button class="btn-approve" id="btsManBtn" style="width:100%" onclick="saveManualBts('${extra.id}')"><i class="ti ti-send"></i> Holatni saqlash va xaridorga yuborish</button>
       </div>` : ''}
       ${extra?.order?.shipProof ? `<button class="ot-btn" style="width:100%;margin-bottom:10px;height:46px" onclick="openZoomFromSrc('${extra.order.shipProof}')"><i class="ti ti-file-invoice"></i> BTS chekini ko'rish</button>` : ''}
+      ${extra?.order?.oversold ? `<div class="as-hint" style="color:var(--orange);margin-bottom:10px">⚠️ To'langan, lekin omborda yetmagan: ${extra.order.oversold.map(x => escHtml(String(x))).join(', ')}</div>` : ''}
+      ${extra?.order?.refundPending ? `<div class="ship-form"><div class="ship-title"><i class="ti ti-cash"></i> Pul qaytarilishi kerak</div>
+        <div class="as-hint" style="margin:-2px 0 8px">Buyurtma to'langandan keyin bekor qilingan${extra.order.cancelReason ? ' (' + escHtml(decodeEntities(extra.order.cancelReason)) + ')' : ''}. Pulni xaridorga qaytargach belgilang.</div>
+        <button class="btn-approve" id="refundBtn" style="width:100%" onclick="markRefunded('${extra.id}')"><i class="ti ti-check"></i> Pul qaytarildi</button></div>` : ''}
+      ${extra?.order?.refundedAt ? `<div class="as-hint" style="margin-bottom:10px">💸 Pul qaytarilgan</div>` : ''}
+      ${(status==='confirmed' || status==='paid' || status==='shipped') && extra?.id ? `<input class="form-input" id="cancelReasonInput" maxlength="300" placeholder="Bekor qilish sababi (xaridorga yuboriladi)" style="margin-bottom:8px"><button class="btn-reject" id="cancelOrderBtn" style="width:100%;margin-bottom:10px;height:46px" onclick="adminCancelOrder('${extra.id}')"><i class="ti ti-ban"></i> Bekor qilish (pulni qaytarish)</button>` : ''}
       ${uid ? `<button onclick="openTgUserDirect('${String(uid).replace(/[^\w-]/g, '')}','${String(uname || '').replace(/[^\w]/g, '')}','${escHtml(decodeEntities(extra?.phone || '')).replace(/[^\d+]/g, '')}')" style="width:100%;height:50px;border-radius:14px;background:linear-gradient(135deg,#29a8eb,#0088cc);border:none;color:#fff;font-family:'Manrope',sans-serif;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 16px rgba(0,136,204,0.4);margin-bottom:10px">
         <i class="ti ti-brand-telegram" style="font-size:18px"></i> Telegram orqali bog'lanish
       </button>` : ''}
@@ -9743,6 +9673,40 @@ async function shipFromPanel(id) {
   } finally {
     setBtnLoading('shipBtn', false);
   }
+}
+
+async function adminCancelOrder(id) {
+  const reason = document.getElementById('cancelReasonInput')?.value || '';
+  if (!(await confirmAsync("Buyurtma bekor qilinsinmi? Ombor qaytariladi, xaridorga pul qaytarilishi haqida xabar boradi."))) return;
+  setBtnLoading('cancelOrderBtn', true, 'Bekor qilinmoqda...');
+  try {
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' },
+      body: JSON.stringify({ reason: reason.trim() })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Xatolik');
+    closeModal('chekModal');
+    showToast("Bekor qilindi — pulni qaytarishni unutmang", '✓', 'var(--green)');
+    loadAdminOrders();
+  } catch (e) {
+    showToast(e.message, '✗', 'var(--red)');
+  } finally { setBtnLoading('cancelOrderBtn', false); }
+}
+async function markRefunded(id) {
+  setBtnLoading('refundBtn', true, 'Saqlanmoqda...');
+  try {
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(id)}/refunded`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' }
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Xatolik');
+    closeModal('chekModal');
+    showToast("Belgilandi", '✓', 'var(--green)');
+    loadAdminOrders();
+  } catch (e) {
+    showToast(e.message, '✗', 'var(--red)');
+  } finally { setBtnLoading('refundBtn', false); }
 }
 
 async function saveManualBts(id) {
@@ -12456,8 +12420,8 @@ async function initFirebaseAndLoad() {
 }
 
 // ===== RUS TILI: mijoz ekranlaridagi matnlar lug'at orqali tarjima qilinadi =====
-const I18N_RU = {"Asosiy": "Главная", "Savat": "Корзина", "Profil": "Профиль", "Barchasi": "Все", "Ilovada nimalar bor": "Что есть в приложении", "Telegram'da yozish": "Написать в Telegram", "Qo'ng'iroq": "Позвонить", "Telefon raqami": "Номер телефона", "Raqam nusxalandi — telefon ilovasiga qo'yib qo'ng'iroq qiling": "Номер скопирован — вставьте его в приложение «Телефон» и позвоните", "AI yordamchi admin": "AI-помощник", "Telegram Mini App do'kon": "Магазин в Telegram", "To'lovni avtomatik tekshirish": "Автопроверка оплаты", "3D ko'rinish": "3D вид", "Xato yoki taklif bormi? Yozing — tezda ko'rib chiqamiz.": "Нашли ошибку или есть идея? Напишите — быстро рассмотрим.", "Full-stack dasturchi · TechStore muallifi": "Full-stack разработчик · автор TechStore", "Jarayonda": "В процессе", "Jarayondagi buyurtma yo'q": "Нет активных заказов", "Barchasini ko'rish": "Показать все", "Audio": "Аудио", "Yangi qo'shilganlar": "Новинки", "Ko'p sotilganlar": "Хиты продаж", "Yaqinda ko'rganlaringiz": "Вы недавно смотрели", "Chegirma tugayapti": "Скидка заканчивается", "Ko'p sotilgan": "Хит продаж", "Do'kon tavsiyasi": "Рекомендуем", "Mahsulotlar": "Товары", "Topilmadi": "Не найдено", "Tavsiya": "Рекомендуем", "📱 Telefonlar": "📱 Телефоны", "Telefonlar": "Телефоны", "Kompyuterlar": "Компьютеры", "Aksessuarlar": "Аксессуары", "Kameralar": "Камеры", "O'yinlar": "Игры", "Dronlar": "Дроны", "PC qismlari": "Комплектующие ПК", "Periferiya": "Периферия", "Mebel": "Мебель", "Planshetlar": "Планшеты", "Soatlar": "Часы", "Telegram foydalanuvchi": "Пользователь Telegram", "3D ko'rinish": "3D вид", "Barmoq bilan aylantiring": "Вращайте пальцем", "💻 Kompyuterlar": "💻 Компьютеры", "🎧 Audio": "🎧 Аудио", "⌨️ Aksessuarlar": "⌨️ Аксессуары", "📷 Kameralar": "📷 Камеры", "🎮 O'yinlar": "🎮 Игры", "🚁 Dronlar": "🚁 Дроны", "📺 Smart TV": "📺 Smart TV", "🆕 Yangi qo'shilganlar": "🆕 Новинки", "🔥 Ko'p sotilganlar": "🔥 Хиты продаж", "👀 Yaqinda ko'rganlaringiz": "👀 Вы недавно смотрели", "⏰ Chegirma tugayapti": "⏰ Скидка заканчивается", "Ko'rish": "Смотреть", "Hali baholanmagan": "Пока без оценок", "Hali baholanmagan — xarid qilib birinchi bo'lib baho bering": "Пока без оценок — купите и оцените первым", "Tekin": "Бесплатная", "yetkazish": "доставка", "Xavfsiz": "Безопасная", "to'lov": "оплата", "Savol": "Задать", "berish": "вопрос", "Do'stlarga ulashish": "Поделиться с друзьями", "Rasm va havola bilan chiroyli xabar": "Красивое сообщение с фото и ссылкой", "Solishtirishga qo'shish": "Добавить к сравнению", "Solishtirish": "Сравнение", "Tavsif": "Описание", "Xususiyatlar": "Характеристики", "O'xshash mahsulotlar": "Похожие товары", "Mijozlar fikri": "Отзывы покупателей", "Ko'proq o'qish": "Читать далее", "Savatga qo'shish": "В корзину", "Savatga o'tish": "Перейти в корзину", "Variantni tanlang": "Выберите вариант", "Omborda bor": "Есть в наличии", "Tugagan": "Нет в наличии", "🔔 Kelganda xabar bering": "🔔 Сообщить о поступлении", "Kelganda xabar bering": "Сообщить о поступлении", "Kelganda xabar beramiz ✓": "Сообщим о поступлении ✓", "Xarid qilgan": "Купил(а)", "Savat bo'sh": "Корзина пуста", "Hali hech narsa qo'shmadingiz. Mahsulotlarni ko'ring va savatga qo'shing.": "Вы ещё ничего не добавили. Посмотрите товары и добавьте в корзину.", "Xarid qilish": "За покупками", "Yetkazib berish": "Доставка", "Bepul": "Бесплатно", "Jami": "Итого", "Manzil kiritish": "Указать адрес", "Yetkazib berish 🚚": "Доставка 🚚", "Manzil ma'lumotlari": "Данные адреса", "Viloyat": "Область", "Tuman": "Район", "BTS topshirish punkti": "Пункт выдачи BTS", "Telefon raqami": "Номер телефона", "Tuman tanlang": "Выберите район", "Avval viloyatni tanlang": "Сначала выберите область", "Avval tumanni tanlang": "Сначала выберите район", "To'lovga o'tish": "Перейти к оплате", "To'lov": "Оплата", "Karta ma'lumotlari": "Данные карты", "Karta raqami": "Номер карты", "Nusxa": "Копировать", "To'lov summasi": "Сумма оплаты", "DIQQAT! AYNAN SHU SUMMANI O'TKAZING": "ВНИМАНИЕ! ПЕРЕВЕДИТЕ ИМЕННО ЭТУ СУММУ", "To'lovingiz avtomatik tasdiqlanishi uchun kartaga aynan yuqoridagi summani o'tkazishingiz kerak.": "Чтобы оплата подтвердилась автоматически, переведите на карту точно указанную сумму.", "To'lovni qildim, buyurtmani tasdiqlash": "Я оплатил(а), подтвердить заказ", "To'lovni tekshirish": "Проверить оплату", "To'lov qabul qilindi!": "Оплата получена!", "Buyurtma qabul qilindi!": "Заказ принят!", "Bot to'lovingizni avtomatik ravishda tekshirmoqda. To'lov tasdiqlangandan so'ng sizga Telegram orqali xabar boradi.": "Бот автоматически проверяет оплату. После подтверждения вы получите сообщение в Telegram.", "Holati": "Статус", "To'lov kutilmoqda (Avto-tekshirish)": "Ожидается оплата (автопроверка)", "Bosh sahifaga qaytish": "На главную", "Buyurtma": "Заказы", "Sevimli": "Избранное", "Do'stlar": "Друзья", "Buyurtmalarim": "Мои заказы", "Sevimlilar": "Избранное", "Admin bilan bog'lanish": "Связаться с админом", "Mahsulot sotmoqchi yoki taklifingiz bormi?": "Хотите продать товар или есть предложение?", "Do'stlarni taklif qilish": "Пригласить друзей", "Shaxsiy havolangizni ulashing": "Поделитесь личной ссылкой", "Bosh ekranga qo'shish": "Добавить на главный экран", "Do'konni ilovadek bir bosishda oching": "Открывайте магазин в одно касание", "To'liq ekran rejimi": "Полноэкранный режим", "Oddiy rejimga qaytish": "Обычный режим", "Dasturchi haqida": "О разработчике", "Til / Язык": "Til / Язык", "Sevimlilar bo'sh": "Избранное пусто", "Yoqtirgan mahsulotlaringizni yurak belgisini bosib sevimlilarga qo'shing.": "Добавляйте понравившиеся товары, нажимая на сердечко.", "Mahsulotlarga o'tish": "К товарам", "Filtr va saralash": "Фильтры и сортировка", "Tozalash": "Сбросить", "Saralash": "Сортировка", "Arzonroq": "Дешевле", "Qimmatroq": "Дороже", "Reyting": "Рейтинг", "Yangilar": "Новинки", "Chegirma": "Скидки", "Narx (mln so'm)": "Цена (млн сум)", "Brend": "Бренд", "Faqat chegirmadagilar": "Только со скидкой", "Chegirmasi bor mahsulotlar": "Товары со скидкой", "Faqat mavjudlari": "Только в наличии", "Tugagan mahsulotlarni yashirish": "Скрыть отсутствующие", "3 mln gacha": "до 3 млн", "3–10 mln": "3–10 млн", "10–20 mln": "10–20 млн", "20 mln+": "20 млн+", "Do'stlaringizni taklif qiling": "Пригласите друзей", "Do'stlaringizga TechStore'ni tavsiya qiling — ular ham original texnikani ishonchli va qulay xarid qilsin.": "Порекомендуйте TechStore друзьям — пусть тоже покупают оригинальную технику надёжно и удобно.", "Nusxa olish": "Копировать", "Ulashish": "Поделиться", "do'stingiz sizning havolangiz orqali qo'shildi": "друзей пришли по вашей ссылке", "Mahsulotni baholang": "Оцените товар", "Baholang": "Оцените", "Rasm qo'shish": "Добавить фото", "Fikrni yuborish": "Отправить отзыв", "Yomon": "Плохо", "O'rtacha emas": "Ниже среднего", "Yaxshi": "Хорошо", "Juda yaxshi": "Очень хорошо", "Ajoyib! 😍": "Отлично! 😍", "Berildi": "Оформлен", "Tasdiqlandi": "Подтверждён", "Yo'lda": "В пути", "Yetdi": "Доставлен", "Jami to'lov": "Итого к оплате", "Sizning bahoingiz": "Ваша оценка", "Tekshirilmoqda": "Проверяется", "Yo'lda 🚚": "В пути 🚚", "Yetib keldi": "Доставлен", "Jami xarid": "Покупки на", "Yetkazildi": "Доставлено", "Qayta xarid": "Купить снова", "Xaridingiz muborak!": "Поздравляем с покупкой!", "Rad etildi": "Отклонён", "BTS cheki": "Чек BTS", "Baholash": "Оценить", "To'lov tekshirilmoqda": "Оплата проверяется", "Jo'natishga tayyorlanmoqda": "Готовится к отправке", "Buyurtmangiz yo'lda": "Ваш заказ в пути", "To'lov tasdiqlanmadi": "Оплата не подтверждена", "BTS orqali jo'natilgach, chek shu yerda ko'rinadi.": "После отправки через BTS здесь появится чек.", "Qo'lingizga tekkach, \"Yetib keldi\" tugmasini bosing.": "Когда получите, нажмите «Доставлен».", "Oldim": "Получил(а)", "Buyurtmangiz yetib keldi!": "Ваш заказ прибыл!", "Buyurtmalar yo'q": "Заказов нет", "Siz hali hech narsa buyurtma bermagansiz.": "Вы ещё ничего не заказывали.", "Yopish": "Закрыть", "Narx": "Цена", "Omborda": "Наличие", "Kategoriya": "Категория", "Qo'shish": "Добавить", "Hali baho yo'q": "Пока без оценки", "Bor": "Есть", "Mahsulot qidirish...": "Поиск товаров...", "Mahsulot sizga yoqdimi? Fikringizni yozing...": "Понравился товар? Напишите отзыв...", "dan": "от", "gacha": "до", "Savatga qo'shildi": "Добавлено в корзину", "Savatdan olib tashlandi": "Удалено из корзины", "Rang yoki xotira hajmini tanlang": "Выберите цвет или объём памяти", "Bu mahsulot hozircha tugagan": "Этого товара пока нет в наличии", "Bu variant hozircha tugagan": "Этого варианта пока нет"};
-const I18N_RU_PATTERNS = [[/^Buyurtmadan (\d+) kunda qo'lingizga yetdi$/, "Доставлено за $1 дн. после заказа"],[/^Yetkazib berildi · (.+)$/, "Доставлено · $1"],[/^-(\d+)% chegirma$/, "-$1% скидка"],[/^(\d+) ta qoldi$/, "осталось $1 шт"],[/^🔥 -(\d+)% chegirma$/, "🔥 -$1% скидка"],[/^🔥 (\d+) ta qoldi$/, "🔥 осталось $1 шт"],[/^(\d+) ta sharh$/, "отзывов: $1"],[/^Mahsulotlar \((\d+)\)$/, "Товары ($1)"],[/^(\d+) ta mahsulotni ko'rsatish$/, "Показать $1 товаров"],[/^Buyurtma (#\d+)$/, "Заказ $1"],[/^Omborda faqat (\d+) ta bor$/, "В наличии только $1 шт"],[/^Shoshiling! Faqat (\d+) ta qoldi$/, "Спешите! Осталось $1 шт"],[/^(\d+) dona · (.+)$/, "$1 шт · $2"],[/^Chegirma tugashiga:$/, "До конца скидки:"]];
+const I18N_RU = {"Asosiy": "Главная", "Savat": "Корзина", "Profil": "Профиль", "Barchasi": "Все", "Ilovada nimalar bor": "Что есть в приложении", "Telegram'da yozish": "Написать в Telegram", "Qo'ng'iroq": "Позвонить", "Telefon raqami": "Номер телефона", "Raqam nusxalandi — telefon ilovasiga qo'yib qo'ng'iroq qiling": "Номер скопирован — вставьте его в приложение «Телефон» и позвоните", "AI yordamchi admin": "AI-помощник", "Telegram Mini App do'kon": "Магазин в Telegram", "To'lovni avtomatik tekshirish": "Автопроверка оплаты", "3D ko'rinish": "3D вид", "Xato yoki taklif bormi? Yozing — tezda ko'rib chiqamiz.": "Нашли ошибку или есть идея? Напишите — быстро рассмотрим.", "Full-stack dasturchi · TechStore muallifi": "Full-stack разработчик · автор TechStore", "Jarayonda": "В процессе", "Jarayondagi buyurtma yo'q": "Нет активных заказов", "Barchasini ko'rish": "Показать все", "Audio": "Аудио", "Yangi qo'shilganlar": "Новинки", "Ko'p sotilganlar": "Хиты продаж", "Yaqinda ko'rganlaringiz": "Вы недавно смотрели", "Chegirma tugayapti": "Скидка заканчивается", "Ko'p sotilgan": "Хит продаж", "Do'kon tavsiyasi": "Рекомендуем", "Mahsulotlar": "Товары", "Topilmadi": "Не найдено", "Tavsiya": "Рекомендуем", "📱 Telefonlar": "📱 Телефоны", "Telefonlar": "Телефоны", "Kompyuterlar": "Компьютеры", "Aksessuarlar": "Аксессуары", "Kameralar": "Камеры", "O'yinlar": "Игры", "Dronlar": "Дроны", "PC qismlari": "Комплектующие ПК", "Periferiya": "Периферия", "Mebel": "Мебель", "Planshetlar": "Планшеты", "Soatlar": "Часы", "Telegram foydalanuvchi": "Пользователь Telegram", "3D ko'rinish": "3D вид", "Barmoq bilan aylantiring": "Вращайте пальцем", "💻 Kompyuterlar": "💻 Компьютеры", "🎧 Audio": "🎧 Аудио", "⌨️ Aksessuarlar": "⌨️ Аксессуары", "📷 Kameralar": "📷 Камеры", "🎮 O'yinlar": "🎮 Игры", "🚁 Dronlar": "🚁 Дроны", "📺 Smart TV": "📺 Smart TV", "🆕 Yangi qo'shilganlar": "🆕 Новинки", "🔥 Ko'p sotilganlar": "🔥 Хиты продаж", "👀 Yaqinda ko'rganlaringiz": "👀 Вы недавно смотрели", "⏰ Chegirma tugayapti": "⏰ Скидка заканчивается", "Ko'rish": "Смотреть", "Hali baholanmagan": "Пока без оценок", "Hali baholanmagan — xarid qilib birinchi bo'lib baho bering": "Пока без оценок — купите и оцените первым", "Tekin": "Бесплатная", "yetkazish": "доставка", "Xavfsiz": "Безопасная", "to'lov": "оплата", "Savol": "Задать", "berish": "вопрос", "Do'stlarga ulashish": "Поделиться с друзьями", "Rasm va havola bilan chiroyli xabar": "Красивое сообщение с фото и ссылкой", "Solishtirishga qo'shish": "Добавить к сравнению", "Solishtirish": "Сравнение", "Tavsif": "Описание", "Xususiyatlar": "Характеристики", "O'xshash mahsulotlar": "Похожие товары", "Mijozlar fikri": "Отзывы покупателей", "Ko'proq o'qish": "Читать далее", "Savatga qo'shish": "В корзину", "Savatga o'tish": "Перейти в корзину", "Variantni tanlang": "Выберите вариант", "Omborda bor": "Есть в наличии", "Tugagan": "Нет в наличии", "🔔 Kelganda xabar bering": "🔔 Сообщить о поступлении", "Kelganda xabar bering": "Сообщить о поступлении", "Kelganda xabar beramiz ✓": "Сообщим о поступлении ✓", "Xarid qilgan": "Купил(а)", "Savat bo'sh": "Корзина пуста", "Hali hech narsa qo'shmadingiz. Mahsulotlarni ko'ring va savatga qo'shing.": "Вы ещё ничего не добавили. Посмотрите товары и добавьте в корзину.", "Xarid qilish": "За покупками", "Yetkazib berish": "Доставка", "Bepul": "Бесплатно", "Jami": "Итого", "Manzil kiritish": "Указать адрес", "Yetkazib berish 🚚": "Доставка 🚚", "Manzil ma'lumotlari": "Данные адреса", "Viloyat": "Область", "Tuman": "Район", "BTS topshirish punkti": "Пункт выдачи BTS", "Telefon raqami": "Номер телефона", "Tuman tanlang": "Выберите район", "Avval viloyatni tanlang": "Сначала выберите область", "Avval tumanni tanlang": "Сначала выберите район", "To'lovga o'tish": "Перейти к оплате", "To'lov": "Оплата", "Karta ma'lumotlari": "Данные карты", "Karta raqami": "Номер карты", "Nusxa": "Копировать", "To'lov summasi": "Сумма оплаты", "DIQQAT! AYNAN SHU SUMMANI O'TKAZING": "ВНИМАНИЕ! ПЕРЕВЕДИТЕ ИМЕННО ЭТУ СУММУ", "To'lovingiz avtomatik tasdiqlanishi uchun kartaga aynan yuqoridagi summani o'tkazishingiz kerak.": "Чтобы оплата подтвердилась автоматически, переведите на карту точно указанную сумму.", "To'lovni qildim, buyurtmani tasdiqlash": "Я оплатил(а), подтвердить заказ", "To'lovni tekshirish": "Проверить оплату", "To'lov qabul qilindi!": "Оплата получена!", "Buyurtma qabul qilindi!": "Заказ принят!", "Bot to'lovingizni avtomatik ravishda tekshirmoqda. To'lov tasdiqlangandan so'ng sizga Telegram orqali xabar boradi.": "Бот автоматически проверяет оплату. После подтверждения вы получите сообщение в Telegram.", "Holati": "Статус", "To'lov kutilmoqda (Avto-tekshirish)": "Ожидается оплата (автопроверка)", "Bosh sahifaga qaytish": "На главную", "Buyurtma": "Заказы", "Sevimli": "Избранное", "Do'stlar": "Друзья", "Buyurtmalarim": "Мои заказы", "Sevimlilar": "Избранное", "Admin bilan bog'lanish": "Связаться с админом", "Mahsulot sotmoqchi yoki taklifingiz bormi?": "Хотите продать товар или есть предложение?", "Do'stlarni taklif qilish": "Пригласить друзей", "Shaxsiy havolangizni ulashing": "Поделитесь личной ссылкой", "Bosh ekranga qo'shish": "Добавить на главный экран", "Do'konni ilovadek bir bosishda oching": "Открывайте магазин в одно касание", "To'liq ekran rejimi": "Полноэкранный режим", "Oddiy rejimga qaytish": "Обычный режим", "Dasturchi haqida": "О разработчике", "Til / Язык": "Til / Язык", "Sevimlilar bo'sh": "Избранное пусто", "Yoqtirgan mahsulotlaringizni yurak belgisini bosib sevimlilarga qo'shing.": "Добавляйте понравившиеся товары, нажимая на сердечко.", "Mahsulotlarga o'tish": "К товарам", "Filtr va saralash": "Фильтры и сортировка", "Tozalash": "Сбросить", "Saralash": "Сортировка", "Arzonroq": "Дешевле", "Qimmatroq": "Дороже", "Reyting": "Рейтинг", "Yangilar": "Новинки", "Chegirma": "Скидки", "Narx (mln so'm)": "Цена (млн сум)", "Brend": "Бренд", "Faqat chegirmadagilar": "Только со скидкой", "Chegirmasi bor mahsulotlar": "Товары со скидкой", "Faqat mavjudlari": "Только в наличии", "Tugagan mahsulotlarni yashirish": "Скрыть отсутствующие", "3 mln gacha": "до 3 млн", "3–10 mln": "3–10 млн", "10–20 mln": "10–20 млн", "20 mln+": "20 млн+", "Do'stlaringizni taklif qiling": "Пригласите друзей", "Do'stlaringizga TechStore'ni tavsiya qiling — ular ham original texnikani ishonchli va qulay xarid qilsin.": "Порекомендуйте TechStore друзьям — пусть тоже покупают оригинальную технику надёжно и удобно.", "Nusxa olish": "Копировать", "Ulashish": "Поделиться", "do'stingiz sizning havolangiz orqali qo'shildi": "друзей пришли по вашей ссылке", "Mahsulotni baholang": "Оцените товар", "Baholang": "Оцените", "Rasm qo'shish": "Добавить фото", "Fikrni yuborish": "Отправить отзыв", "Yomon": "Плохо", "O'rtacha emas": "Ниже среднего", "Yaxshi": "Хорошо", "Juda yaxshi": "Очень хорошо", "Ajoyib! 😍": "Отлично! 😍", "Berildi": "Оформлен", "Tasdiqlandi": "Подтверждён", "Yo'lda": "В пути", "Yetdi": "Доставлен", "Jami to'lov": "Итого к оплате", "Sizning bahoingiz": "Ваша оценка", "Tekshirilmoqda": "Проверяется", "Yo'lda 🚚": "В пути 🚚", "Yetib keldi": "Доставлен", "Jami xarid": "Покупки на", "Yetkazildi": "Доставлено", "Qayta xarid": "Купить снова", "Xaridingiz muborak!": "Поздравляем с покупкой!", "Rad etildi": "Отклонён", "BTS cheki": "Чек BTS", "Baholash": "Оценить", "To'lov tekshirilmoqda": "Оплата проверяется", "Jo'natishga tayyorlanmoqda": "Готовится к отправке", "Buyurtmangiz yo'lda": "Ваш заказ в пути", "To'lov tasdiqlanmadi": "Оплата не подтверждена", "BTS orqali jo'natilgach, chek shu yerda ko'rinadi.": "После отправки через BTS здесь появится чек.", "Qo'lingizga tekkach, \"Yetib keldi\" tugmasini bosing.": "Когда получите, нажмите «Доставлен».", "Oldim": "Получил(а)", "Buyurtmangiz yetib keldi!": "Ваш заказ прибыл!", "Buyurtmalar yo'q": "Заказов нет", "Siz hali hech narsa buyurtma bermagansiz.": "Вы ещё ничего не заказывали.", "Yopish": "Закрыть", "Narx": "Цена", "Omborda": "Наличие", "Kategoriya": "Категория", "Qo'shish": "Добавить", "Hali baho yo'q": "Пока без оценки", "Bor": "Есть", "Mahsulot qidirish...": "Поиск товаров...", "Mahsulot sizga yoqdimi? Fikringizni yozing...": "Понравился товар? Напишите отзыв...", "dan": "от", "gacha": "до", "Savatga qo'shildi": "Добавлено в корзину", "Savatdan olib tashlandi": "Удалено из корзины", "Rang yoki xotira hajmini tanlang": "Выберите цвет или объём памяти", "Bu mahsulot hozircha tugagan": "Этого товара пока нет в наличии", "Bu variant hozircha tugagan": "Этого варианта пока нет", "Smart TV": "Smart TV", "Kelishi bilan Telegram orqali xabar beramiz": "Сообщим в Telegram, когда поступит", "Bu imkoniyat Telegram ichida ishlaydi": "Эта функция работает внутри Telegram", "Yaxshi! Omborga kelishi bilan xabar beramiz": "Хорошо! Сообщим, как только поступит", "Ulashildi! Rahmat 💜": "Отправлено! Спасибо 💜", "Sevimlilardan olib tashlandi": "Удалено из избранного", "Sevimlilarga qo'shildi": "Добавлено в избранное", "Tumanni tanlang": "Выберите район", "BTS topshirish punktini tanlang": "Выберите пункт выдачи BTS", "Telefon raqamini kiriting": "Введите номер телефона", "Telefon raqamini to'liq kiriting (+998 (90) 123-45-67)": "Введите номер полностью (+998 (90) 123-45-67)", "Buyurtma tayyorlanmoqda...": "Готовим заказ...", "Buyurtmani yaratib bo'lmadi": "Не удалось создать заказ", "Internet uzildi — ulanish tiklangach davom etasiz": "Нет интернета — продолжите, когда связь восстановится", "Internet tiklandi": "Интернет восстановлен", "Internet aloqasi yo'q yoki zaif. Tekshirib, qayta urinib ko'ring": "Нет интернета или слабая связь. Проверьте и попробуйте снова", "Nusxalandi": "Скопировано", "Bu mahsulotlar hozircha mavjud emas": "Этих товаров пока нет в наличии", "Xaridingiz muborak! 🎉": "Поздравляем с покупкой! 🎉", "Rasmni o'qib bo'lmadi": "Не удалось прочитать фото", "Avval yulduzcha bilan baholang": "Сначала поставьте оценку звёздами", "Rahmat! Fikringiz qabul qilindi 💜": "Спасибо! Отзыв принят 💜", "To'lov avtomatik tasdiqlandi! ✅": "Оплата подтверждена автоматически! ✅", "To'lov rad etildi ❌": "Оплата отклонена ❌", "Solishtirishdan olindi": "Убрано из сравнения", "Ko'pi bilan 3 ta mahsulotni solishtirish mumkin": "Можно сравнить не больше 3 товаров", "Havola nusxalandi": "Ссылка скопирована", "Yuborildi! Rahmat 💜": "Отправлено! Спасибо 💜", "Story bu qurilmada ishlamaydi": "Истории не работают на этом устройстве", "Bosh ekranga qo'shildi 🎉": "Добавлено на главный экран 🎉", "Tekshirilmoqda...": "Проверяем...", "Tekshirib bo'lmadi": "Не удалось проверить", "To'lov hali tushmadi.": "Оплата ещё не поступила.", "Pul o'tkazgan bo'lsangiz, bank xabari kelishi uchun 1–2 daqiqa kuting va qayta tekshiring.": "Если вы уже перевели деньги, подождите 1–2 минуты, пока придёт сообщение банка, и проверьте снова.", "Pul o'tkazgan bo'lsangiz, bank xabari kelishi uchun 1–2 daqiqa kuting va qayta tekshiring. Bu do'konda to'lov admin tomonidan tekshiriladi — tasdiqlangach Telegram'da xabar keladi.": "Если вы уже перевели деньги, подождите 1–2 минуты и проверьте снова. В этом магазине оплату проверяет админ — после подтверждения придёт сообщение в Telegram.", "Buyurtma bekor qilingan.": "Заказ отменён.", "Buyurtma rad etilgan.": "Заказ отклонён.", "Savolingiz bo'lsa, admin bilan bog'laning.": "Если есть вопросы, свяжитесь с админом.", "Bekor qilindi": "Отменён", "Bekor qilish": "Отменить", "Buyurtma hali yetib kelmagan — filialga kelgach \"Oldim\" tugmasi faollashadi": "Заказ ещё не прибыл — кнопка «Получил(а)» станет активной, когда он придёт в пункт выдачи", "Filialga yetib keldi": "Прибыл в пункт выдачи", "Qabul qilindi": "Принят", "Topshirishga tayyor": "Готов к выдаче", "Topshirildi": "Выдан", "Buyurtma raqami": "Номер заказа", "Manzil": "Адрес", "To'lanishi kerak": "К оплате", "Do'kon ochish": "Открыть магазин", "Mening do'konim": "Мой магазин", "Hozircha mahsulot yo'q": "Пока нет товаров", "Fikr o'chirildi": "Отзыв удалён"};
+const I18N_RU_PATTERNS = [[/^Buyurtmadan (\d+) kunda qo'lingizga yetdi$/, "Доставлено за $1 дн. после заказа"],[/^Yetkazib berildi · (.+)$/, "Доставлено · $1"],[/^-(\d+)% chegirma$/, "-$1% скидка"],[/^(\d+) ta qoldi$/, "осталось $1 шт"],[/^🔥 -(\d+)% chegirma$/, "🔥 -$1% скидка"],[/^🔥 (\d+) ta qoldi$/, "🔥 осталось $1 шт"],[/^(\d+) ta sharh$/, "отзывов: $1"],[/^Mahsulotlar \((\d+)\)$/, "Товары ($1)"],[/^(\d+) ta mahsulotni ko'rsatish$/, "Показать $1 товаров"],[/^Buyurtma (#\d+)$/, "Заказ $1"],[/^Omborda faqat (\d+) ta bor$/, "В наличии только $1 шт"],[/^Shoshiling! Faqat (\d+) ta qoldi$/, "Спешите! Осталось $1 шт"],[/^(\d+) dona · (.+)$/, "$1 шт · $2"],[/^Chegirma tugashiga:$/, "До конца скидки:"],[/^Tekshirildi: (.+)$/, "Проверено: $1"],[/^Sabab: (.+)$/, "Причина: $1"]];
 let uiLang = (() => { try { return localStorage.getItem('ts_lang') || 'uz'; } catch (e) { return 'uz'; } })();
 const I18N_SKIP = '#admin, #adminLock, #addModal, #editModal, #chekModal, #confirmModal, script, style, .prod-name, .prod-brand, .pd-sim-name, .detail-name, .cart-item-name, .oc-item-name, .pd-rev-text, .pd-desc';
 function trRu(text) {

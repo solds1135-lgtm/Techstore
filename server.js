@@ -33,7 +33,7 @@ let storageError = '';
 
 function getStorageInfo() {
   return { mode: storageMode, persistent: storageMode !== 'ephemeral', error: storageError, volume: VOLUME_DIR || null,
-    secured: storageMode !== 'firebase' || !!fbServiceAccount(), authError: fbAuthError || '' };
+    secured: storageMode !== 'firebase' || !!fbServiceAccount() || (IS_TENANT && process.env.FIREBASE_SCOPED === '1'), authError: fbAuthError || '' };
 }
 
 function switchToLocalStorage(reason) {
@@ -131,10 +131,50 @@ function assertDbPath(pth) {
     if (!seg || /[.#$\[\]?%\\\x00-\x1f]/.test(seg)) throw Object.assign(new Error("Noto'g'ri baza yo'li"), { badPath: true });
   }
 }
+// Cheklangan kalit (FIREBASE_SCOPED=1, platforma beradi): do'kon jarayonida xizmat kaliti bo'lmaydi.
+// Asosiy jarayon har soatda faqat shu do'kon uchun "custom token" (claim: shop=<id>) imzolab beradi,
+// do'kon uni Firebase Auth orqali ID tokenga almashtiradi. Baza qoidalari shu claim bo'yicha faqat
+// shops/<id> bo'limini ochadi — do'kon jarayoni buzilsa ham boshqa do'konlar va asosiy ma'lumot himoyada.
+const FB_SCOPED = IS_TENANT && process.env.FIREBASE_SCOPED === '1';
+const fbScoped = { value: '', exp: 0, inflight: null };
+function askParentCustomToken() {
+  return new Promise((resolve, reject) => {
+    if (!process.send) return reject(new Error("platforma bilan IPC yo'q"));
+    const id = crypto.randomBytes(6).toString('hex');
+    const on = (m) => {
+      if (!m || m.type !== 'fbCustomToken' || m.id !== id) return;
+      clearTimeout(timer); process.off('message', on);
+      if (m.error) reject(new Error(m.error)); else resolve(m.token);
+    };
+    const timer = setTimeout(() => { process.off('message', on); reject(new Error('custom token kelmadi')); }, 15000);
+    process.on('message', on);
+    process.send({ type: 'fbCustomToken', id });
+  });
+}
+function fbScopedToken() {
+  if (fbScoped.value && Date.now() < fbScoped.exp) return Promise.resolve(fbScoped.value);
+  if (!fbScoped.inflight) {
+    fbScoped.inflight = (async () => {
+      const ct = await askParentCustomToken();
+      const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${encodeURIComponent(process.env.FIREBASE_WEB_API_KEY || '')}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: ct, returnSecureToken: true }), signal: AbortSignal.timeout(15000),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.idToken) { fbAuthError = `Firebase ID token olinmadi: ${d.error?.message || 'HTTP ' + r.status}`; throw new Error(fbAuthError); }
+      fbAuthError = '';
+      fbScoped.value = d.idToken;
+      fbScoped.exp = Date.now() + Math.max(60, (Number(d.expiresIn) || 3600) - 300) * 1000;
+      return d.idToken;
+    })().finally(() => { fbScoped.inflight = null; });
+  }
+  return fbScoped.inflight;
+}
 async function fbUrl(pth) {
   assertDbPath(pth);
   const full = [IS_TENANT ? `shops/${SHOP_ID}` : '', pth].filter(Boolean).join('/');
   const u = `${DB_URL}/${full}.json`;
+  if (FB_SCOPED) return `${u}?auth=${encodeURIComponent(await fbScopedToken())}`;
   const t = await fbAccessToken();
   return t ? `${u}?access_token=${encodeURIComponent(t)}` : u;
 }
@@ -147,6 +187,24 @@ let CARD_OWNER = process.env.CARD_OWNER || (IS_TENANT ? '' : "Tojiboyev Jahongir
 let SHOP_CHANNEL = (process.env.SHOP_CHANNEL || '').replace(/^@/, '');
 let SHOP_AUTOPOST = true;   // yangi mahsulot qo'shilganda kanalga avtomatik e'lon
 let SHOP_INTRO = true;      // Mini App ochilganda kirish introsi (do'kon egasi o'chira oladi)
+// Kategoriyalar: do'kon egasi o'z ro'yxatini kiritishi mumkin (bo'lmasa product-types.js dagi standart ro'yxat).
+// CATEGORY_ENUM joyida o'zgartiriladi — yordamchi (AI) va mahsulot tekshiruvi ham shu ro'yxatni ko'radi.
+const DEFAULT_CATEGORIES = [...CATEGORY_ENUM];
+let SHOP_CATEGORIES = null;
+function cleanCategories(list) {
+  if (!Array.isArray(list)) return null;
+  const seen = new Set(), out = [];
+  for (const c of list) {
+    const s = String(c || '').replace(/[<>"`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (s && s.toLowerCase() !== 'all' && !seen.has(s.toLowerCase())) { seen.add(s.toLowerCase()); out.push(s); }
+    if (out.length >= 30) break;
+  }
+  return out.length ? out : null;
+}
+function applyCategories(list) {
+  SHOP_CATEGORIES = cleanCategories(list);
+  CATEGORY_ENUM.splice(0, CATEGORY_ENUM.length, ...(SHOP_CATEGORIES || DEFAULT_CATEGORIES));
+}
 // To'lovlar kanali: bank xabarlari shu kanalga tushadi, bot va yordamchi faqat shu kanalni kuzatib to'lovni tasdiqlaydi
 let PAYMENT_CHANNEL = { id: String(process.env.PAYMENT_CHANNEL_ID || '').trim(), title: '' };
 const seenChannels = new Map();   // botga kelgan kanallar (admin panelda tanlash uchun taklif)
@@ -435,6 +493,7 @@ async function fbRequest(method, path, body) {
       if (res.ok) return await res.json();
       const txt = (await res.text().catch(() => '')).slice(0, 120);
       lastErr = new Error(`HTTP ${res.status} ${txt}`.trim());
+      if (res.status === 401) { fbToken.exp = 0; fbScoped.exp = 0; if (!attempt) continue; }   // token eskirgan — yangisi bilan bir marta
       if (res.status < 500 && res.status !== 429) break;   // 401/403/400 — qayta urinishdan foyda yo'q
     } catch (e) { lastErr = e; }
   }
@@ -442,9 +501,34 @@ async function fbRequest(method, path, body) {
   throw Object.assign(new Error(`Bazaga ulanib bo'lmadi: ${lastErr && lastErr.message}`), { db: true });
 }
 
+// Butun "orders" ro'yxati ko'p joyda o'qiladi: 3 soniyalik kesh (har yozuvda darhol tozalanadi),
+// bir vaqtdagi so'rovlar bitta so'rovga birlashtiriladi. Har chaqiruvchi o'z nusxasini oladi.
+const ORDERS_TTL_MS = 3000;
+const ordersCache = { at: 0, data: undefined, inflight: null, gen: 0 };
+function touchesOrders(path, data) {
+  const p = String(path || '');
+  if (p === 'orders' || p.startsWith('orders/')) return true;
+  return p === '' && !!data && typeof data === 'object' && Object.keys(data).some(k => k === 'orders' || k.startsWith('orders/'));
+}
+function invalidateOrders() { ordersCache.gen++; ordersCache.data = undefined; ordersCache.at = 0; ordersCache.inflight = null; }
+async function getOrdersCached() {
+  const c = ordersCache;
+  if (c.data !== undefined && Date.now() - c.at < ORDERS_TTL_MS) return structuredClone(c.data);
+  if (!c.inflight) {
+    const gen = c.gen;
+    c.inflight = fbRequest('GET', 'orders').then(d => { if (c.gen === gen) { c.data = d; c.at = Date.now(); } return d; })
+      .finally(() => { if (c.gen === gen) c.inflight = null; });
+  }
+  return structuredClone(await c.inflight);
+}
+async function fbWrite(method, path, data) {
+  try { return await fbRequest(method, path, data); } finally { if (touchesOrders(path, data)) invalidateOrders(); }
+}
+
 async function firebaseGet(path) {
   try { assertDbPath(path); } catch (e) { return null; }
   if (storageMode !== 'firebase') return getNestedValue(readLocalDb(), path) ?? null;
+  if (path === 'orders') return getOrdersCached();
   return fbRequest('GET', path);
 }
 
@@ -454,7 +538,7 @@ async function firebasePut(path, data) {
     writeLocalDb(setNestedValue(readLocalDb(), path, data));
     return data;
   }
-  return fbRequest('PUT', path, data);
+  return fbWrite('PUT', path, data);
 }
 
 async function firebasePatch(path, data) {
@@ -463,7 +547,7 @@ async function firebasePatch(path, data) {
     writeLocalDb(patchNestedValue(readLocalDb(), path, data));
     return data;
   }
-  return fbRequest('PATCH', path, data);
+  return fbWrite('PATCH', path, data);
 }
 
 async function firebaseDelete(path) {
@@ -472,7 +556,7 @@ async function firebaseDelete(path) {
     writeLocalDb(deleteNestedValue(readLocalDb(), path));
     return null;
   }
-  return fbRequest('DELETE', path);
+  return fbWrite('DELETE', path);
 }
 
 
@@ -528,19 +612,102 @@ async function deductStockForOrder(order) {
   });
 }
 
+// Bitta buyurtma ustidagi amallar ketma-ket: to'lov tasdig'i va xaridorning bekor qilishi bir-birini bosib ketmasin
+const orderLocks = new Map();
+function withOrderLock(orderId, fn) {
+  const key = String(orderId);
+  const prev = orderLocks.get(key) || Promise.resolve();
+  const run = prev.then(fn, fn);
+  const tail = run.catch(() => {});
+  orderLocks.set(key, tail);
+  tail.then(() => { if (orderLocks.get(key) === tail) orderLocks.delete(key); });
+  return run;
+}
+
+// Ombordagi soni yetadimi (tasdiqlash paytida — oxirgi mahsulotni ikki kishi to'lagan bo'lishi mumkin)
+async function stockShortage(order) {
+  const items = Array.isArray(order.items) ? order.items : [];
+  const list = await getProducts(true);
+  const short = [];
+  for (const it of items) {
+    const p = list.find(x => String(x.id) === String(it.id));
+    if (!p) continue;
+    const ps = itemPriceAndStock(p, it.variant);
+    if (ps.error || ps.stock === null) continue;
+    if (ps.stock < (Number(it.qty) || 1)) short.push(`${ps.label} (bor: ${Math.max(0, ps.stock)}, kerak: ${Number(it.qty) || 1})`);
+  }
+  return short;
+}
+// Bekor qilinganda omborni qaytarish
+async function restoreStockForOrder(order) {
+  const items = Array.isArray(order.items) ? order.items : [];
+  if (!items.length) return;
+  await mutateProducts(list => {
+    for (const it of items) {
+      const p = list.find(x => String(x.id) === String(it.id));
+      if (!p) continue;
+      const q = Math.max(1, Number(it.qty) || 1);
+      p.sold = Math.max(0, (Number(p.sold) || 0) - q);
+      const v = it.variant && Array.isArray(p.variants) ? p.variants.find(x => String(x.id) === String(it.variant)) : null;
+      if (v) { if (v.stock !== null && v.stock !== undefined && v.stock !== '') v.stock = Number(v.stock) + q; }
+      else if (p.stock !== null && p.stock !== undefined && p.stock !== '') p.stock = Number(p.stock) + q;
+    }
+    return { list };
+  });
+}
+
+// Ruxsat etilgan holat o'tishlari
+const ORDER_TRANSITIONS = {
+  confirmed: ['pending', 'rejected', 'cancelled'],   // to'lov topildi yoki admin qo'lda (kech to'lov) tasdiqladi
+  rejected: ['pending'],                             // to'lov kelmadi
+  cancelled: ['pending', 'confirmed', 'paid', 'shipped'],
+};
+
 // ===== BUYURTMA HOLATINI O'ZGARTIRISH (panel va yordamchi uchun umumiy) =====
-async function setOrderStatus(orderId, status) {
+function setOrderStatus(orderId, status, opts = {}) {
+  return withOrderLock(orderId, () => setOrderStatusNow(orderId, status, opts));
+}
+async function setOrderStatusNow(orderId, status, { reason = '', by = '' } = {}) {
   const orderPath = `orders/${orderId}`;
   const order = await firebaseGet(orderPath);
-  if (!order) return { error: "Buyurtma topilmadi" };
+  if (!order) return { error: "Buyurtma topilmadi", notFound: true };
+  const from = order.status || 'pending';
+  if (from === status) return { error: `Buyurtma allaqachon "${status}" holatida`, same: true };
+  if (ORDER_TRANSITIONS[status] && !ORDER_TRANSITIONS[status].includes(from)) {
+    return { error: `"${from}" holatidagi buyurtmani "${status}" qilib bo'lmaydi` };
+  }
 
   const patch = { status };
   if (status === 'confirmed' && !order.confirmedAt) patch.confirmedAt = Date.now();
+  if (status === 'cancelled') Object.assign(patch, { cancelledAt: Date.now(), cancelReason: String(reason || '').slice(0, 200) || null, cancelledBy: by || null });
   await firebasePatch(orderPath, patch);
 
   if (status === 'confirmed' && !order.stockDeducted) {
-    await deductStockForOrder(order).catch(e => console.warn('Ombor sonini kamaytirib bo\'lmadi:', e.message));
-    await firebasePatch(orderPath, { stockDeducted: true });
+    const short = await stockShortage(order).catch(() => []);
+    try {
+      await deductStockForOrder(order);
+      await firebasePatch(orderPath, { stockDeducted: true, ...(short.length ? { oversold: short } : {}) });
+    } catch (e) {
+      console.warn('Ombor sonini kamaytirib bo\'lmadi:', e.message);
+    }
+    if (short.length && botInstance) {
+      for (const id of ADMIN_IDS) botInstance.sendMessage(id, `⚠️ <b>${escStored(order.orderNum || '#' + orderId)}</b> to'landi, lekin omborda yetarli emas:\n${short.map(x => '• ' + escHtml(x)).join('\n')}\n\nXaridor bilan bog'lanib, almashtirish yoki pulni qaytarishni kelishing.`, { parse_mode: 'HTML' }).catch(() => {});
+    }
+  }
+  // To'langan buyurtma bekor qilinsa — ombor qaytariladi
+  if ((status === 'cancelled' || status === 'rejected') && order.stockDeducted) {
+    await restoreStockForOrder(order).then(() => firebasePatch(orderPath, { stockDeducted: false })).catch(e => console.warn('Omborni qaytarib bo\'lmadi:', e.message));
+  }
+
+  if (status === 'cancelled' && from !== 'pending') {
+    const o = orderLines(order, orderId);
+    const paid = ['confirmed', 'paid', 'shipped'].includes(from);
+    const why = reason ? `\nSabab: ${reason}` : '';
+    messageCustomer(order, {
+      text: `❌ ${o.num} buyurtmangiz bekor qilindi.${why}${paid ? "\n\nTo'lagan pulingiz qaytariladi — admin siz bilan bog'lanadi." : ''}`,
+      html: `❌ <b>${escStored(o.num)}</b> buyurtmangiz bekor qilindi.${reason ? `\nSabab: ${escHtml(reason)}` : ''}${paid ? "\n\nTo'lagan pulingiz qaytariladi — admin siz bilan bog'lanadi." : ''}`,
+    }).catch(() => {});
+    if (paid) await firebasePatch(orderPath, { refundPending: true });
   }
 
   if (status === 'confirmed') {
@@ -559,8 +726,11 @@ async function setOrderStatus(orderId, status) {
 }
 
 // Xaridor o'zi bekor qiladi (faqat to'lov hali kelmagan buyurtma). Ombor faqat to'lov tasdiqlanganda kamayadi — qaytariladigan narsa yo'q.
-async function cancelOrderByCustomer(orderId, userId, reason = '') {
+function cancelOrderByCustomer(orderId, userId, reason = '') {
   orderId = String(orderId || '').replace(/^#/, '');
+  return withOrderLock(orderId, () => cancelOrderByCustomerNow(orderId, userId, reason));
+}
+async function cancelOrderByCustomerNow(orderId, userId, reason = '') {
   const order = await firebaseGet(`orders/${orderId}`);
   if (!order || String(order.userId) !== String(userId)) return { error: 'Buyurtma topilmadi' };
   if (order.status === 'cancelled') return { error: 'Bu buyurtma allaqachon bekor qilingan' };
@@ -668,6 +838,9 @@ async function handleConfirmedOrder(orderId) {
       (o.addr ? `\n📍 ${escStored(o.addr)}` : '') +
       `\n\n<i>${escHtml(SHOP_NAME)} — ishonchli xarid</i> 💜`;
     const via = await messageCustomer(order, { text, html, sticker: 'paid' });
+    if (!via && botInstance) {
+      for (const id of ADMIN_IDS) botInstance.sendMessage(id, `ℹ️ ${escStored(o.num)}: xaridorga "to'lov tasdiqlandi" xabarini yetkazib bo'lmadi (botni bloklagan yoki yozishmani boshlamagan). Telefon: ${escStored(o.phone || '—')}`, { parse_mode: 'HTML' }).catch(() => {});
+    }
 
     await firebasePatch(`orders/${orderId}`, {
       fulfillment: { ...(order.fulfillment || {}), adminNotifiedAt: Date.now(), adminMessages, customerNotifiedVia: via || null },
@@ -1114,6 +1287,7 @@ async function loadSettingsFromDb() {
       if (typeof settings.shop?.channel === 'string') SHOP_CHANNEL = settings.shop.channel;
       if (typeof settings.shop?.autoPost === 'boolean') SHOP_AUTOPOST = settings.shop.autoPost;
       if (typeof settings.shop?.intro === 'boolean') SHOP_INTRO = settings.shop.intro;
+      if (Array.isArray(settings.shop?.categories)) applyCategories(settings.shop.categories);
       if (settings.payment && typeof settings.payment.channelId === 'string') PAYMENT_CHANNEL = { id: settings.payment.channelId, title: settings.payment.channelTitle || '' };
       console.log("⚙️ Settings loaded from Firebase");
     }
@@ -1259,6 +1433,7 @@ app.get('/api/public-settings', apiRateLimiter, (req, res) => {
       productLimit: IS_TENANT ? (PLAN_LIMITS[SHOP_PLAN]?.products ?? null) : null,
       contact: process.env.SHOP_CONTACT || '', desc: process.env.SHOP_DESC || '',
       intro: SHOP_INTRO,
+      categories: SHOP_CATEGORIES,
     },
   });
 });
@@ -1266,7 +1441,7 @@ app.get('/api/public-settings', apiRateLimiter, (req, res) => {
 // Suffix hisoblash API
 app.get('/api/unique-suffix', apiRateLimiter, async (req, res) => {
   const price = parseInt(req.query.price) || 0;
-  const suffix = await uniqueSuffixFor(price);
+  const suffix = (await uniqueSuffixFor(price)) || 0;
   res.json({ suffix, amount: price + suffix });
 });
 
@@ -2115,6 +2290,7 @@ async function recordSearchMiss(raw, source) {
   if (q.length < 2 || !/\p{L}{2}/u.test(q)) return false;
   if ((await getProducts()).some(p => productMatchesText(p, q))) return false;   // aslida bor — hisoblanmaydi
   const key = queryKey(q);
+  if (!searchMissBuf.has(key) && searchMissBuf.size >= 500) return false;   // spam bilan xotira to'lmasin
   const e = searchMissBuf.get(key) || { q, n: 0, sources: {} };
   e.n++; e.sources[source] = (e.sources[source] || 0) + 1;
   searchMissBuf.set(key, e);
@@ -2130,6 +2306,12 @@ async function flushSearchMisses() {
     for (const [s, n] of Object.entries(e.sources)) cur.sources[s] = (cur.sources?.[s] || 0) + n;
     searchMisses[key] = cur;
     await firebasePatch(`searchMisses/${key}`, cur).catch(() => {});
+  }
+  // Ro'yxat cheksiz o'smasin: eng eski 1000 tadan ortiqlari o'chiriladi
+  const keys = Object.keys(searchMisses);
+  if (keys.length > 1000) {
+    const old = keys.sort((a, b) => (searchMisses[a]?.lastAt || 0) - (searchMisses[b]?.lastAt || 0)).slice(0, keys.length - 1000);
+    for (const k of old) { delete searchMisses[k]; await firebaseDelete(`searchMisses/${k}`).catch(() => {}); }
   }
 }
 app.post('/api/track/search', apiRateLimiter, async (req, res) => {
@@ -2496,14 +2678,19 @@ function nextOrderNumber() {
 
 async function uniqueSuffixFor(base) {
   const orders = (await firebaseGet('orders')) || {};
-  const used = new Set(Object.values(orders).filter(o => o && o.status === 'pending').map(o => Number(o.total)));
+  // To'lanmagan buyurtmalar va so'nggi 7 kunda tasdiqlanganlar summasi band (kech kelgan SMS boshqasini tasdiqlamasin)
+  const now = Date.now();
+  const used = new Set(Object.values(orders).filter(o => o && (o.status === 'pending' || (o.confirmedAt && now - o.confirmedAt < 7 * 86400e3))).map(o => Number(o.total)));
   pendingPayments.forEach(p => used.add(Number(p.amount)));
-  for (let tries = 0; tries < 400; tries++) {
-    const suffix = Math.floor(Math.random() * (tries < 200 ? 99 : 999)) + 1;
+  for (let tries = 0; tries < 2000; tries++) {
+    const suffix = Math.floor(Math.random() * (tries < 300 ? 99 : 999)) + 1;
     if (!used.has(base + suffix)) return suffix;
   }
-  return Math.floor(Math.random() * 999) + 1;
+  for (let sfx = 1; sfx <= 999; sfx++) if (!used.has(base + sfx)) return sfx;
+  return null;
 }
+// Buyurtma yaratish ketma-ket: ikki xaridorga bir vaqtda bir xil summa tushib qolmasin
+let createOrderChain = Promise.resolve();
 
 // Mahsulot (va variant) narxi hamda ombordagi soni
 function itemPriceAndStock(prod, variantId) {
@@ -2515,7 +2702,7 @@ function itemPriceAndStock(prod, variantId) {
   return { price: prod.price, stock: (prod.stock === null || prod.stock === undefined || prod.stock === '') ? null : Number(prod.stock), label: plainText(prod.name) };
 }
 
-async function createOrder({ items, userId, userName, phone, addr, chekImg = null, suffix, amount, source = 'miniapp' }) {
+async function createOrder({ items, userId, userName, phone, addr, chekImg = null, suffix, amount, basePrice, source = 'miniapp' }) {
   if (!userId || !Array.isArray(items) || !items.length) return { error: "Noto'g'ri buyurtma ma'lumotlari" };
   const dbProducts = await getProducts();
   let base = 0;
@@ -2532,22 +2719,33 @@ async function createOrder({ items, userId, userName, phone, addr, chekImg = nul
     base += ps.price * qty;
     clean.push({ id: String(dbProd.id), name: sanitizeInput(ps.label), qty, price: ps.price, ...(item.variant ? { variant: String(item.variant) } : {}) });
   }
-  let sfx = Number(suffix);
-  if (!sfx || sfx < 0 || sfx > 1000) sfx = await uniqueSuffixFor(base);
-  const total = base + sfx;
-  if (amount !== undefined && Math.abs(Number(amount) - total) > 100) {
+  // Narx o'zgargan bo'lsa (xaridor eski sahifada) — ogohlantiramiz
+  const clientBase = basePrice !== undefined ? Number(basePrice) : (amount !== undefined && suffix !== undefined ? Number(amount) - Number(suffix) : undefined);
+  if (clientBase !== undefined && Number.isFinite(clientBase) && Math.abs(clientBase - base) > 100) {
     return { error: "Buyurtma summasi mos kelmadi. Narxlar o'zgargan bo'lishi mumkin. Iltimos, sahifani yangilang.", tampered: true };
   }
-  const num = await nextOrderNumber();
-  const orderNum = '#' + num;
-  const order = {
-    orderNum, products: clean.map(i => i.name).join(', '), total, basePrice: base, suffix: sfx,
-    addr: sanitizeInput(addr || ''), phone: sanitizeInput(phone || ''), status: 'pending',
-    userId: String(userId), userName: sanitizeInput(userName || 'Foydalanuvchi'),
-    chekImg: chekImg && typeof chekImg === 'string' ? chekImg : null,
-    items: clean, source, createdAt: Date.now(),
+  // Noyob qo'shimcha summa faqat serverda tanlanadi va buyurtma bilan birga band qilinadi
+  const reserve = async () => {
+    const sfx = await uniqueSuffixFor(base);
+    if (!sfx) return { error: "Hozir juda ko'p to'lanmagan buyurtma bor — birozdan keyin urinib ko'ring" };
+    const num = await nextOrderNumber();
+    const total = base + sfx;
+    const order = {
+      orderNum: '#' + num, products: clean.map(i => i.name).join(', '), total, basePrice: base, suffix: sfx,
+      addr: sanitizeInput(addr || ''), phone: sanitizeInput(phone || ''), status: 'pending',
+      userId: String(userId), userName: sanitizeInput(userName || 'Foydalanuvchi'),
+      chekImg: chekImg && typeof chekImg === 'string' ? chekImg : null,
+      items: clean, source, createdAt: Date.now(),
+    };
+    await firebasePut(`orders/${num}`, order);
+    return { num, sfx, total, order };
   };
-  await firebasePut(`orders/${num}`, order);
+  const run = createOrderChain.then(reserve, reserve);
+  createOrderChain = run.catch(() => {});
+  const r = await run;
+  if (r.error) return r;
+  const { num, sfx, total, order } = r;
+  const orderNum = order.orderNum;
   firebaseDelete(`carts/${String(userId)}`).catch(() => {});
   await registerPendingPaymentInDb({ amount: total, userId: String(userId), userName: order.userName, orderNum, phone: order.phone, addr: order.addr, ts: Date.now() });
   return { orderNum, id: String(num), amount: total, base, suffix: sfx, order };
@@ -2776,12 +2974,34 @@ app.delete('/api/admin/reviews/:pid/:rid', apiRateLimiter, verifyAdmin, async (r
 app.post('/api/admin/orders/:orderId/:action(approve|reject)', apiRateLimiter, verifyAdmin, async (req, res) => {
   const { orderId, action } = req.params;
   try {
-    const result = await setOrderStatus(orderId, action === 'approve' ? 'confirmed' : 'rejected');
-    if (result.error) return res.status(404).json(result);
+    const result = await setOrderStatus(orderId, action === 'approve' ? 'confirmed' : 'rejected', { by: 'admin' });
+    if (result.error) return res.status(result.notFound ? 404 : 400).json(result);
     res.json(result);
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
+});
+
+// Admin buyurtmani bekor qiladi (to'langan bo'lsa — pulni qaytarish eslatmasi bilan), ombor tiklanadi
+app.post('/api/admin/orders/:orderId/cancel', apiRateLimiter, verifyAdmin, async (req, res) => {
+  const reason = sanitizeInput(String(req.body?.reason || '')).slice(0, 300);
+  try {
+    const result = await setOrderStatus(req.params.orderId, 'cancelled', { reason, by: 'admin' });
+    if (result.error) return res.status(result.notFound ? 404 : 400).json(result);
+    res.json(result);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+// Pul qaytarildi deb belgilash
+app.post('/api/admin/orders/:orderId/refunded', apiRateLimiter, verifyAdmin, async (req, res) => {
+  try {
+    const o = await firebaseGet(`orders/${req.params.orderId}`);
+    if (!o) return res.status(404).json({ error: 'Buyurtma topilmadi' });
+    if (!o.refundPending) return res.status(400).json({ error: "Bu buyurtmada qaytariladigan pul yo'q" });
+    await firebasePatch(`orders/${req.params.orderId}`, { refundPending: false, refundedAt: Date.now() });
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // Admin sozlamalarini olish
@@ -2830,7 +3050,16 @@ app.post('/api/admin/settings', apiRateLimiter, verifyAdmin, async (req, res) =>
       SHOP_INTRO = shop.intro;
       updates['settings/shop/intro'] = SHOP_INTRO;
     }
-    
+    if (shop && (Array.isArray(shop.categories) || shop.categories === null)) {
+      const next = cleanCategories(shop.categories);
+      // Mahsulot turgan kategoriyani o'chirib bo'lmaydi (mahsulotlar ko'rinmay qolmasin)
+      const used = [...new Set((await getProducts()).map(p => p && p.cat).filter(Boolean))];
+      const missing = used.filter(c => !(next || DEFAULT_CATEGORIES).includes(c));
+      if (missing.length) return res.status(400).json({ error: `Bu kategoriyalarda mahsulot bor, avval mahsulotlarni boshqa kategoriyaga o'tkazing: ${missing.join(', ')}` });
+      applyCategories(next);
+      updates['settings/shop/categories'] = SHOP_CATEGORIES;
+    }
+
     await firebasePatch('', updates);
     
     if (bot && bot.token) {
@@ -3826,7 +4055,14 @@ async function expireUnpaidOrders() {
     const now = Date.now();
     for (const [id, o] of Object.entries(all)) {
       if (!o || o.status !== 'pending' || !o.createdAt || now - o.createdAt < 24 * 3600e3) continue;
-      await firebasePatch(`orders/${id}`, { status: 'cancelled', cancelReason: "to'lanmadi (24 soat)", cancelledAt: now });
+      // Shu payt to'lov tasdiqlanayotgan bo'lishi mumkin — qulf ichida qayta tekshiramiz
+      const done = await withOrderLock(id, async () => {
+        const cur = await firebaseGet(`orders/${id}`);
+        if (!cur || cur.status !== 'pending') return false;
+        await firebasePatch(`orders/${id}`, { status: 'cancelled', cancelReason: "to'lanmadi (24 soat)", cancelledAt: now, cancelledBy: 'auto' });
+        return true;
+      });
+      if (!done) continue;
       const pp = pendingPayments.find(p => String(p.orderNum || '').replace('#', '') === id);
       if (pp) await deletePendingPaymentFromDb(pp);
     }

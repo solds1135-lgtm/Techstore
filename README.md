@@ -25,6 +25,31 @@ npm start
 | `PLATFORM_MAX_SHOPS` | Ixtiyoriy. Platformada ochish mumkin bo'lgan do'konlar soni (standart 50). |
 | `PLATFORM_SECRET` | Ixtiyoriy. Do'kon bot tokenlarini shifrlash kaliti (berilmasa `SESSION_SECRET` yoki Railway ID'lari). |
 | `PLATFORM_SHARE_AI_KEY` | Ixtiyoriy. `1` bo'lsa, `GEMINI_API_KEY` platformadagi do'konlarga ham beriladi (xarajat sizga tushadi). |
+| `PLATFORM_SCOPED_DB`, `FIREBASE_WEB_API_KEY` | Ixtiyoriy, tavsiya etiladi. `PLATFORM_SCOPED_DB=1` va Firebase Web API key berilsa, do'kon jarayonlariga to'liq xizmat kaliti berilmaydi — har biri faqat o'z `shops/<id>` bo'limiga kira oladi (pastdagi "Cheklangan baza kaliti"). |
+
+### Cheklangan baza kaliti (har do'konga alohida)
+
+1. Firebase Console → **Authentication** → "Get started" (hech qanday kirish usulini yoqish shart emas — faqat xizmat yoqilsin).
+2. Project settings → General → **Web API Key** ni `FIREBASE_WEB_API_KEY` ga yozing, `PLATFORM_SCOPED_DB=1` qo'shing.
+3. Realtime Database → Rules:
+
+```json
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "shops": {
+      "$shop": {
+        ".read": "auth != null && auth.token.shop === $shop",
+        ".write": "auth != null && auth.token.shop === $shop"
+      }
+    }
+  }
+}
+```
+
+Asosiy server xizmat kaliti bilan ishlaydi (qoidalar unga ta'sir qilmaydi). Do'kon jarayoni har soatda asosiy serverdan faqat o'z
+`shop` belgisi yozilgan token oladi — u buzilgan taqdirda ham boshqa do'konlar va asosiy do'kon ma'lumotiga kira olmaydi.
 
 ## Platforma: bitta serverda ko'p do'kon
 
@@ -40,7 +65,8 @@ Istalgan foydalanuvchi TechStore Mini App → Profil → **Do'kon ochish** orqal
   ochganda yopib bo'lmaydigan to'lov oynasi chiqadi (`sub-pay.js`, mijozlarga ko'rinmaydi). To'xtagan do'kon havolasida ham egasiga to'lov oynasi.
 - Muddat tugashidan oldin eslatma; tugagach do'kon to'xtaydi. To'lanmasa butunlay o'chiriladi: faqat bepul sinovdan o'tgan do'kon — 2 kundan keyin,
   avval to'lagan do'kon — 7 kundan keyin (`PLATFORM_DELETE_TRIAL_DAYS`, `PLATFORM_DELETE_PAID_DAYS`). O'chirishdan bir kun oldin ogohlantiriladi.
-- Hozircha: bitta foydalanuvchiga bitta do'kon; yetkazib berish — BTS (mijozga bepul ko'rinadi); kategoriyalar elektronikaga moslangan;
+- Hozircha: bitta foydalanuvchiga bitta do'kon; yetkazib berish — BTS (mijozga bepul ko'rinadi); kategoriyalarni har do'kon admin panel →
+  Sozlamalar → Kategoriyalar'da o'zi yozadi (bo'sh bo'lsa — elektronika ro'yxati);
   BTS kuzatuvi: har do'kon admin panel → Sozlamalar → BTS pochta'da o'z login/parolini kiritadi (Ideal+), aks holda
   jo'natma holatini buyurtma oynasida qo'lda yangilaydi (barcha tariflar).
 

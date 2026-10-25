@@ -95,11 +95,43 @@ function createPlatform(deps) {
       srv.listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => resolve(p)); });
     });
   }
+  // ----- Cheklangan baza kaliti (ixtiyoriy) -----
+  // PLATFORM_SCOPED_DB=1 va FIREBASE_WEB_API_KEY bo'lsa, do'konlarga to'liq xizmat kaliti berilmaydi:
+  // har do'kon faqat o'z bo'limiga (shops/<id>) kira oladigan token oladi. Baza qoidalari README'da.
+  const serviceAccount = (() => {
+    let raw = String(process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
+    if (!raw) return null;
+    try {
+      if (!raw.startsWith('{')) raw = Buffer.from(raw, 'base64').toString('utf8');
+      const sa = JSON.parse(raw);
+      if (!sa.client_email || !sa.private_key) return null;
+      sa.private_key = String(sa.private_key).replace(/\\n/g, '\n');
+      return sa;
+    } catch (e) { return null; }
+  })();
+  const SCOPED_DB = process.env.PLATFORM_SCOPED_DB === '1' && !!serviceAccount && !!process.env.FIREBASE_WEB_API_KEY;
+  if (process.env.PLATFORM_SCOPED_DB === '1' && !SCOPED_DB) console.warn('⚠️ PLATFORM_SCOPED_DB=1, lekin FIREBASE_SERVICE_ACCOUNT yoki FIREBASE_WEB_API_KEY yo\'q — do\'konlar to\'liq kalit bilan ishlaydi');
+  function mintCustomToken(shopId) {
+    const now = Math.floor(Date.now() / 1000);
+    const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+    const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
+      iss: serviceAccount.client_email, sub: serviceAccount.client_email,
+      aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',
+      iat: now, exp: now + 3600, uid: `shop-${shopId}`, claims: { shop: shopId },
+    })}`;
+    const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(serviceAccount.private_key).toString('base64url');
+    return `${unsigned}.${sig}`;
+  }
+
   const KEEP_ENV = ['PATH', 'HOME', 'NODE_ENV', 'TZ', 'LANG', 'RAILWAY_ENVIRONMENT', 'RAILWAY_ENVIRONMENT_ID', 'RAILWAY_PROJECT_ID',
     'RAILWAY_SERVICE_ID', 'FIREBASE_SERVICE_ACCOUNT', 'FIREBASE_DB_URL', 'TELEGRAM_API_URL', 'TELEGRAM_API_ID', 'TELEGRAM_API_HASH'];
   function childEnv(s, port) {
     const env = {};
     for (const k of KEEP_ENV) if (process.env[k] !== undefined) env[k] = process.env[k];
+    if (SCOPED_DB) {
+      delete env.FIREBASE_SERVICE_ACCOUNT;
+      Object.assign(env, { FIREBASE_SCOPED: '1', FIREBASE_WEB_API_KEY: process.env.FIREBASE_WEB_API_KEY });
+    }
     // Asosiy do'konning kalitlari (bot, karta, AI, BTS, to'lov kanali) do'konlarga o'tmaydi
     Object.assign(env, {
       SHOP_ID: s.id, SHOP_NAME: s.name, SHOP_PLAN: s.plan, SHOP_DESC: s.desc || '', SHOP_CONTACT: s.contact || '',
@@ -146,7 +178,15 @@ function createPlatform(deps) {
     };
     pipeLog(child.stdout, console.log);
     pipeLog(child.stderr, console.error);
-    child.on('message', (m) => { if (m && m.type === 'ready') { entry.ready = true; console.log(`🏪 ${id}: ishga tushdi (port ${port})`); } });
+    child.on('message', (m) => {
+      if (m && m.type === 'ready') { entry.ready = true; console.log(`🏪 ${id}: ishga tushdi (port ${port})`); }
+      // Cheklangan baza kaliti: faqat shu do'kon uchun (id jarayonga bog'langan, do'kon o'zi tanlay olmaydi)
+      if (m && m.type === 'fbCustomToken' && SCOPED_DB) {
+        let reply;
+        try { reply = { type: 'fbCustomToken', id: m.id, token: mintCustomToken(id) }; } catch (e) { reply = { type: 'fbCustomToken', id: m.id, error: e.message }; }
+        try { child.send(reply); } catch (_) {}
+      }
+    });
     child.on('exit', (code, sig) => {
       if (procs.get(id) !== entry) return;
       procs.delete(id);
