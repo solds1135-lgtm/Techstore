@@ -584,3 +584,7 @@ html[data-theme="minimal"] { --bg: #F3F2EE; --bg-rgb: 243 242 238; --n-0b0d24: #
 :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .stock-low { background: #C62828 !important; }
 :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) :is(.ot-btn-main, .empty-btn) { box-shadow: 0 6px 14px -6px rgba(25, 18, 35, 0.35) !important; }
 :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .profile-menu-item svg { filter: none; }
+/* Plitkali kategoriyalar: soya faqat plitkaning o'zida emas — butun tugma atrofida oq to'rtburchak chiqmasin */
+:is([data-theme="minimal"], [data-theme="warm"]) .cat-chip, :is([data-theme="minimal"], [data-theme="warm"]) .cat-chip.active { box-shadow: none !important; background: none !important; }
+/* Mahsulot kartochkasi ichidagi narx qatori: uzun narx tugmani kartochkadan chiqarib yubormasin */
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .prod-card .prod-info { min-width: 0; }

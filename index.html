@@ -855,12 +855,14 @@ button:active, .tab-btn:active, .cat-chip:active, .filter-btn:active, .back-btn:
 /* PRODUCTS GRID */
 .products-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, 1fr): ustunlar har doim teng — uzun nom yoki katta rasm (iOS Safari) ustunni kengaytirmasin */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   padding: 0 20px calc(26px + env(safe-area-inset-bottom, 0px));
 }
 
 .prod-card {
+  min-width: 0;
   background: var(--card);
   border: 1px solid var(--glass-border);
   border-radius: 24px;
@@ -896,6 +898,8 @@ button:active, .tab-btn:active, .cat-chip:active, .filter-btn:active, .back-btn:
 .prod-img img {
   width: 100%;
   height: 100%;
+  min-width: 0;
+  max-width: 100%;
   object-fit: cover;
   transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -4438,7 +4442,7 @@ body.modal-open {
 @media (min-width: 760px) and (max-width: 1023px) {
   .phone-shell { max-width: 760px; }
   .tab-nav { max-width: 760px; }
-  .products-grid { grid-template-columns: repeat(3, 1fr); }
+  .products-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .detail-actions-fixed { max-width: 728px; }
   .slider-banner { height: 260px; }
   .pd-hero .detail-gallery { aspect-ratio: 1 / 1; height: auto; max-width: min(560px, 62vh); margin: 0 auto; }
@@ -4524,7 +4528,7 @@ body.modal-open {
   .cat-chip:hover { border-color: rgb(var(--ac2-rgb) / 0.5); color: #fff; }
   .section-head { padding: 0 0 16px; }
   .section-title { font-size: 22px; }
-  .products-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px; padding: 0 0 24px; }
+  .products-grid { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 22px; padding: 0 0 24px; }
   .prod-card { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; cursor: pointer; }
   .prod-card:hover { transform: translateY(-6px); border-color: rgb(var(--ac2-rgb) / 0.4); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.4), 0 0 0 1px rgb(var(--ac2-rgb) / 0.15); }
   .hs { margin: 0 0 26px; }
