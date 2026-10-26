@@ -676,7 +676,7 @@ html[data-theme="minimal"] { --bg: #F3F2EE; --bg-rgb: 243 242 238; --n-0b0d24: #
    5 · MUZLI KO'K — komponentlar
    ===================================================================== */
 /* Bosh sahifa tepasi: tungi tog'lar manzarasi (sahifa bilan birga suriladi), pastga och ko'k fonga o'tadi */
-html[data-theme="ice"] #home.screen.active { background: url("icons/t/ice-hero.svg") top center / 100% 380px no-repeat local, var(--bg); }
+html[data-theme="ice"] #home.screen.active { background: url("icons/t/ice-hero.svg") top center / 100% 380px no-repeat scroll, var(--bg); }
 html[data-theme="ice"] body::before { background: none !important; }
 /* Sarlavha: ko'k plitkada sumka belgisi, oq nom va shior */
 html[data-theme="ice"] .home-header .logo { display: grid; grid-template-columns: 50px auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; position: relative; }
@@ -704,6 +704,9 @@ html[data-theme="ice"] .cat-chip.active .ci { filter: brightness(0) invert(1); }
 html[data-theme="ice"] .cat-chip .ripple-wave { display: none; }
 /* Sarlavhalar */
 html[data-theme="ice"] :is(.section-title, .hs-title) { font-size: 19px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+/* Orqa fon qotib turadi: sarlavha qorong'i tog' ustiga chiqqanda oq bo'ladi (themes.js belgilaydi) */
+html[data-theme="ice"] #home :is(.section-title, .hs-title) { transition: color .2s ease, text-shadow .2s ease; }
+html[data-theme="ice"] #home :is(.section-title, .hs-title).th-on-dark { color: #fff; text-shadow: 0 1px 8px rgba(4, 12, 40, 0.55); }
 html[data-theme="ice"] .see-all { color: var(--accent); font-weight: 700; }
 /* Mahsulot kartochkalari: oq, yumaloq, havoda */
 html[data-theme="ice"] .prod-card { background: #fff !important; border: 0; border-radius: 20px; padding: 7px; overflow: hidden; box-shadow: var(--float) !important; }
