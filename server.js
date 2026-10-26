@@ -192,7 +192,7 @@ let SHOP_INTRO = true;      // Mini App ochilganda kirish introsi (do'kon egasi 
 const DEFAULT_CATEGORIES = [...CATEGORY_ENUM];
 let SHOP_CATEGORIES = null;
 // Do'kon dizayni (themes.css / themes.js): neon (standart), minimal, warm, bright + ixtiyoriy brend rangi
-const THEME_IDS = ['neon', 'minimal', 'warm', 'bright'];
+const THEME_IDS = ['neon', 'minimal', 'warm', 'bright', 'ice'];
 let SHOP_THEME = { id: 'neon', accent: '' };
 function cleanTheme(t) {
   if (!t || typeof t !== 'object') return null;

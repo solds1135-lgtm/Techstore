@@ -5,6 +5,7 @@
     neon: { name: 'Neon tun', desc: "Elektronika va gadjetlar", bg: '#050833', icons: 'webp', fonts: null },
     minimal: { name: 'Oq minimal', desc: 'Kiyim, poyabzal, kosmetika', bg: '#F3F2EE', icons: 'line', fonts: 'Inter:wght@300;400;500;600;700;800' },
     warm: { name: 'Iliq tabiiy', desc: "Oziq-ovqat, gul, qo'l ishi", bg: '#F7F0E5', icons: 'soft', fonts: 'Lora:ital,wght@0,500;0,600;0,700;1,600&family=Inter:wght@400;500;600;700;800' },
+    ice: { name: "Muzli ko'k", desc: 'Texnika, gadjet, zamonaviy do\'kon', bg: '#EEF3FA', header: '#071330', icons: 'ice', fonts: 'Inter:wght@400;500;600;700;800' },
     bright: { name: 'Yorqin bozor', desc: "O'yinchoq, uy-ro'zg'or, sovg'a", bg: '#EFEBF3', icons: 'glossy', fonts: 'Nunito:wght@500;600;700;800;900' },
   };
   var root = document.documentElement;
@@ -123,7 +124,7 @@
     try {
       var tg = window.Telegram && Telegram.WebApp;
       if (!tg) return;
-      tg.setHeaderColor && tg.setHeaderColor(bg);
+      tg.setHeaderColor && tg.setHeaderColor((THEMES[cur] && THEMES[cur].header) || bg);
       tg.setBackgroundColor && tg.setBackgroundColor(bg);
       tg.setBottomBarColor && tg.setBottomBarColor(bg);
     } catch (e) {}
@@ -157,6 +158,7 @@
   window.THEMES = THEMES;
   window.themeIcon = iconSrc;
   window.themeBg = function () { return THEMES[cur].bg; };
+  window.themeHeader = function () { return THEMES[cur].header || THEMES[cur].bg; };
   window.applyTheme = apply;
   window.currentTheme = function () { return { id: cur, accent: curAccent }; };
   // Ko'rib chiqish: saqlamasdan qo'llaydi (admin "Ko'rib chiqish" tugmasi va testlar uchun)

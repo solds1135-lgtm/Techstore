@@ -4,6 +4,7 @@
 //   line   — ingichka chiziq (Oq minimal)
 //   soft   — yumshoq rangli, konturisiz (Iliq tabiiy)
 //   glossy — yaltiroq "3D" (Yorqin bozor)
+//   ice    — ko'k chiziqli, och ko'k to'ldirilgan (Muzli ko'k)
 // Shakl rollari: m — asosiy, a — ikkinchi rang, s — qalin chiziq, d — ingichka detal, f — mayda to'ldirilgan detal
 const fs = require('fs');
 const path = require('path');
@@ -68,6 +69,8 @@ const G = {
 const attrs = o => Object.entries(o).map(([k, v]) => `${k}="${v}"`).join(' ');
 // Uslublar ranglari
 const LINE = { ink: '#141414', w: 2.4 };
+// ice — ko'k chiziqli, ikkinchi qismi och ko'k bilan to'ldirilgan (Muzli ko'k dizayni)
+const ICE = { ink: '#2563EB', fill: '#DBEAFE', w: 2.4 };
 const SOFT = { m: ['#DB8659', '#B85C34'], a: ['#A7B868', '#71893A'], f: '#5A3622', d: '#FFF4E6', shadow: '#7A4A24' };
 const GLOSSY = [
   { m: ['#FFC24B', '#FF7A1A'], a: ['#FF7EB3', '#E8336D'], f: '#7A2E12', shadow: '#FF6A1A' },
@@ -82,6 +85,13 @@ const pickGlossy = name => GLOSSY[[...name].reduce((h, c) => (h * 31 + c.charCod
 function render(name, style) {
   const shapes = G[name];
   let defs = '', body = '';
+  if (style === 'ice') {
+    for (const [t, a, r] of shapes) {
+      const st = r === 'f' ? `fill="${ICE.ink}"` : `fill="${r === 'a' || r === 'm' ? ICE.fill : 'none'}" stroke="${ICE.ink}" stroke-width="${r === 'd' ? ICE.w * 0.9 : ICE.w}" stroke-linecap="round" stroke-linejoin="round"`;
+      body += `<${t} ${attrs(a)} ${st}/>`;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">${body}</svg>`;
+  }
   if (style === 'line') {
     for (const [t, a, r] of shapes) {
       const st = r === 'f' ? `fill="${LINE.ink}"` : `fill="none" stroke="${LINE.ink}" stroke-width="${r === 'd' ? LINE.w * 0.9 : LINE.w}" stroke-linecap="round" stroke-linejoin="round"`;
@@ -109,7 +119,7 @@ function render(name, style) {
 }
 
 const OUT = path.join(__dirname, '..', 'icons', 't');
-for (const style of ['line', 'soft', 'glossy']) {
+for (const style of ['line', 'soft', 'glossy', 'ice']) {
   fs.mkdirSync(path.join(OUT, style), { recursive: true });
   for (const name of Object.keys(G)) fs.writeFileSync(path.join(OUT, style, name + '.svg'), render(name, style));
 }
