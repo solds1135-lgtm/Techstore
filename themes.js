@@ -155,25 +155,6 @@
     try { document.dispatchEvent(new CustomEvent('themechange', { detail: { id: id } })); } catch (e) {}
   }
 
-  // Muzli ko'k: tog'li orqa fon joyida qotib turadi — ustidan o'tayotgan sarlavhalar o'qilishi uchun oq rangga o'tadi
-  var DARK_H = 250, darkRaf = 0;
-  function markDark() {
-    darkRaf = 0;
-    var home = document.getElementById('home');
-    if (!home) return;
-    var list = home.querySelectorAll('.section-title, .hs-title');
-    var top = cur === 'ice' && home.classList.contains('active') ? home.getBoundingClientRect().top : null;
-    for (var i = 0; i < list.length; i++) {
-      var on = false;
-      if (top !== null) { var r = list[i].getBoundingClientRect(); on = r.height > 0 && (r.top + r.height / 2 - top) < DARK_H; }
-      list[i].classList.toggle('th-on-dark', on);
-    }
-  }
-  document.addEventListener('scroll', function (e) {
-    if (e.target && e.target.id === 'home' && !darkRaf) darkRaf = requestAnimationFrame(markDark);
-  }, true);
-  document.addEventListener('themechange', function () { setTimeout(markDark, 0); });
-
   window.THEMES = THEMES;
   window.themeIcon = iconSrc;
   window.themeBg = function () { return THEMES[cur].bg; };
