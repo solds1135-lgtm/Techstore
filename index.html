@@ -4635,6 +4635,79 @@ input, textarea, select, button { font-family: inherit; }
 .search-bar input, .dk-search input { font-weight: 500; letter-spacing: -0.005em; }
 .tab-btn { font-weight: 700; letter-spacing: -0.005em; }
 .detail-name, .pd-title { letter-spacing: -0.025em; }
+
+/* ===== Mahsulot rasmlari "studiya"da: fonsiz rasm sahna ustida, oq fonli surat yorug' qutida ===== */
+.prod-img.is-cut, .pd-sim-img.is-cut { background: radial-gradient(ellipse 72% 62% at 50% 40%, rgb(var(--fg-rgb) / 0.16), rgb(var(--fg-rgb) / 0.04) 72%), rgb(var(--fg-rgb) / 0.03) !important; position: relative; }
+.prod-img.is-cut img, .pd-sim-img.is-cut img { object-fit: contain !important; padding: 14% 14% 17%; box-sizing: border-box; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.32)); position: relative; z-index: 1; }
+.prod-img.is-cut::after, .pd-sim-img.is-cut::after { content: ''; position: absolute; left: 24%; right: 24%; bottom: 8%; height: 8%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.38), rgba(0, 0, 0, 0)); pointer-events: none; }
+.prod-img.ph-light, .pd-sim-img.ph-light { background: radial-gradient(ellipse 80% 70% at 50% 42%, #FFFFFF, #E8EBF4) !important; }
+.prod-img.ph-light img, .pd-sim-img.ph-light img { object-fit: contain !important; padding: 9%; box-sizing: border-box; mix-blend-mode: multiply; }
+
+/* ===== Mahsulot sahifasi: fonsiz rasm sahnada — Neon'da podium ustida, boshqa dizaynlarda yorug' studiya ===== */
+.pd-hero .detail-gallery-slide.is-stage { position: relative; background: radial-gradient(ellipse 65% 55% at 50% 42%, rgb(var(--fg-rgb) / 0.18), rgb(var(--fg-rgb) / 0.03) 70%); }
+.pd-hero .detail-gallery-slide.is-stage::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 13%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0)); pointer-events: none; }
+.pd-hero .detail-gallery-slide.is-stage img { position: absolute; left: 19%; right: 19%; top: 14%; width: 62% !important; height: 58% !important; object-fit: contain !important; object-position: 50% 100%; filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.4)) !important; z-index: 1; }
+html[data-theme="neon"] .pd-hero .detail-gallery-slide.is-stage { background: #01011F url("icons/t/neon-banner.webp?v=1") 100% 30% / auto 140% no-repeat; }
+html[data-theme="neon"] .pd-hero .detail-gallery-slide.is-stage::after { display: none; }
+html[data-theme="neon"] .pd-hero .detail-gallery-slide.is-stage img { top: 14%; height: 59% !important; }
+/* Pastki "Savatga qo'shish" paneli — menyu kabi suyuq shisha */
+@media (max-width: 1023px) {
+  .detail-actions-fixed { border-radius: 30px; padding: 8px 8px 8px 18px; align-items: center; background: var(--tn-bg, rgb(var(--bg-rgb) / 0.6)); border: 1px solid var(--tn-border, rgb(var(--fg-rgb) / 0.12)); backdrop-filter: blur(14px) saturate(1.8); -webkit-backdrop-filter: blur(14px) saturate(1.8); box-shadow: inset 0 1px 0 var(--tn-hi, rgba(255, 255, 255, 0.3)), 0 14px 34px -10px var(--tn-shadow, rgba(0, 0, 0, 0.4)); }
+  .detail-actions-fixed .detail-add-btn { border-radius: 999px !important; }
+}
+
+/* ===== To'lov: 3 qadamli yo'riqnoma ===== */
+.pay-steps { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; }
+.pay-step { display: grid; grid-template-columns: 30px 1fr; gap: 12px; position: relative; padding-bottom: 14px; }
+.pay-step:not(:last-child)::before { content: ''; position: absolute; left: 14px; top: 32px; bottom: 2px; width: 2px; border-radius: 2px; background: rgb(var(--ac-rgb) / 0.22); }
+.pay-step-n { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 800 14px var(--font-head); color: #fff; background: var(--grad); box-shadow: 0 6px 14px -6px rgb(var(--ac-rgb) / 0.7); }
+.pay-step-body { min-width: 0; }
+.pay-step-t { font: 700 14.5px var(--font-head); color: var(--text); margin: 5px 0 9px; }
+.pay-step-d { font-size: 12.5px; line-height: 1.5; color: var(--text2); }
+.pay-step .copy-row { margin: 0; padding: 11px 10px 11px 14px; gap: 8px; }
+.pay-step .copy-value { font-size: 15px; }
+.pay-step .copy-btn { flex: 0 0 auto; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 12px; font-size: 0; }
+.pay-step .copy-btn i { font-size: 18px !important; }
+.pay-step .copy-row > div, .pay-amount { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pay-amount-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 10px 11px 14px; border-radius: 16px; background: rgb(var(--ac-rgb) / 0.10); border: 1px solid rgb(var(--ac-rgb) / 0.30); }
+.pay-amount { font: 900 21px var(--font-head); letter-spacing: -0.02em; color: var(--text); white-space: nowrap; }
+.pay-step-hint { display: flex; gap: 7px; margin-top: 9px; font-size: 11.5px; line-height: 1.45; color: var(--text2); }
+.pay-step-hint i { font-size: 15px; color: var(--accent); flex: 0 0 auto; margin-top: 1px; }
+
+/* ===== Profil: gradientli shaxsiy karta + guruhlangan menyu ===== */
+.pf-hero { position: relative; overflow: hidden; border-radius: 26px; padding: 18px; margin-bottom: 22px; background: var(--grad); color: #fff; box-shadow: 0 18px 36px -16px rgb(var(--ac-rgb) / 0.65); }
+.pf-hero::before { content: ''; position: absolute; width: 220px; height: 220px; right: -70px; top: -90px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0)); pointer-events: none; }
+.pf-hero::after { content: ''; position: absolute; width: 160px; height: 160px; left: -50px; bottom: -80px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0)); pointer-events: none; }
+.pf-head { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.pf-avatar { width: 62px; height: 62px; border-radius: 50%; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; font: 800 22px var(--font-head); color: #fff; background: rgba(255, 255, 255, 0.18); border: 2px solid rgba(255, 255, 255, 0.75); box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.45); }
+.pf-name { font: 800 19px var(--font-head); color: #fff !important; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-user { font-size: 12px; color: rgba(255, 255, 255, 0.8) !important; }
+.pf-stats { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pf-stat { cursor: pointer; text-align: center; padding: 10px 6px; border-radius: 16px; background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.28); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform .2s ease; }
+.pf-stat:active { transform: scale(0.95); }
+.pf-stat b { display: block; font: 800 19px var(--font-head); color: #fff; }
+.pf-stat span { font-size: 10.5px; font-weight: 600; color: rgba(255, 255, 255, 0.85); }
+.pf-group-title { font: 700 11px var(--font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--text3, var(--text2)); margin: 0 6px 8px; }
+html[data-theme] .pf-group { border-radius: 22px; overflow: hidden; margin-bottom: 20px; background: var(--card, rgb(var(--fg-rgb) / 0.04)); border: 1px solid rgb(var(--fg-rgb) / 0.08); }
+html[data-theme] .pf-group .profile-menu-item { border-radius: 0 !important; border: 0 !important; margin: 0 !important; box-shadow: none !important; background: transparent !important; }
+html[data-theme] .pf-group .profile-menu-item + .profile-menu-item { border-top: 1px solid rgb(var(--fg-rgb) / 0.07) !important; }
+
+/* ===== Savat: katta rasm, birlik narxi, tejash, tavsiyalar ===== */
+.cart-item-img { width: 84px !important; height: 84px !important; border-radius: 18px !important; cursor: pointer; position: relative; }
+.cart-item-img img { width: 100%; height: 100%; object-fit: cover; }
+.cart-item-img.is-cut { background: radial-gradient(ellipse 75% 65% at 50% 42%, rgb(var(--fg-rgb) / 0.16), rgb(var(--fg-rgb) / 0.04) 72%) !important; }
+.cart-item-img.is-cut img { object-fit: contain; padding: 10%; box-sizing: border-box; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.3)); }
+.cart-item-unit { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.sum-save { color: var(--green); font-weight: 700; }
+.sum-note { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; margin-left: 4px; background: rgb(var(--fg-rgb) / 0.08); color: var(--text2); }
+.sum-saved-pill { margin-top: 12px; text-align: center; font-size: 12.5px; font-weight: 700; padding: 9px 12px; border-radius: 14px; color: var(--green); background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.25); }
+.cart-recs { padding: 6px 0 10px; }
+.cart-recs-title { padding: 0 20px; margin-bottom: 4px; }
+.cart-recs .pd-similar { padding-left: 20px; padding-right: 20px; }
+
+/* Bo'sh holatlar: ikonka ortida yumshoq rangli nur */
+.empty-icon { position: relative; isolation: isolate; }
+.empty-icon::before { content: ''; position: absolute; inset: -18px; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgb(var(--ac-rgb) / 0.28), rgb(var(--ac-rgb) / 0)); }
 </style>
 
 <!-- ===== KIRISH INTROSI (~3.3 s): bo'sh quti chiqadi → mahsulotlar qutiga tushadi → "TechStore" yozuvi ko'tariladi ===== -->
@@ -5247,26 +5320,36 @@ input, textarea, select, button { font-family: inherit; }
             <div class="visa-logo">HUMO</div>
           </div>
         </div>
-        <div class="copy-row">
-          <div><div class="copy-label">Karta raqami</div><div class="copy-value" id="payDisplayCardNum">—</div></div>
-          <button class="copy-btn" id="copyCardBtn" onclick="copyCard()"><i class="ti ti-copy" style="font-size:14px"></i> Nusxa</button>
-        </div>
-
-        <div class="amount-row">
-          <div class="amount-label">To'lov summasi</div>
-          <div class="amount-val" id="paymentAmountDisplay">0 so'm</div>
-        </div>
-        <!-- TO'LOV SUMMASI ESLATMASI -->
-        <div id="uniqueAmountBox" style="margin-top:15px;background:rgba(239,68,68,0.1);border:2px dashed rgba(239,68,68,0.6);border-radius:18px;padding:16px;box-shadow:0 4px 20px rgba(239,68,68,0.15);animation:borderPulse 2s infinite alternate">
-          <div style="font-size:11px;color:var(--t-ffa1a1);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;font-weight:800;display:flex;align-items:center;gap:6px">
-            <img class="i3 i3-warn" src="icons/warning.webp" alt=""> DIQQAT! AYNAN SHU SUMMANI O'TKAZING
+        <!-- To'lov 3 qadamda: tinch, tushunarli yo'riqnoma -->
+        <div class="pay-steps">
+          <div class="pay-step">
+            <div class="pay-step-n">1</div>
+            <div class="pay-step-body">
+              <div class="pay-step-t">Karta raqamini nusxalang</div>
+              <div class="copy-row">
+                <div><div class="copy-label">Karta raqami</div><div class="copy-value" id="payDisplayCardNum">—</div></div>
+                <button class="copy-btn" id="copyCardBtn" onclick="copyCard()"><i class="ti ti-copy" style="font-size:14px"></i> Nusxa</button>
+              </div>
+            </div>
           </div>
-          <div id="uniqueAmountVal" style="font-family:var(--font-head);font-size:32px;font-weight:900;color:#ef4444;text-shadow:0 0 10px rgba(239,68,68,0.3)">—</div>
-          <div style="font-size:12px;color:var(--text);font-weight:700;margin-top:8px;line-height:1.45">
-            To'lovingiz avtomatik tasdiqlanishi uchun kartaga aynan yuqoridagi summani o'tkazishingiz kerak.
+          <div class="pay-step" id="uniqueAmountBox">
+            <div class="pay-step-n">2</div>
+            <div class="pay-step-body">
+              <div class="pay-step-t">Aynan shu summani o'tkazing</div>
+              <div class="pay-amount-box">
+                <div class="pay-amount" id="uniqueAmountVal">—</div>
+                <button class="copy-btn" id="copyAmountBtn" onclick="copyAmount()"><i class="ti ti-copy" style="font-size:14px"></i> Nusxa</button>
+              </div>
+              <div class="pay-step-hint"><i class="ti ti-info-circle"></i><span>Summa so'migacha aynan shunday bo'lsin — shunda to'lovingizni bot o'zi taniydi. Yaxlitlab yuborilsa, avtomatik tasdiqlanmaydi.</span></div>
+              <div id="paymentAmountDisplay" style="display:none">0 so'm</div>
+            </div>
           </div>
-          <div style="font-size:11px;color:var(--t-fecaca);margin-top:6px;line-height:1.45;font-weight:500">
-            <span style="color:var(--t-ff8787);font-weight:700">1 so'm ham farq qilsa</span> yoki summani yaxlitlab yuborsangiz, bot to'lovingizni avtomat tekshira olmaydi. Pul o'tkazgach, pastdagi <b>"To'lovni tekshirish"</b> tugmasini bosing.
+          <div class="pay-step">
+            <div class="pay-step-n">3</div>
+            <div class="pay-step-body">
+              <div class="pay-step-t">Pul o'tkazgach, tekshiring</div>
+              <div class="pay-step-d">Pastdagi <b>"To'lovni tekshirish"</b> tugmasini bosing. To'lov tushgach, buyurtmangiz o'zi tasdiqlanadi.</div>
+            </div>
           </div>
         </div>
       </div>
@@ -5909,16 +5992,20 @@ input, textarea, select, button { font-family: inherit; }
       </div>
     </div>
     <div style="padding:20px;padding-bottom:80px">
-      <div class="profile-head-card" style="display:flex;align-items:center;gap:14px;margin-bottom:16px">
-        <div id="profileAvatar" style="width:64px;height:64px;border-radius:20px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-family:var(--font-head);font-size:22px;font-weight:800;color:#fff;box-shadow:0 6px 20px rgb(var(--ac-rgb) / 0.35);overflow:hidden;flex-shrink:0"></div>
-        <div><div id="profileName" style="font-family:var(--font-head);font-size:18px;font-weight:700;margin-bottom:3px">—</div><div id="profileUsername" style="font-size:12px;color:var(--text2)"></div></div>
+      <!-- Shaxsiy karta: avatar, ism va hisoblagichlar -->
+      <div class="pf-hero">
+        <div class="pf-head">
+          <div id="profileAvatar" class="pf-avatar"></div>
+          <div style="min-width:0"><div id="profileName" class="pf-name">—</div><div id="profileUsername" class="pf-user"></div></div>
+        </div>
+        <div class="pf-stats">
+          <div class="pf-stat" onclick="showOrdersHistory()"><b id="profileOrderCount">0</b><span>Buyurtma</span></div>
+          <div class="pf-stat" onclick="showFavorites()"><b id="profileFavCount">0</b><span>Sevimli</span></div>
+          <div class="pf-stat" onclick="openReferral()"><b id="profileRefCount">0</b><span>Do'stlar</span></div>
+        </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:20px">
-        <div style="background:var(--glass);border:1px solid var(--glass-border);border-radius:16px;padding:10px;text-align:center;cursor:pointer;backdrop-filter:var(--blur)" onclick="showOrdersHistory()"><div style="font-family:var(--font-head);font-size:18px;font-weight:800;background:var(--grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text" id="profileOrderCount">0</div><div style="font-size:10px;color:var(--text2)">Buyurtma</div></div>
-        <div style="background:var(--glass);border:1px solid var(--glass-border);border-radius:16px;padding:10px;text-align:center;cursor:pointer;backdrop-filter:var(--blur)" onclick="showFavorites()"><div style="font-family:var(--font-head);font-size:18px;font-weight:800;background:var(--grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text" id="profileFavCount">0</div><div style="font-size:10px;color:var(--text2)">Sevimli</div></div>
-        <div style="background:var(--glass);border:1px solid var(--glass-border);border-radius:16px;padding:10px;text-align:center;cursor:pointer;backdrop-filter:var(--blur)" onclick="openReferral()"><div style="font-family:var(--font-head);font-size:18px;font-weight:800;background:var(--grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text" id="profileRefCount">0</div><div style="font-size:10px;color:var(--text2)">Do'stlar</div></div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="pf-group-title">Xaridlarim</div>
+      <div class="pf-group">
         <div class="profile-menu-item" onclick="showOrdersHistory()">
           <div class="profile-menu-icon i3-box"><img class="i3 i3-menu" src="icons/orders.webp" alt=""></div>
           <div class="profile-menu-label">Buyurtmalarim</div>
@@ -5929,6 +6016,9 @@ input, textarea, select, button { font-family: inherit; }
           <div class="profile-menu-label">Sevimlilar</div>
           <i class="ti ti-chevron-right" style="color:rgb(var(--fg-rgb) / 0.2);font-size:16px"></i>
         </div>
+      </div>
+      <div class="pf-group-title">Aloqa va takliflar</div>
+      <div class="pf-group">
         <div class="profile-menu-item" onclick="openAdminContact()">
           <div class="profile-menu-icon i3-box"><img class="i3 i3-menu" src="icons/chat.webp" alt=""></div>
           <div style="flex:1">
@@ -5953,6 +6043,9 @@ input, textarea, select, button { font-family: inherit; }
           </div>
           <i class="ti ti-chevron-right" style="color:rgb(var(--fg-rgb) / 0.2);font-size:16px"></i>
         </div>
+      </div>
+      <div class="pf-group-title">Sozlamalar</div>
+      <div class="pf-group">
         <div class="profile-menu-item" data-feat="ru" onclick="toggleLang()">
           <div class="profile-menu-icon i3-box"><img class="i3 i3-menu" src="icons/globe.webp" alt=""></div>
           <div style="flex:1">
@@ -6770,7 +6863,7 @@ function renderThemeGrid() {
   const sel = themeSel || themeSaved || currentTheme();
   box.innerHTML = Object.entries(THEMES).map(([id, t]) => `
     <div class="th-card${sel.id === id ? ' on' : ''}" onclick="pickTheme('${id}')">
-      <div class="th-prev"><img src="icons/t/preview-${id}.webp?v=5" alt="" loading="lazy"></div>
+      <div class="th-prev"><img src="icons/t/preview-${id}.webp?v=6" alt="" loading="lazy"></div>
       <div class="th-name">${escHtml(t.name)}${themeSaved && themeSaved.id === id ? ' <span class="th-cur">joriy</span>' : ''}</div>
       <div class="th-desc">${escHtml(t.desc)}</div>
       <button type="button" class="th-mini" onclick="event.stopPropagation();previewThemeLive('${id}')"><i class="ti ti-eye"></i> Ko'rib chiqish</button>
@@ -7452,7 +7545,7 @@ function renderProducts(list, opts = {}) {
     const low = !out && p.stock !== null && p.stock !== undefined && p.stock !== '' && Number(p.stock) <= 5;
     if (out) card.classList.add('is-out');
     card.innerHTML = `
-      <div class="prod-img${p.image?' is-loading':''}">${out ? '<span class="stock-out">Tugagan</span>' : low ? `<span class="stock-low"><img class="si" src="icons/hot.webp" alt="">${p.stock} ta qoldi</span>` : ''}${p.image?`<img src="${p.image}" alt="${escStoredText(p.name)}" loading="${idx<4?'eager':'lazy'}" decoding="async" onload="imgLoaded(this)" onerror="imgLoaded(this)">`:prodIcon(p)}${p.discount>0?`<span class="prod-badge">-${p.discount}%</span>`:''}
+      <div class="prod-img${p.image?' is-loading':''}${cardCut(p)}">${out ? '<span class="stock-out">Tugagan</span>' : low ? `<span class="stock-low"><img class="si" src="icons/hot.webp" alt="">${p.stock} ta qoldi</span>` : ''}${p.image?`<img src="${cardImg(p)}" alt="${escStoredText(p.name)}" loading="${idx<4?'eager':'lazy'}" decoding="async" onload="imgLoaded(this)" onerror="imgLoaded(this)">`:prodIcon(p)}${p.discount>0?`<span class="prod-badge">-${p.discount}%</span>`:''}
         <button class="fav-btn-card ${isFav?'active':''}" onclick="toggleFav(event,${p.id})"><i class="ti ti-heart${isFav?'-filled':''}" style="color:${isFav?'var(--red)':'rgb(var(--fg-rgb) / 0.7)'}"></i></button>
       </div>
       <div class="prod-info">
@@ -7476,6 +7569,58 @@ function renderProducts(list, opts = {}) {
   grid.appendChild(frag);
 }
 
+// Kartochka rasmi: server tekshirgan fonsiz (banner) rasm bo'lsa o'sha — kartochkalar bir xil "studiya"da turadi
+function cardImg(p) { return p.bannerReady && p.banner ? p.banner : p.image; }
+function cardCut(p) { return p.image && p.bannerReady && p.banner ? ' is-cut' : ''; }
+// Oq/och fonli surat: fonini sahnaga qo'shib yuboramiz (aks holda to'q dizaynda oq kvadrat bo'lib qoladi)
+const lightBgCache = new Map();
+function isLightBg(img) {
+  if (lightBgCache.has(img.src)) return lightBgCache.get(img.src);
+  let r = false;
+  try {
+    const N = 24, c = document.createElement('canvas'); c.width = c.height = N;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, N, N);
+    const d = x.getImageData(0, 0, N, N).data; let n = 0, light = 0;
+    for (let i = 0; i < N; i++) for (const [px, py] of [[i, 0], [i, N - 1], [0, i], [N - 1, i]]) {
+      const k = (py * N + px) * 4; n++;
+      if (d[k + 3] > 200 && d[k] > 225 && d[k + 1] > 225 && d[k + 2] > 225) light++;
+    }
+    r = light / n > 0.8;
+  } catch (e) {}
+  lightBgCache.set(img.src, r);
+  return r;
+}
+// Fonsiz rasm atrofidagi bo'sh (shaffof) joyni qirqamiz — mahsulot kartochkada katta va markazda turadi
+const trimCache = new Map();
+function trimCut(img) {
+  if (img.dataset.trimmed) return;
+  img.dataset.trimmed = '1';
+  const src = img.src;
+  const done = (u) => { if (u && img.isConnected) img.src = u; };
+  if (trimCache.has(src)) return done(trimCache.get(src));
+  try {
+    const w = img.naturalWidth, h = img.naturalHeight; if (!w || !h) return;
+    const k = Math.min(1, 480 / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k);
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) if (d[(y * W + i) * 4 + 3] > 24) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0 || ((x1 - x0) > W * 0.9 && (y1 - y0) > H * 0.9)) { trimCache.set(src, null); return; }
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1, o = document.createElement('canvas'); o.width = cw; o.height = ch;
+    o.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch);
+    o.toBlob((b) => { const u = b ? URL.createObjectURL(b) : null; trimCache.set(src, u); done(u); }, 'image/webp', 0.9);
+  } catch (e) { trimCache.set(src, null); }
+}
+document.addEventListener('load', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || img.classList.contains('ph-ico') || img.src.startsWith('blob:')) return;
+  if (img.closest('.is-stage, .cart-item-img.is-cut')) { trimCut(img); return; }
+  const h = img.closest('.prod-img, .pd-sim-img');
+  if (!h) return;
+  if (h.classList.contains('is-cut')) { trimCut(img); return; }
+  h.classList.toggle('ph-light', isLightBg(img));
+}, true);
 function imgLoaded(img) {
   img.parentElement?.classList.remove('is-loading');
 }
@@ -7728,8 +7873,11 @@ function openDetail(id) {
 
   if(allImgs.length > 0) {
     // Rasmlar bor
-    track.innerHTML = allImgs.map((src, i) =>
-      `<div class="detail-gallery-slide"><img src="${src}" alt="${escText(p.name)}" data-pid="${escText(String(p.id))}" data-i="${i}" onerror="galImgFallback(this)"></div>`
+    // Birinchi rasm: tekshirilgan fonsiz rasm bo'lsa — sahnada (Neon'da podium ustida); kattalashtirishda asl surat ochiladi
+    const stage = !!(p.bannerReady && p.banner);
+    track.innerHTML = allImgs.map((src, i) => (i === 0 && stage)
+      ? `<div class="detail-gallery-slide is-stage"><img src="${p.banner}" alt="${escText(p.name)}" data-pid="${escText(String(p.id))}" data-i="0" onerror="this.closest('.is-stage').classList.remove('is-stage');this.src=${escText(JSON.stringify(src))}"></div>`
+      : `<div class="detail-gallery-slide"><img src="${src}" alt="${escText(p.name)}" data-pid="${escText(String(p.id))}" data-i="${i}" onerror="galImgFallback(this)"></div>`
     ).join('');
     // Track kengligi = rasmlar soni * 100% (to'g'ri sliding uchun)
     track.style.width = (allImgs.length * 100) + '%';
@@ -7918,7 +8066,7 @@ function fillDetailInfo(p, allImgs) {
     .slice(0, 8);
   document.getElementById('pdSimilar').innerHTML = similar.map(x => `
     <div class="pd-sim" data-id="${x.id}" onclick="openDetail(${x.id})">
-      <div class="pd-sim-img">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : prodIcon(x)}</div>
+      <div class="pd-sim-img${cardCut(x)}">${x.image ? `<img src="${cardImg(x)}" alt="" loading="lazy">` : prodIcon(x)}</div>
       <div class="pd-sim-info"><div class="pd-sim-name">${escText(x.name)}</div><div class="pd-sim-price">${formatPrice(x.price)}</div></div>
     </div>`).join('');
   document.getElementById('pdSimilarSection').style.display = similar.length ? '' : 'none';
@@ -8446,18 +8594,24 @@ function renderCart() {
       <div class="empty-sub">Hali hech narsa qo'shmadingiz. Mahsulotlarni ko'ring va savatga qo'shing.</div>
       <button class="empty-btn" onclick="showTab('home')">Xarid qilish</button>
     </div>`;
+    // Bo'sh savatda ham ommabop mahsulotlarni taklif qilamiz
+    const pop = products.filter(p => !isOutOfStock(p)).sort((a, b) => ((b.sold || 0) - (a.sold || 0)) || ((b.discount || 0) - (a.discount || 0))).slice(0, 8);
+    if (pop.length) el.innerHTML += `<div class="cart-recs"><div class="hs-title cart-recs-title">Ommabop mahsulotlar</div><div class="pd-similar">${pop.map(p => miniCard(p)).join('')}</div></div>`;
     return;
   }
   const subtotal = cart.reduce((s,c)=>s+c.price*c.qty,0);
   const itemsHtml = cart.map(c=>{
     const itemTotal = c.price * c.qty;
     const k = itemKey(c);
+    const lp = products.find(x => x.id === c.id);
+    const cut = lp && !c.variant ? cardCut(lp) : '';
+    const src = cut ? cardImg(lp) : c.image;
     return `<div class="cart-item" data-id="${c.id}" data-key="${escText(k)}">
-      <div class="cart-item-img">${c.image?`<img src="${c.image}" alt="">`:c.emoji}</div>
+      <div class="cart-item-img${cut}" onclick="openDetail(${c.id})">${src?`<img src="${src}" alt="">`:escText(c.emoji || '📦')}</div>
       <div class="cart-item-info">
-        <div class="cart-item-brand">${c.brand}</div>
-        <div class="cart-item-name">${c.name}</div>${c.variantName ? `<div class="cart-item-variant">${escText(c.variantName)}</div>` : ''}
-        <div class="cart-item-price">${formatPrice(itemTotal)}</div>
+        <div class="cart-item-brand">${escText(c.brand || '')}</div>
+        <div class="cart-item-name">${escText(c.name)}</div>${c.variantName ? `<div class="cart-item-variant">${escText(c.variantName)}</div>` : ''}
+        <div class="cart-item-price">${formatPrice(itemTotal)}</div>${c.qty > 1 ? `<div class="cart-item-unit">${formatPrice(c.price)} × ${c.qty}</div>` : ''}
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
         <div class="cart-item-del" onclick="removeFromCart('${escText(k)}')"><i class="ti ti-trash"></i></div>
@@ -8470,17 +8624,25 @@ function renderCart() {
     </div>`;
   }).join('');
   const sub = subtotal.toLocaleString('uz');
+  // Chegirmadan tejalgan summa (eski narx ma'lum bo'lsa)
+  const saved = cart.reduce((t, c) => { const p = products.find(x => x.id === c.id); const old = p && !c.variant && p.discount > 0 ? (Number(p.regularPrice) > p.price ? Number(p.regularPrice) : Math.round(p.price / (1 - p.discount / 100))) : 0; return t + (old > c.price ? (old - c.price) * c.qty : 0); }, 0);
+  // Bular ham yoqishi mumkin: savatdagilar kategoriyasidan, savatda yo'q va mavjud mahsulotlar
+  const inCart = new Set(cart.map(c => c.id)), cats = new Set(cart.map(c => (products.find(x => x.id === c.id) || {}).cat));
+  const recs = products.filter(p => !inCart.has(p.id) && !isOutOfStock(p)).sort((a, b) => (cats.has(b.cat) - cats.has(a.cat)) || ((b.sold || 0) - (a.sold || 0))).slice(0, 8);
   el.innerHTML = `
     <div class="cart-items">${itemsHtml}</div>
     <div class="cart-summary">
-      <div class="summary-row"><span>Mahsulotlar (${cart.reduce((s,c)=>s+c.qty,0)})</span><span id="cartSubtotal">${sub} so'm</span></div>
-      <div class="summary-row"><span>Yetkazib berish</span><span style="color:var(--green)">Bepul</span></div>
+      <div class="summary-row"><span>Mahsulotlar (${cart.reduce((s,c)=>s+c.qty,0)})</span><span id="cartSubtotal">${(subtotal + saved).toLocaleString('uz')} so'm</span></div>
+      ${saved > 0 ? `<div class="summary-row"><span>Chegirma</span><span class="sum-save">−${saved.toLocaleString('uz')} so'm</span></div>` : ''}
+      <div class="summary-row"><span>Yetkazib berish <small class="sum-note">BTS</small></span><span style="color:var(--green)">Bepul</span></div>
       <hr class="summary-divider">
       <div class="summary-row summary-total"><span>Jami</span><span style="color:var(--accent)" id="cartTotal">${sub} so'm</span></div>
+      ${saved > 0 ? `<div class="sum-saved-pill">🎉 Siz ${saved.toLocaleString('uz')} so'm tejayapsiz</div>` : ''}
     </div>
     <div style="padding:0 20px 20px">
       <button class="checkout-btn" onclick="goCheckout()"><i class="ti ti-map-pin" style="font-size:18px"></i> Manzil kiritish</button>
-    </div>`;
+    </div>
+    ${recs.length ? `<div class="cart-recs"><div class="hs-title cart-recs-title">Bular ham yoqishi mumkin</div><div class="pd-similar">${recs.map(p => miniCard(p)).join('')}</div></div>` : ''}`;
 }
 
 function goCheckout() {
@@ -8837,6 +8999,13 @@ function openUserProfile() {
   openTgUserDirect(d.userId, d.userUsername, d.phone);
 }
 
+function copyAmount() {
+  navigator.clipboard?.writeText(String(currentUniqueAmount || '')).catch(()=>{});
+  const btn = document.getElementById('copyAmountBtn');
+  btn.classList.add('copy-success');
+  btn.innerHTML = '<i class="ti ti-check" style="font-size:14px"></i> Nusxalandi';
+  setTimeout(()=>{btn.classList.remove('copy-success');btn.innerHTML='<i class="ti ti-copy" style="font-size:14px"></i> Nusxa'},2000);
+}
 function copyCard() {
   navigator.clipboard?.writeText(CARD_NUMBER.replace(/\s/g,'')).catch(()=>{});
   const btn = document.getElementById('copyCardBtn');
@@ -9192,7 +9361,7 @@ function showFavorites() {
     const favProds = products.filter(p=>favorites.has(p.id));
     el.innerHTML = `<div class="products-grid" style="padding:0 0 20px">${favProds.map(p=>`
       <div class="prod-card" onclick="openDetail(${p.id});showTab('detail')">
-        <div class="prod-img">${p.image?`<img src="${p.image}" alt="${escStoredText(p.name)}">`:prodIcon(p)}${p.discount>0?`<span class="prod-badge">-${p.discount}%</span>`:''}</div>
+        <div class="prod-img${cardCut(p)}">${p.image?`<img src="${cardImg(p)}" alt="${escStoredText(p.name)}">`:prodIcon(p)}${p.discount>0?`<span class="prod-badge">-${p.discount}%</span>`:''}</div>
         <div class="prod-info">
           <div class="prod-brand">${escStoredText(p.brand)}</div>
           <div class="prod-name">${escStoredText(p.name)}</div>
@@ -12689,7 +12858,7 @@ async function initFirebaseAndLoad() {
 }
 
 // ===== RUS TILI: mijoz ekranlaridagi matnlar lug'at orqali tarjima qilinadi =====
-const I18N_RU = {"Asosiy": "Главная", "Savat": "Корзина", "Profil": "Профиль", "Barchasi": "Все", "Ilovada nimalar bor": "Что есть в приложении", "Telegram'da yozish": "Написать в Telegram", "Qo'ng'iroq": "Позвонить", "Telefon raqami": "Номер телефона", "Raqam nusxalandi — telefon ilovasiga qo'yib qo'ng'iroq qiling": "Номер скопирован — вставьте его в приложение «Телефон» и позвоните", "AI yordamchi admin": "AI-помощник", "Telegram Mini App do'kon": "Магазин в Telegram", "To'lovni avtomatik tekshirish": "Автопроверка оплаты", "3D ko'rinish": "3D вид", "Xato yoki taklif bormi? Yozing — tezda ko'rib chiqamiz.": "Нашли ошибку или есть идея? Напишите — быстро рассмотрим.", "Full-stack dasturchi · TechStore muallifi": "Full-stack разработчик · автор TechStore", "Jarayonda": "В процессе", "Jarayondagi buyurtma yo'q": "Нет активных заказов", "Barchasini ko'rish": "Показать все", "Audio": "Аудио", "Yangi qo'shilganlar": "Новинки", "Ko'p sotilganlar": "Хиты продаж", "Yaqinda ko'rganlaringiz": "Вы недавно смотрели", "Chegirma tugayapti": "Скидка заканчивается", "Ko'p sotilgan": "Хит продаж", "Do'kon tavsiyasi": "Рекомендуем", "Mahsulotlar": "Товары", "Topilmadi": "Не найдено", "Tavsiya": "Рекомендуем", "📱 Telefonlar": "📱 Телефоны", "Telefonlar": "Телефоны", "Kompyuterlar": "Компьютеры", "Aksessuarlar": "Аксессуары", "Kameralar": "Камеры", "O'yinlar": "Игры", "Dronlar": "Дроны", "PC qismlari": "Комплектующие ПК", "Periferiya": "Периферия", "Mebel": "Мебель", "Planshetlar": "Планшеты", "Soatlar": "Часы", "Telegram foydalanuvchi": "Пользователь Telegram", "3D ko'rinish": "3D вид", "Barmoq bilan aylantiring": "Вращайте пальцем", "💻 Kompyuterlar": "💻 Компьютеры", "🎧 Audio": "🎧 Аудио", "⌨️ Aksessuarlar": "⌨️ Аксессуары", "📷 Kameralar": "📷 Камеры", "🎮 O'yinlar": "🎮 Игры", "🚁 Dronlar": "🚁 Дроны", "📺 Smart TV": "📺 Smart TV", "🆕 Yangi qo'shilganlar": "🆕 Новинки", "🔥 Ko'p sotilganlar": "🔥 Хиты продаж", "👀 Yaqinda ko'rganlaringiz": "👀 Вы недавно смотрели", "⏰ Chegirma tugayapti": "⏰ Скидка заканчивается", "Ko'rish": "Смотреть", "Hali baholanmagan": "Пока без оценок", "Hali baholanmagan — xarid qilib birinchi bo'lib baho bering": "Пока без оценок — купите и оцените первым", "Tekin": "Бесплатная", "yetkazish": "доставка", "Xavfsiz": "Безопасная", "to'lov": "оплата", "Savol": "Задать", "berish": "вопрос", "Do'stlarga ulashish": "Поделиться с друзьями", "Rasm va havola bilan chiroyli xabar": "Красивое сообщение с фото и ссылкой", "Solishtirishga qo'shish": "Добавить к сравнению", "Solishtirish": "Сравнение", "Tavsif": "Описание", "Xususiyatlar": "Характеристики", "O'xshash mahsulotlar": "Похожие товары", "Mijozlar fikri": "Отзывы покупателей", "Ko'proq o'qish": "Читать далее", "Savatga qo'shish": "В корзину", "Savatga o'tish": "Перейти в корзину", "Variantni tanlang": "Выберите вариант", "Omborda bor": "Есть в наличии", "Tugagan": "Нет в наличии", "🔔 Kelganda xabar bering": "🔔 Сообщить о поступлении", "Kelganda xabar bering": "Сообщить о поступлении", "Kelganda xabar beramiz ✓": "Сообщим о поступлении ✓", "Xarid qilgan": "Купил(а)", "Savat bo'sh": "Корзина пуста", "Hali hech narsa qo'shmadingiz. Mahsulotlarni ko'ring va savatga qo'shing.": "Вы ещё ничего не добавили. Посмотрите товары и добавьте в корзину.", "Xarid qilish": "За покупками", "Yetkazib berish": "Доставка", "Bepul": "Бесплатно", "Jami": "Итого", "Manzil kiritish": "Указать адрес", "Yetkazib berish 🚚": "Доставка 🚚", "Manzil ma'lumotlari": "Данные адреса", "Viloyat": "Область", "Tuman": "Район", "BTS topshirish punkti": "Пункт выдачи BTS", "Telefon raqami": "Номер телефона", "Tuman tanlang": "Выберите район", "Avval viloyatni tanlang": "Сначала выберите область", "Avval tumanni tanlang": "Сначала выберите район", "To'lovga o'tish": "Перейти к оплате", "To'lov": "Оплата", "Karta ma'lumotlari": "Данные карты", "Karta raqami": "Номер карты", "Nusxa": "Копировать", "To'lov summasi": "Сумма оплаты", "DIQQAT! AYNAN SHU SUMMANI O'TKAZING": "ВНИМАНИЕ! ПЕРЕВЕДИТЕ ИМЕННО ЭТУ СУММУ", "To'lovingiz avtomatik tasdiqlanishi uchun kartaga aynan yuqoridagi summani o'tkazishingiz kerak.": "Чтобы оплата подтвердилась автоматически, переведите на карту точно указанную сумму.", "To'lovni qildim, buyurtmani tasdiqlash": "Я оплатил(а), подтвердить заказ", "To'lovni tekshirish": "Проверить оплату", "To'lov qabul qilindi!": "Оплата получена!", "Buyurtma qabul qilindi!": "Заказ принят!", "Bot to'lovingizni avtomatik ravishda tekshirmoqda. To'lov tasdiqlangandan so'ng sizga Telegram orqali xabar boradi.": "Бот автоматически проверяет оплату. После подтверждения вы получите сообщение в Telegram.", "Holati": "Статус", "To'lov kutilmoqda (Avto-tekshirish)": "Ожидается оплата (автопроверка)", "Bosh sahifaga qaytish": "На главную", "Buyurtma": "Заказы", "Sevimli": "Избранное", "Do'stlar": "Друзья", "Buyurtmalarim": "Мои заказы", "Sevimlilar": "Избранное", "Admin bilan bog'lanish": "Связаться с админом", "Mahsulot sotmoqchi yoki taklifingiz bormi?": "Хотите продать товар или есть предложение?", "Do'stlarni taklif qilish": "Пригласить друзей", "Shaxsiy havolangizni ulashing": "Поделитесь личной ссылкой", "Bosh ekranga qo'shish": "Добавить на главный экран", "Do'konni ilovadek bir bosishda oching": "Открывайте магазин в одно касание", "To'liq ekran rejimi": "Полноэкранный режим", "Oddiy rejimga qaytish": "Обычный режим", "Dasturchi haqida": "О разработчике", "Til / Язык": "Til / Язык", "Sevimlilar bo'sh": "Избранное пусто", "Yoqtirgan mahsulotlaringizni yurak belgisini bosib sevimlilarga qo'shing.": "Добавляйте понравившиеся товары, нажимая на сердечко.", "Mahsulotlarga o'tish": "К товарам", "Filtr va saralash": "Фильтры и сортировка", "Tozalash": "Сбросить", "Saralash": "Сортировка", "Arzonroq": "Дешевле", "Qimmatroq": "Дороже", "Reyting": "Рейтинг", "Yangilar": "Новинки", "Chegirma": "Скидки", "Narx (mln so'm)": "Цена (млн сум)", "Brend": "Бренд", "Faqat chegirmadagilar": "Только со скидкой", "Chegirmasi bor mahsulotlar": "Товары со скидкой", "Faqat mavjudlari": "Только в наличии", "Tugagan mahsulotlarni yashirish": "Скрыть отсутствующие", "3 mln gacha": "до 3 млн", "3–10 mln": "3–10 млн", "10–20 mln": "10–20 млн", "20 mln+": "20 млн+", "Do'stlaringizni taklif qiling": "Пригласите друзей", "Do'stlaringizga TechStore'ni tavsiya qiling — ular ham original texnikani ishonchli va qulay xarid qilsin.": "Порекомендуйте TechStore друзьям — пусть тоже покупают оригинальную технику надёжно и удобно.", "Nusxa olish": "Копировать", "Ulashish": "Поделиться", "do'stingiz sizning havolangiz orqali qo'shildi": "друзей пришли по вашей ссылке", "Mahsulotni baholang": "Оцените товар", "Baholang": "Оцените", "Rasm qo'shish": "Добавить фото", "Fikrni yuborish": "Отправить отзыв", "Yomon": "Плохо", "O'rtacha emas": "Ниже среднего", "Yaxshi": "Хорошо", "Juda yaxshi": "Очень хорошо", "Ajoyib! 😍": "Отлично! 😍", "Berildi": "Оформлен", "Tasdiqlandi": "Подтверждён", "Yo'lda": "В пути", "Yetdi": "Доставлен", "Jami to'lov": "Итого к оплате", "Sizning bahoingiz": "Ваша оценка", "Tekshirilmoqda": "Проверяется", "Yo'lda 🚚": "В пути 🚚", "Yetib keldi": "Доставлен", "Jami xarid": "Покупки на", "Yetkazildi": "Доставлено", "Qayta xarid": "Купить снова", "Xaridingiz muborak!": "Поздравляем с покупкой!", "Rad etildi": "Отклонён", "BTS cheki": "Чек BTS", "Baholash": "Оценить", "To'lov tekshirilmoqda": "Оплата проверяется", "Jo'natishga tayyorlanmoqda": "Готовится к отправке", "Buyurtmangiz yo'lda": "Ваш заказ в пути", "To'lov tasdiqlanmadi": "Оплата не подтверждена", "BTS orqali jo'natilgach, chek shu yerda ko'rinadi.": "После отправки через BTS здесь появится чек.", "Qo'lingizga tekkach, \"Yetib keldi\" tugmasini bosing.": "Когда получите, нажмите «Доставлен».", "Oldim": "Получил(а)", "Buyurtmangiz yetib keldi!": "Ваш заказ прибыл!", "Buyurtmalar yo'q": "Заказов нет", "Siz hali hech narsa buyurtma bermagansiz.": "Вы ещё ничего не заказывали.", "Yopish": "Закрыть", "Narx": "Цена", "Omborda": "Наличие", "Kategoriya": "Категория", "Qo'shish": "Добавить", "Hali baho yo'q": "Пока без оценки", "Bor": "Есть", "Mahsulot qidirish...": "Поиск товаров...", "Mahsulot sizga yoqdimi? Fikringizni yozing...": "Понравился товар? Напишите отзыв...", "dan": "от", "gacha": "до", "Savatga qo'shildi": "Добавлено в корзину", "Savatdan olib tashlandi": "Удалено из корзины", "Rang yoki xotira hajmini tanlang": "Выберите цвет или объём памяти", "Bu mahsulot hozircha tugagan": "Этого товара пока нет в наличии", "Bu variant hozircha tugagan": "Этого варианта пока нет", "Smart TV": "Smart TV", "Kelishi bilan Telegram orqali xabar beramiz": "Сообщим в Telegram, когда поступит", "Bu imkoniyat Telegram ichida ishlaydi": "Эта функция работает внутри Telegram", "Yaxshi! Omborga kelishi bilan xabar beramiz": "Хорошо! Сообщим, как только поступит", "Ulashildi! Rahmat 💜": "Отправлено! Спасибо 💜", "Sevimlilardan olib tashlandi": "Удалено из избранного", "Sevimlilarga qo'shildi": "Добавлено в избранное", "Tumanni tanlang": "Выберите район", "BTS topshirish punktini tanlang": "Выберите пункт выдачи BTS", "Telefon raqamini kiriting": "Введите номер телефона", "Telefon raqamini to'liq kiriting (+998 (90) 123-45-67)": "Введите номер полностью (+998 (90) 123-45-67)", "Buyurtma tayyorlanmoqda...": "Готовим заказ...", "Buyurtmani yaratib bo'lmadi": "Не удалось создать заказ", "Internet uzildi — ulanish tiklangach davom etasiz": "Нет интернета — продолжите, когда связь восстановится", "Internet tiklandi": "Интернет восстановлен", "Internet aloqasi yo'q yoki zaif. Tekshirib, qayta urinib ko'ring": "Нет интернета или слабая связь. Проверьте и попробуйте снова", "Nusxalandi": "Скопировано", "Bu mahsulotlar hozircha mavjud emas": "Этих товаров пока нет в наличии", "Xaridingiz muborak! 🎉": "Поздравляем с покупкой! 🎉", "Rasmni o'qib bo'lmadi": "Не удалось прочитать фото", "Avval yulduzcha bilan baholang": "Сначала поставьте оценку звёздами", "Rahmat! Fikringiz qabul qilindi 💜": "Спасибо! Отзыв принят 💜", "To'lov avtomatik tasdiqlandi! ✅": "Оплата подтверждена автоматически! ✅", "To'lov rad etildi ❌": "Оплата отклонена ❌", "Solishtirishdan olindi": "Убрано из сравнения", "Ko'pi bilan 3 ta mahsulotni solishtirish mumkin": "Можно сравнить не больше 3 товаров", "Havola nusxalandi": "Ссылка скопирована", "Yuborildi! Rahmat 💜": "Отправлено! Спасибо 💜", "Story bu qurilmada ishlamaydi": "Истории не работают на этом устройстве", "Bosh ekranga qo'shildi 🎉": "Добавлено на главный экран 🎉", "Tekshirilmoqda...": "Проверяем...", "Tekshirib bo'lmadi": "Не удалось проверить", "To'lov hali tushmadi.": "Оплата ещё не поступила.", "Pul o'tkazgan bo'lsangiz, bank xabari kelishi uchun 1–2 daqiqa kuting va qayta tekshiring.": "Если вы уже перевели деньги, подождите 1–2 минуты, пока придёт сообщение банка, и проверьте снова.", "Pul o'tkazgan bo'lsangiz, bank xabari kelishi uchun 1–2 daqiqa kuting va qayta tekshiring. Bu do'konda to'lov admin tomonidan tekshiriladi — tasdiqlangach Telegram'da xabar keladi.": "Если вы уже перевели деньги, подождите 1–2 минуты и проверьте снова. В этом магазине оплату проверяет админ — после подтверждения придёт сообщение в Telegram.", "Buyurtma bekor qilingan.": "Заказ отменён.", "Buyurtma rad etilgan.": "Заказ отклонён.", "Savolingiz bo'lsa, admin bilan bog'laning.": "Если есть вопросы, свяжитесь с админом.", "Bekor qilindi": "Отменён", "Bekor qilish": "Отменить", "Buyurtma hali yetib kelmagan — filialga kelgach \"Oldim\" tugmasi faollashadi": "Заказ ещё не прибыл — кнопка «Получил(а)» станет активной, когда он придёт в пункт выдачи", "Filialga yetib keldi": "Прибыл в пункт выдачи", "Qabul qilindi": "Принят", "Topshirishga tayyor": "Готов к выдаче", "Topshirildi": "Выдан", "Buyurtma raqami": "Номер заказа", "Manzil": "Адрес", "To'lanishi kerak": "К оплате", "Do'kon ochish": "Открыть магазин", "Mening do'konim": "Мой магазин", "Hozircha mahsulot yo'q": "Пока нет товаров", "Fikr o'chirildi": "Отзыв удалён", "Sifat, ishonch, texnologiya": "Качество, доверие, технологии"};
+const I18N_RU = {"Asosiy": "Главная", "Savat": "Корзина", "Profil": "Профиль", "Barchasi": "Все", "Ilovada nimalar bor": "Что есть в приложении", "Telegram'da yozish": "Написать в Telegram", "Qo'ng'iroq": "Позвонить", "Telefon raqami": "Номер телефона", "Raqam nusxalandi — telefon ilovasiga qo'yib qo'ng'iroq qiling": "Номер скопирован — вставьте его в приложение «Телефон» и позвоните", "AI yordamchi admin": "AI-помощник", "Telegram Mini App do'kon": "Магазин в Telegram", "To'lovni avtomatik tekshirish": "Автопроверка оплаты", "3D ko'rinish": "3D вид", "Xato yoki taklif bormi? Yozing — tezda ko'rib chiqamiz.": "Нашли ошибку или есть идея? Напишите — быстро рассмотрим.", "Full-stack dasturchi · TechStore muallifi": "Full-stack разработчик · автор TechStore", "Jarayonda": "В процессе", "Jarayondagi buyurtma yo'q": "Нет активных заказов", "Barchasini ko'rish": "Показать все", "Audio": "Аудио", "Yangi qo'shilganlar": "Новинки", "Ko'p sotilganlar": "Хиты продаж", "Yaqinda ko'rganlaringiz": "Вы недавно смотрели", "Chegirma tugayapti": "Скидка заканчивается", "Ko'p sotilgan": "Хит продаж", "Do'kon tavsiyasi": "Рекомендуем", "Mahsulotlar": "Товары", "Topilmadi": "Не найдено", "Tavsiya": "Рекомендуем", "📱 Telefonlar": "📱 Телефоны", "Telefonlar": "Телефоны", "Kompyuterlar": "Компьютеры", "Aksessuarlar": "Аксессуары", "Kameralar": "Камеры", "O'yinlar": "Игры", "Dronlar": "Дроны", "PC qismlari": "Комплектующие ПК", "Periferiya": "Периферия", "Mebel": "Мебель", "Planshetlar": "Планшеты", "Soatlar": "Часы", "Telegram foydalanuvchi": "Пользователь Telegram", "3D ko'rinish": "3D вид", "Barmoq bilan aylantiring": "Вращайте пальцем", "💻 Kompyuterlar": "💻 Компьютеры", "🎧 Audio": "🎧 Аудио", "⌨️ Aksessuarlar": "⌨️ Аксессуары", "📷 Kameralar": "📷 Камеры", "🎮 O'yinlar": "🎮 Игры", "🚁 Dronlar": "🚁 Дроны", "📺 Smart TV": "📺 Smart TV", "🆕 Yangi qo'shilganlar": "🆕 Новинки", "🔥 Ko'p sotilganlar": "🔥 Хиты продаж", "👀 Yaqinda ko'rganlaringiz": "👀 Вы недавно смотрели", "⏰ Chegirma tugayapti": "⏰ Скидка заканчивается", "Ko'rish": "Смотреть", "Hali baholanmagan": "Пока без оценок", "Hali baholanmagan — xarid qilib birinchi bo'lib baho bering": "Пока без оценок — купите и оцените первым", "Tekin": "Бесплатная", "yetkazish": "доставка", "Xavfsiz": "Безопасная", "to'lov": "оплата", "Savol": "Задать", "berish": "вопрос", "Do'stlarga ulashish": "Поделиться с друзьями", "Rasm va havola bilan chiroyli xabar": "Красивое сообщение с фото и ссылкой", "Solishtirishga qo'shish": "Добавить к сравнению", "Solishtirish": "Сравнение", "Tavsif": "Описание", "Xususiyatlar": "Характеристики", "O'xshash mahsulotlar": "Похожие товары", "Mijozlar fikri": "Отзывы покупателей", "Ko'proq o'qish": "Читать далее", "Savatga qo'shish": "В корзину", "Savatga o'tish": "Перейти в корзину", "Variantni tanlang": "Выберите вариант", "Omborda bor": "Есть в наличии", "Tugagan": "Нет в наличии", "🔔 Kelganda xabar bering": "🔔 Сообщить о поступлении", "Kelganda xabar bering": "Сообщить о поступлении", "Kelganda xabar beramiz ✓": "Сообщим о поступлении ✓", "Xarid qilgan": "Купил(а)", "Savat bo'sh": "Корзина пуста", "Hali hech narsa qo'shmadingiz. Mahsulotlarni ko'ring va savatga qo'shing.": "Вы ещё ничего не добавили. Посмотрите товары и добавьте в корзину.", "Xarid qilish": "За покупками", "Yetkazib berish": "Доставка", "Bepul": "Бесплатно", "Jami": "Итого", "Manzil kiritish": "Указать адрес", "Yetkazib berish 🚚": "Доставка 🚚", "Manzil ma'lumotlari": "Данные адреса", "Viloyat": "Область", "Tuman": "Район", "BTS topshirish punkti": "Пункт выдачи BTS", "Telefon raqami": "Номер телефона", "Tuman tanlang": "Выберите район", "Avval viloyatni tanlang": "Сначала выберите область", "Avval tumanni tanlang": "Сначала выберите район", "To'lovga o'tish": "Перейти к оплате", "To'lov": "Оплата", "Karta ma'lumotlari": "Данные карты", "Karta raqami": "Номер карты", "Nusxa": "Копировать", "To'lov summasi": "Сумма оплаты", "DIQQAT! AYNAN SHU SUMMANI O'TKAZING": "ВНИМАНИЕ! ПЕРЕВЕДИТЕ ИМЕННО ЭТУ СУММУ", "To'lovingiz avtomatik tasdiqlanishi uchun kartaga aynan yuqoridagi summani o'tkazishingiz kerak.": "Чтобы оплата подтвердилась автоматически, переведите на карту точно указанную сумму.", "To'lovni qildim, buyurtmani tasdiqlash": "Я оплатил(а), подтвердить заказ", "To'lovni tekshirish": "Проверить оплату", "To'lov qabul qilindi!": "Оплата получена!", "Buyurtma qabul qilindi!": "Заказ принят!", "Bot to'lovingizni avtomatik ravishda tekshirmoqda. To'lov tasdiqlangandan so'ng sizga Telegram orqali xabar boradi.": "Бот автоматически проверяет оплату. После подтверждения вы получите сообщение в Telegram.", "Holati": "Статус", "To'lov kutilmoqda (Avto-tekshirish)": "Ожидается оплата (автопроверка)", "Bosh sahifaga qaytish": "На главную", "Buyurtma": "Заказы", "Sevimli": "Избранное", "Do'stlar": "Друзья", "Buyurtmalarim": "Мои заказы", "Sevimlilar": "Избранное", "Admin bilan bog'lanish": "Связаться с админом", "Mahsulot sotmoqchi yoki taklifingiz bormi?": "Хотите продать товар или есть предложение?", "Do'stlarni taklif qilish": "Пригласить друзей", "Shaxsiy havolangizni ulashing": "Поделитесь личной ссылкой", "Bosh ekranga qo'shish": "Добавить на главный экран", "Do'konni ilovadek bir bosishda oching": "Открывайте магазин в одно касание", "To'liq ekran rejimi": "Полноэкранный режим", "Oddiy rejimga qaytish": "Обычный режим", "Dasturchi haqida": "О разработчике", "Til / Язык": "Til / Язык", "Sevimlilar bo'sh": "Избранное пусто", "Yoqtirgan mahsulotlaringizni yurak belgisini bosib sevimlilarga qo'shing.": "Добавляйте понравившиеся товары, нажимая на сердечко.", "Mahsulotlarga o'tish": "К товарам", "Filtr va saralash": "Фильтры и сортировка", "Tozalash": "Сбросить", "Saralash": "Сортировка", "Arzonroq": "Дешевле", "Qimmatroq": "Дороже", "Reyting": "Рейтинг", "Yangilar": "Новинки", "Chegirma": "Скидки", "Narx (mln so'm)": "Цена (млн сум)", "Brend": "Бренд", "Faqat chegirmadagilar": "Только со скидкой", "Chegirmasi bor mahsulotlar": "Товары со скидкой", "Faqat mavjudlari": "Только в наличии", "Tugagan mahsulotlarni yashirish": "Скрыть отсутствующие", "3 mln gacha": "до 3 млн", "3–10 mln": "3–10 млн", "10–20 mln": "10–20 млн", "20 mln+": "20 млн+", "Do'stlaringizni taklif qiling": "Пригласите друзей", "Do'stlaringizga TechStore'ni tavsiya qiling — ular ham original texnikani ishonchli va qulay xarid qilsin.": "Порекомендуйте TechStore друзьям — пусть тоже покупают оригинальную технику надёжно и удобно.", "Nusxa olish": "Копировать", "Ulashish": "Поделиться", "do'stingiz sizning havolangiz orqali qo'shildi": "друзей пришли по вашей ссылке", "Mahsulotni baholang": "Оцените товар", "Baholang": "Оцените", "Rasm qo'shish": "Добавить фото", "Fikrni yuborish": "Отправить отзыв", "Yomon": "Плохо", "O'rtacha emas": "Ниже среднего", "Yaxshi": "Хорошо", "Juda yaxshi": "Очень хорошо", "Ajoyib! 😍": "Отлично! 😍", "Berildi": "Оформлен", "Tasdiqlandi": "Подтверждён", "Yo'lda": "В пути", "Yetdi": "Доставлен", "Jami to'lov": "Итого к оплате", "Sizning bahoingiz": "Ваша оценка", "Tekshirilmoqda": "Проверяется", "Yo'lda 🚚": "В пути 🚚", "Yetib keldi": "Доставлен", "Jami xarid": "Покупки на", "Yetkazildi": "Доставлено", "Qayta xarid": "Купить снова", "Xaridingiz muborak!": "Поздравляем с покупкой!", "Rad etildi": "Отклонён", "BTS cheki": "Чек BTS", "Baholash": "Оценить", "To'lov tekshirilmoqda": "Оплата проверяется", "Jo'natishga tayyorlanmoqda": "Готовится к отправке", "Buyurtmangiz yo'lda": "Ваш заказ в пути", "To'lov tasdiqlanmadi": "Оплата не подтверждена", "BTS orqali jo'natilgach, chek shu yerda ko'rinadi.": "После отправки через BTS здесь появится чек.", "Qo'lingizga tekkach, \"Yetib keldi\" tugmasini bosing.": "Когда получите, нажмите «Доставлен».", "Oldim": "Получил(а)", "Buyurtmangiz yetib keldi!": "Ваш заказ прибыл!", "Buyurtmalar yo'q": "Заказов нет", "Siz hali hech narsa buyurtma bermagansiz.": "Вы ещё ничего не заказывали.", "Yopish": "Закрыть", "Narx": "Цена", "Omborda": "Наличие", "Kategoriya": "Категория", "Qo'shish": "Добавить", "Hali baho yo'q": "Пока без оценки", "Bor": "Есть", "Mahsulot qidirish...": "Поиск товаров...", "Mahsulot sizga yoqdimi? Fikringizni yozing...": "Понравился товар? Напишите отзыв...", "dan": "от", "gacha": "до", "Savatga qo'shildi": "Добавлено в корзину", "Savatdan olib tashlandi": "Удалено из корзины", "Rang yoki xotira hajmini tanlang": "Выберите цвет или объём памяти", "Bu mahsulot hozircha tugagan": "Этого товара пока нет в наличии", "Bu variant hozircha tugagan": "Этого варианта пока нет", "Smart TV": "Smart TV", "Kelishi bilan Telegram orqali xabar beramiz": "Сообщим в Telegram, когда поступит", "Bu imkoniyat Telegram ichida ishlaydi": "Эта функция работает внутри Telegram", "Yaxshi! Omborga kelishi bilan xabar beramiz": "Хорошо! Сообщим, как только поступит", "Ulashildi! Rahmat 💜": "Отправлено! Спасибо 💜", "Sevimlilardan olib tashlandi": "Удалено из избранного", "Sevimlilarga qo'shildi": "Добавлено в избранное", "Tumanni tanlang": "Выберите район", "BTS topshirish punktini tanlang": "Выберите пункт выдачи BTS", "Telefon raqamini kiriting": "Введите номер телефона", "Telefon raqamini to'liq kiriting (+998 (90) 123-45-67)": "Введите номер полностью (+998 (90) 123-45-67)", "Buyurtma tayyorlanmoqda...": "Готовим заказ...", "Buyurtmani yaratib bo'lmadi": "Не удалось создать заказ", "Internet uzildi — ulanish tiklangach davom etasiz": "Нет интернета — продолжите, когда связь восстановится", "Internet tiklandi": "Интернет восстановлен", "Internet aloqasi yo'q yoki zaif. Tekshirib, qayta urinib ko'ring": "Нет интернета или слабая связь. Проверьте и попробуйте снова", "Nusxalandi": "Скопировано", "Bu mahsulotlar hozircha mavjud emas": "Этих товаров пока нет в наличии", "Xaridingiz muborak! 🎉": "Поздравляем с покупкой! 🎉", "Rasmni o'qib bo'lmadi": "Не удалось прочитать фото", "Avval yulduzcha bilan baholang": "Сначала поставьте оценку звёздами", "Rahmat! Fikringiz qabul qilindi 💜": "Спасибо! Отзыв принят 💜", "To'lov avtomatik tasdiqlandi! ✅": "Оплата подтверждена автоматически! ✅", "To'lov rad etildi ❌": "Оплата отклонена ❌", "Solishtirishdan olindi": "Убрано из сравнения", "Ko'pi bilan 3 ta mahsulotni solishtirish mumkin": "Можно сравнить не больше 3 товаров", "Havola nusxalandi": "Ссылка скопирована", "Yuborildi! Rahmat 💜": "Отправлено! Спасибо 💜", "Story bu qurilmada ishlamaydi": "Истории не работают на этом устройстве", "Bosh ekranga qo'shildi 🎉": "Добавлено на главный экран 🎉", "Tekshirilmoqda...": "Проверяем...", "Tekshirib bo'lmadi": "Не удалось проверить", "To'lov hali tushmadi.": "Оплата ещё не поступила.", "Pul o'tkazgan bo'lsangiz, bank xabari kelishi uchun 1–2 daqiqa kuting va qayta tekshiring.": "Если вы уже перевели деньги, подождите 1–2 минуты, пока придёт сообщение банка, и проверьте снова.", "Pul o'tkazgan bo'lsangiz, bank xabari kelishi uchun 1–2 daqiqa kuting va qayta tekshiring. Bu do'konda to'lov admin tomonidan tekshiriladi — tasdiqlangach Telegram'da xabar keladi.": "Если вы уже перевели деньги, подождите 1–2 минуты и проверьте снова. В этом магазине оплату проверяет админ — после подтверждения придёт сообщение в Telegram.", "Buyurtma bekor qilingan.": "Заказ отменён.", "Buyurtma rad etilgan.": "Заказ отклонён.", "Savolingiz bo'lsa, admin bilan bog'laning.": "Если есть вопросы, свяжитесь с админом.", "Bekor qilindi": "Отменён", "Bekor qilish": "Отменить", "Buyurtma hali yetib kelmagan — filialga kelgach \"Oldim\" tugmasi faollashadi": "Заказ ещё не прибыл — кнопка «Получил(а)» станет активной, когда он придёт в пункт выдачи", "Filialga yetib keldi": "Прибыл в пункт выдачи", "Qabul qilindi": "Принят", "Topshirishga tayyor": "Готов к выдаче", "Topshirildi": "Выдан", "Buyurtma raqami": "Номер заказа", "Manzil": "Адрес", "To'lanishi kerak": "К оплате", "Do'kon ochish": "Открыть магазин", "Mening do'konim": "Мой магазин", "Hozircha mahsulot yo'q": "Пока нет товаров", "Fikr o'chirildi": "Отзыв удалён", "Sifat, ishonch, texnologiya": "Качество, доверие, технологии", "Ommabop mahsulotlar": "Популярные товары", "Bular ham yoqishi mumkin": "Вам может понравиться", "Chegirma": "Скидка", "Xaridlarim": "Мои покупки", "Aloqa va takliflar": "Связь и предложения", "Sozlamalar": "Настройки", "Karta raqamini nusxalang": "Скопируйте номер карты", "Aynan shu summani o'tkazing": "Переведите именно эту сумму", "Summa so'migacha aynan shunday bo'lsin — shunda to'lovingizni bot o'zi taniydi. Yaxlitlab yuborilsa, avtomatik tasdiqlanmaydi.": "Сумма должна совпадать до сума — так бот сам распознает ваш платёж. Если округлить, автоматического подтверждения не будет.", "Pul o'tkazgach, tekshiring": "После перевода — проверьте", "Pastdagi": "Нажмите", "\"To'lovni tekshirish\"": "«Проверить оплату»", "tugmasini bosing. To'lov tushgach, buyurtmangiz o'zi tasdiqlanadi.": "ниже. Когда оплата поступит, заказ подтвердится автоматически."};
 const I18N_RU_PATTERNS = [[/^Buyurtmadan (\d+) kunda qo'lingizga yetdi$/, "Доставлено за $1 дн. после заказа"],[/^Yetkazib berildi · (.+)$/, "Доставлено · $1"],[/^-(\d+)% chegirma$/, "-$1% скидка"],[/^(\d+) ta qoldi$/, "осталось $1 шт"],[/^🔥 -(\d+)% chegirma$/, "🔥 -$1% скидка"],[/^🔥 (\d+) ta qoldi$/, "🔥 осталось $1 шт"],[/^(\d+) ta sharh$/, "отзывов: $1"],[/^Mahsulotlar \((\d+)\)$/, "Товары ($1)"],[/^(\d+) ta mahsulotni ko'rsatish$/, "Показать $1 товаров"],[/^Buyurtma (#\d+)$/, "Заказ $1"],[/^Omborda faqat (\d+) ta bor$/, "В наличии только $1 шт"],[/^Shoshiling! Faqat (\d+) ta qoldi$/, "Спешите! Осталось $1 шт"],[/^(\d+) dona · (.+)$/, "$1 шт · $2"],[/^Chegirma tugashiga:$/, "До конца скидки:"],[/^Tekshirildi: (.+)$/, "Проверено: $1"],[/^Sabab: (.+)$/, "Причина: $1"]];
 let uiLang = (() => { try { return localStorage.getItem('ts_lang') || 'uz'; } catch (e) { return 'uz'; } })();
 const I18N_SKIP = '#admin, #adminLock, #addModal, #editModal, #chekModal, #confirmModal, script, style, .prod-name, .prod-brand, .pd-sim-name, .detail-name, .cart-item-name, .oc-item-name, .pd-rev-text, .pd-desc';
@@ -13360,7 +13529,7 @@ function pushRecent(id) {
 function miniCard(p, extra = '') {
   const out = isOutOfStock(p);
   return `<div class="pd-sim hs-card${out ? ' is-out' : ''}" data-id="${p.id}" onclick="openDetail(${p.id})">
-    <div class="pd-sim-img">${p.image ? `<img src="${p.image}" alt="" loading="lazy">` : prodIcon(p)}${p.discount > 0 ? `<span class="hs-disc">-${p.discount}%</span>` : ''}${extra}</div>
+    <div class="pd-sim-img${cardCut(p)}">${p.image ? `<img src="${cardImg(p)}" alt="" loading="lazy">` : prodIcon(p)}${p.discount > 0 ? `<span class="hs-disc">-${p.discount}%</span>` : ''}${extra}</div>
     <div class="pd-sim-info"><div class="pd-sim-name">${escText(p.name)}</div>
       <div class="pd-sim-row"><div class="pd-sim-price">${String(Math.round(p.price)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0')} <small>so'm</small></div>${out ? '' : `<button class="add-btn hs-add" aria-label="Savatga qo'shish" onclick="addToCartById(event,${p.id},this)"><i class="ti ti-shopping-cart-plus"></i></button>`}</div></div>
   </div>`;

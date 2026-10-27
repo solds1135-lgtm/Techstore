@@ -636,8 +636,6 @@ html[data-theme="warm"] .tab-btn.active, html[data-theme="warm"] .tab-btn.active
 :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"], [data-theme="ice"]) :is(.card-number, .card-owner, .visa-logo) { color: #fff !important; }
 :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"], [data-theme="ice"]) .card-bank { color: rgba(255, 255, 255, 0.65); }
 /* "Aynan shu summani o'tkazing" bloki: och pushti fon, aniq qizil matn */
-:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"], [data-theme="ice"]) #uniqueAmountBox { background: #FFF1F0 !important; border-color: rgba(200, 40, 40, 0.45) !important; box-shadow: none !important; animation: none !important; }
-:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"], [data-theme="ice"]) #uniqueAmountVal { color: #C62828 !important; }
 :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"], [data-theme="ice"]) .pay-check-msg { background: #FFF6DE; border-color: rgba(176, 120, 0, 0.35); }
 
 /* Profil menyusi: oddiy oq kartochka, nozik chegara */
@@ -765,3 +763,12 @@ html[data-theme="ice"] .slide-cta { border: 0; border-radius: 14px; box-shadow: 
 .th-lens { display: none; }
 /* Muzli ko'k: kartochkalar — suyuq shisha chekkasi (yuqorida yorug' chiziq) */
 html[data-theme="ice"] :is(.prod-card, .pd-sim) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 12px 28px -12px rgba(15, 20, 35, 0.35) !important; }
+
+/* Orqaga tugmasi: och dizaynlarda strelka ko'rinsin */
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"], [data-theme="ice"]) .back-btn, :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"], [data-theme="ice"]) .back-btn i { color: var(--text) !important; }
+/* Logotip belgisi: och dizaynlarda ham nom yonida dizayn rangidagi kichik "sumka" belgisi (Muzli ko'k o'zinikini ishlatadi) */
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .home-header .logo { display: inline-flex; align-items: center; gap: 11px; position: relative; }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .home-header .logo::before { content: ''; flex: 0 0 42px; width: 42px; height: 42px; border-radius: 14px; background: var(--grad); box-shadow: 0 8px 18px -8px rgb(var(--ac-rgb) / 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+:is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .home-header .logo::after { content: ''; position: absolute; left: 10px; top: 50%; width: 22px; height: 22px; margin-top: -11px; background: #fff; -webkit-mask: url("icons/t/line/bag.svg") center / contain no-repeat; mask: url("icons/t/line/bag.svg") center / contain no-repeat; pointer-events: none; }
+[data-theme="minimal"] .home-header .logo::before { border-radius: 12px; box-shadow: none; }
+[data-theme="minimal"] .home-header .wm { letter-spacing: 0.16em; font-size: 0.86em; white-space: nowrap; }
