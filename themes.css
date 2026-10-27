@@ -710,8 +710,8 @@ html[data-theme="ice"] #home :is(.section-title, .hs-title) { display: inline-fl
 html[data-theme="ice"] #home .see-all { color: #fff !important; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
 html[data-theme="ice"] .see-all { color: var(--accent); font-weight: 700; }
 /* Mahsulot kartochkalari: oq, yumaloq, havoda */
-html[data-theme="ice"] .prod-card { background: #fff !important; border: 0; border-radius: 20px; padding: 7px; overflow: hidden; box-shadow: var(--float) !important; }
-html[data-theme="ice"] .prod-card .prod-img { border-radius: 14px; background: #F2F6FC; }
+html[data-theme="ice"] .prod-card { background: rgba(255, 255, 255, 0.74) !important; backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 20px; padding: 7px; overflow: hidden; box-shadow: var(--float) !important; }
+html[data-theme="ice"] .prod-card .prod-img { border-radius: 14px; background: rgba(242, 246, 252, 0.6); }
 html[data-theme="ice"] .prod-card .prod-info { padding: 9px 5px 4px; background: transparent; }
 html[data-theme="ice"] .prod-name { font-weight: 700; }
 html[data-theme="ice"] :is(.prod-price, .pd-sim-price) { color: var(--accent) !important; -webkit-text-fill-color: var(--accent) !important; }
@@ -719,8 +719,9 @@ html[data-theme="ice"] .add-btn:not(.added) { background: #E8F0FE !important; bo
 html[data-theme="ice"] .add-btn:not(.added) i, html[data-theme="ice"] .add-btn:not(.added) svg { color: var(--accent) !important; stroke: var(--accent); }
 html[data-theme="ice"] .prod-badge { background: var(--red); border: 0; border-radius: 999px; box-shadow: none; }
 html[data-theme="ice"] .fav-btn-card { background: rgba(255, 255, 255, 0.92); border: 0; color: var(--text); box-shadow: 0 4px 10px -4px rgba(15, 27, 61, 0.25) !important; }
-html[data-theme="ice"] .pd-sim { background: #fff; border: 0; border-radius: 18px; box-shadow: var(--float) !important; }
-html[data-theme="ice"] .pd-sim-img { background: #F2F6FC; }
+html[data-theme="ice"] .pd-sim { background: rgba(255, 255, 255, 0.74); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 18px; box-shadow: var(--float) !important; }
+html[data-theme="ice"] .pd-sim-img { background: rgba(242, 246, 252, 0.6); }
+html[data-theme="ice"] .pd-sim-info { background: transparent; border-top: 0; }
 html[data-theme="ice"] .pd-similar { padding-top: 6px; padding-bottom: 22px; }
 /* Bosiladigan tugmalar: ko'k gradient, havoda */
 html[data-theme="ice"] :is(.checkout-btn, .addr-next-btn, .send-pay-btn, .detail-add-btn, .home-btn, .settings-save-btn, .empty-btn, .ot-btn-main, .btn-purple) { background: var(--grad) !important; color: #fff; border: 0; border-radius: 16px !important; box-shadow: var(--float-btn) !important; }
@@ -728,7 +729,7 @@ html[data-theme="ice"] :is(.profile-menu-item, .cart-item, .empty-state, .pay-ca
 html[data-theme="ice"] .card-visual { background: linear-gradient(135deg, #2563EB 0%, #1E3A8A 100%); }
 /* Pastki menyu: ekrandan ajralib suzib turgan oq kapsula (telefonda) */
 @media (max-width: 1023px) {
-  html[data-theme="ice"] .tab-nav { left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: none; width: auto; max-width: 402px; margin: 0 auto; border: 0; border-radius: 26px; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); padding: 8px 6px 9px; box-shadow: 0 1px 2px rgba(15, 27, 61, 0.06), 0 18px 40px -14px rgba(30, 64, 150, 0.40) !important; }
+  html[data-theme="ice"] .tab-nav { left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: none; width: auto; max-width: 402px; margin: 0 auto; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 26px; background: rgba(255, 255, 255, 0.76); backdrop-filter: blur(26px) saturate(1.3); -webkit-backdrop-filter: blur(26px) saturate(1.3); padding: 8px 6px 9px; box-shadow: 0 1px 2px rgba(15, 27, 61, 0.06), 0 18px 40px -14px rgba(30, 64, 150, 0.40) !important; }
   html[data-theme="ice"] .tab-btn { color: var(--text3); font-weight: 600; }
   html[data-theme="ice"] .tab-btn.active, html[data-theme="ice"] .tab-btn.active i { color: var(--accent); }
   html[data-theme="ice"] .tab-btn::after { display: none; }
