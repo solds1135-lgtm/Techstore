@@ -1152,6 +1152,43 @@ function isPublicStatic(rawPath) {
 
 // Platformadagi do'konda sahifaga do'kon ma'lumoti (nomi, tarifi, intro) qo'shib beriladi — sahifa ochilishi bilan
 // to'g'ri nom va imkoniyatlar ko'rinadi (TechStore nomi bir lahza ham chiqmaydi)
+
+// ===== Qo'llanma video ovozi (Gemini TTS) =====
+const TTS_PAY_SCRIPT = [
+  "Assalomu alaykum! Bu videoda buyurtma uchun to'lovni qanday qilishni bosqichma-bosqich ko'rsatamiz.",
+  "Avval yoqqan mahsulotni oching va «Savatga qo'shish» tugmasini bosing.",
+  "Savatga o'ting va «Manzil kiritish» tugmasini bosing.",
+  "Viloyat, tuman va BTS topshirish punktini tanlang, so'ng telefon raqamingizni yozing.",
+  "Hammasi to'g'ri bo'lsa, «To'lovga o'tish» tugmasini bosing.",
+  "Birinchi qadam: karta raqamini nusxalang.",
+  "Ikkinchi qadam: bank ilovangizda aynan ko'rsatilgan summani o'tkazing. Summani yaxlitlamang — shunda to'lovingiz avtomatik aniqlanadi.",
+  "Uchinchi qadam: pulni o'tkazgach, «To'lovni tekshirish» tugmasini bosing.",
+  "To'lov tushishi bilan buyurtmangiz avtomatik tasdiqlanadi va Telegram'ga xabar keladi.",
+  "Buyurtma holatini Profil bo'limidagi «Buyurtmalarim»dan kuzatib borasiz. Xaridingiz uchun rahmat!",
+];
+async function geminiTts(key, text, voice) {
+  const model = process.env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts';
+  const prompt = `Read this Uzbek (Latin script) text aloud in fluent, natural Uzbek pronunciation, with a warm, friendly and clear tone, at a calm moderate pace, like a professional app tutorial narrator:\n${text}`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } }),
+    });
+    const d = await res.json().catch(() => ({}));
+    const b64 = d?.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+    if (res.ok && b64) return Buffer.from(b64, 'base64');
+    if (attempt === 2 || (res.status !== 429 && res.status < 500)) throw new Error(d?.error?.message || `TTS ${res.status}`);
+    await new Promise(r => setTimeout(r, 4000 * (attempt + 1)));
+  }
+}
+function pcmToWav(pcm, rate) {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
+  h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+
 let indexTpl = null;
 app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
@@ -4416,6 +4453,34 @@ function initializeTelegramBot() {
       const r = await buildStickerSet().catch(e => ({ error: e.message }));
       if (r.error) return bot.sendMessage(msg.chat.id, `❌ ${r.error}`).catch(() => {});
       bot.sendMessage(msg.chat.id, `✅ ${SHOP_NAME} stikerlari tayyor (${r.count} ta):\n${r.link}`).catch(() => {});
+    });
+
+    // /ovoz — qo'llanma video uchun o'zbekcha ovoz (Gemini TTS): har bir jumla alohida o'qiladi, oralarida pauza bilan
+    // bitta WAV qilib adminga yuboriladi; izohda har bir jumlaning boshlanish/tugash vaqti (videoni moslash uchun).
+    // "/ovoz matn" — faqat shu matnni namunaga o'qiydi. "/ovoz erkak" — erkak ovozi bilan.
+    bot.onText(/^\/ovoz\b\s*([\s\S]*)$/, async (msg, m) => {
+      if (!ADMIN_IDS.includes(String(msg.from?.id || ''))) return;
+      const key = process.env.GEMINI_API_KEY;
+      if (!key) return bot.sendMessage(msg.chat.id, '❌ GEMINI_API_KEY sozlanmagan').catch(() => {});
+      let arg = String(m[1] || '').trim();
+      const male = /^erkak\b/i.test(arg); if (male) arg = arg.replace(/^erkak\b\s*/i, '');
+      const voice = male ? 'Charon' : 'Kore';
+      const lines = arg ? [arg] : TTS_PAY_SCRIPT;
+      bot.sendMessage(msg.chat.id, `🎙 Ovoz tayyorlanmoqda (${lines.length} jumla, ${male ? 'erkak' : 'ayol'} ovozi)…`).catch(() => {});
+      try {
+        const RATE = 24000, gap = Buffer.alloc(Math.round(RATE * 0.9) * 2), parts = [], marks = [];
+        let t = 0;
+        for (const line of lines) {
+          const pcm = await geminiTts(key, line, voice);
+          const dur = pcm.length / 2 / RATE;
+          marks.push([+t.toFixed(2), +(t + dur).toFixed(2)]);
+          parts.push(pcm, gap); t += dur + 0.9;
+        }
+        const wav = pcmToWav(Buffer.concat(parts), RATE);
+        await bot.sendDocument(msg.chat.id, wav, { caption: `🎙 ${voice} · ${t.toFixed(1)} s\nVAQTLAR:${JSON.stringify(marks)}` }, { filename: `ovoz-${voice.toLowerCase()}.wav`, contentType: 'audio/wav' });
+      } catch (e) {
+        bot.sendMessage(msg.chat.id, `❌ Ovoz yaratilmadi: ${e.message}`).catch(() => {});
+      }
     });
 
     bot.onText(/\/admin/, (msg) => {
