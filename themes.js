@@ -189,6 +189,8 @@
       if (getComputedStyle(lens).display === 'none') return;
       start = { x: e.clientX, y: e.clientY }; drag = false; under = at(e.clientX);
       nav.classList.add('th-press');
+      // iOS'dagidek: barmoq tekkan zahoti linza kattalashadi va ostidagi tugma ko'tariladi (surmasdan bosib turganda ham)
+      beginDrag(e);
     });
     // Silliqlik uchun: o'lchamlar surish boshida bir marta o'qiladi, har kadrda (requestAnimationFrame) faqat transform yoziladi
     var geo = null, px = 0, raf = 0;
@@ -219,16 +221,19 @@
     }
     nav.addEventListener('pointermove', function (e) {
       if (!start) return;
-      if (!drag && Math.abs(e.clientX - start.x) < 8) return;
-      if (!drag) {
-        geo = measure(); if (!geo) return;
-        drag = true; nav.classList.add('th-drag');
-        lens.style.width = geo.w + 'px'; lens.style.height = geo.h + 'px'; lens.style.top = geo.top + 'px';
-        try { nav.setPointerCapture(e.pointerId); } catch (_) {}
-      }
+      if (!drag) beginDrag(e);
       px = e.clientX;
       if (!raf) raf = requestAnimationFrame(frame);
     });
+    function beginDrag(e) {
+      if (drag) return;
+      geo = measure(); if (!geo) return;
+      drag = true; nav.classList.add('th-drag', 'th-grab'); setTimeout(function () { nav.classList.remove('th-grab'); }, 200);
+      lens.style.width = geo.w + 'px'; lens.style.height = geo.h + 'px'; lens.style.top = geo.top + 'px';
+      try { nav.setPointerCapture(e.pointerId); } catch (_) {}
+      px = e.clientX; under = null;
+      frame();  // darhol: tez bosishda ham ostidagi tugma aniqlanadi
+    }
     function end(e, cancel) {
       if (!start) return;
       nav.classList.remove('th-press', 'th-drag');
@@ -239,6 +244,7 @@
       geo = null;
       if (drag) {
         swallow = true; setTimeout(function () { swallow = false; }, 400);
+        if (!under && start) under = at(start.x);
         if (!cancel && under && !under.classList.contains('active')) under.click();
         else sync();
       }
