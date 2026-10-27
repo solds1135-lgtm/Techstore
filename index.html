@@ -6796,13 +6796,23 @@ function previewThemeLive(id) {
     bar.className = 'th-bar admin-scope';
     document.body.appendChild(bar);
   }
-  bar.innerHTML = `<span>👁 Ko'rib chiqish: <b>${escHtml(THEMES[id].name)}</b></span><button type="button" class="th-bar-ok" onclick="saveTheme(true)">Qo'llash</button><button type="button" class="th-bar-no" onclick="endThemePreview()">Bekor</button>`;
+  bar.innerHTML = `<span>👁 Ko'rib chiqish: <b>${escHtml(THEMES[id].name)}</b></span><button type="button" class="th-bar-ok" onclick="saveTheme(true)">Qo'llash</button><button type="button" class="th-bar-no" onclick="endThemePreview(false, true)">Bekor</button>`;
   bar.style.display = 'flex';
   showTab('home');
 }
-function endThemePreview(keep) {
+function endThemePreview(keep, back) {
   const bar = document.getElementById('themePreviewBar'); if (bar) bar.style.display = 'none';
   if (!keep) { const t = themeSaved || { id: 'neon', accent: '' }; applyTheme(t.id, { accent: t.accent }); themeSel = null; }
+  if (back) backToThemeGrid();
+}
+// "Bekor" — admin panelning Sozlamalar → Dizayn bo'limiga qaytadi
+function backToThemeGrid() {
+  showAdminTab();
+  if (currentAdminTab !== 'adminSettings') {
+    const btn = document.querySelector('.admin-tab[onclick*="adminSettings"]');
+    if (btn) switchAdminTab(btn, 'adminSettings');
+  }
+  setTimeout(() => { const g = document.getElementById('themeGrid'); if (g) g.closest('.settings-section').scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120);
 }
 async function saveTheme(fromPreview) {
   const t = themeSel || themeSaved || currentTheme();
