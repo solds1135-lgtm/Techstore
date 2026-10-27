@@ -190,37 +190,53 @@
       start = { x: e.clientX, y: e.clientY }; drag = false; under = at(e.clientX);
       nav.classList.add('th-press');
     });
-    // Linza yaqinlashgan sari tugma kattalashib yuqoriga ko'tariladi; linza markaziga kelganda butunlay uning ustida turadi
-    function lift(cx, w) {
-      btns().forEach(function (b) {
-        if (cx == null) { b.style.transform = ''; return; }
-        var bc = b.offsetLeft + b.offsetWidth / 2, R = (w + b.offsetWidth) / 2;
-        var t = Math.max(0, Math.min(1, 1 - Math.abs(cx - bc) / R));
+    // Silliqlik uchun: o'lchamlar surish boshida bir marta o'qiladi, har kadrda (requestAnimationFrame) faqat transform yoziladi
+    var geo = null, px = 0, raf = 0;
+    function measure() {
+      var list = btns(), nr = nav.getBoundingClientRect();
+      if (!list.length) return null;
+      var ref = list.filter(function (b) { return b.classList.contains('active'); })[0] || list[0];
+      var g = { list: list, left: nr.left + nav.clientLeft, w: ref.offsetWidth + 16, h: ref.offsetHeight + 16, top: ref.offsetTop - 8,
+        c: list.map(function (b) { return b.offsetLeft + b.offsetWidth / 2; }), bw: list.map(function (b) { return b.offsetWidth; }) };
+      g.min = list[0].offsetLeft - 14;
+      g.max = list[list.length - 1].offsetLeft + list[list.length - 1].offsetWidth - g.w + 14;
+      return g;
+    }
+    function frame() {
+      raf = 0;
+      if (!geo || !drag) return;
+      var x = Math.max(geo.min, Math.min(geo.max, px - geo.left - geo.w / 2)), cx = x + geo.w / 2, best = 0, bd = 1e9;
+      lens.style.transform = 'translate3d(' + x.toFixed(1) + 'px,0,0)'; geo.x = x;
+      // Linza yaqinlashgan sari tugma kattalashib yuqoriga ko'tariladi; linza markaziga kelganda butunlay uning ustida turadi
+      geo.list.forEach(function (b, k) {
+        var d = Math.abs(cx - geo.c[k]), t = Math.max(0, Math.min(1, 1 - d / ((geo.w + geo.bw[k]) / 2)));
         t = t * t * (3 - 2 * t);
-        b.style.transform = t ? 'translateY(' + (-9 * t).toFixed(2) + 'px) scale(' + (1 + 0.3 * t).toFixed(3) + ')' : '';
+        b.style.transform = t ? 'translate3d(0,' + (-9 * t).toFixed(2) + 'px,0) scale(' + (1 + 0.3 * t).toFixed(3) + ')' : '';
+        if (d < bd) { bd = d; best = k; }
       });
+      var nb = geo.list[best];
+      if (nb !== under) { under = nb; haptic(); }
     }
     nav.addEventListener('pointermove', function (e) {
       if (!start) return;
       if (!drag && Math.abs(e.clientX - start.x) < 8) return;
-      var list = btns(), first = list[0], last = list[list.length - 1];
-      if (!first) return;
-      if (!drag) { drag = true; nav.classList.add('th-drag'); try { nav.setPointerCapture(e.pointerId); } catch (_) {} }
-      var b = at(e.clientX);
-      if (b !== under) { under = b; haptic(); }
-      var ref = under || first;
-      var w = ref.offsetWidth + 16, h = ref.offsetHeight + 16, top = ref.offsetTop - 8;
-      var nr = nav.getBoundingClientRect();
-      var x = e.clientX - nr.left - nav.clientLeft - w / 2;
-      x = Math.max(first.offsetLeft - 14, Math.min(last.offsetLeft + last.offsetWidth - w + 14, x));
-      lens.style.width = w + 'px'; lens.style.height = h + 'px'; lens.style.top = top + 'px';
-      lens.style.setProperty('--lx', x + 'px');
-      lift(x + w / 2, w);
+      if (!drag) {
+        geo = measure(); if (!geo) return;
+        drag = true; nav.classList.add('th-drag');
+        lens.style.width = geo.w + 'px'; lens.style.height = geo.h + 'px'; lens.style.top = geo.top + 'px';
+        try { nav.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      px = e.clientX;
+      if (!raf) raf = requestAnimationFrame(frame);
     });
     function end(e, cancel) {
       if (!start) return;
       nav.classList.remove('th-press', 'th-drag');
-      lift(null);
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (geo && geo.x != null) lens.style.setProperty('--lx', geo.x + 'px');  // linza qo'yib yuborilgan joydan sakrab o'tsin
+      lens.style.transform = '';
+      if (geo) geo.list.forEach(function (b) { b.style.transform = ''; });
+      geo = null;
       if (drag) {
         swallow = true; setTimeout(function () { swallow = false; }, 400);
         if (!cancel && under && !under.classList.contains('active')) under.click();
