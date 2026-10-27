@@ -42,7 +42,21 @@
   } catch (e) {}
 })();
 </script>
-<style>html, body { background: #040529; overflow-x: hidden; max-width: 100%; } html.tenant .wm { display: inline-block; max-width: 56vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }</style>
+<style>html, body { background: #040529; overflow-x: hidden; max-width: 100%; } html.tenant .wm { display: inline-block; max-width: 56vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+/* Neon tun banneri: neon podium foni (ChatGPT bilan yaratilgan), har slayd o'z rangiga hue bilan buriladi; mahsulot podium ustida */
+html[data-theme="neon"] .slide-bg { background: #070726 url("icons/t/neon-banner.webp?v=1") right bottom / cover no-repeat !important; filter: hue-rotate(var(--hue, 0deg)); }
+html[data-theme="neon"] .slide-bg > div { display: none; }
+html[data-theme="neon"] .slide-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 5, 28, 0.55) 0%, rgba(4, 5, 28, 0.15) 45%, rgba(4, 5, 28, 0) 65%); pointer-events: none; }
+@media (max-width: 1023px) {
+  html[data-theme="neon"] .slide-img { top: 40%; right: 6px; width: 150px; height: 150px; }
+  html[data-theme="neon"] .slide-shadow { display: none; }
+}
+@media (min-width: 1024px) {
+  html[data-theme="neon"] .slide-bg { background-position: right 62% !important; }
+  html[data-theme="neon"] .slide-img { top: 44%; height: 70%; right: 9%; width: 34%; }
+  html[data-theme="neon"] .slide-shadow { display: none; }
+}
+</style>
 <link rel="icon" href="logo.jpg">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="product-types.js"></script>
@@ -6760,7 +6774,7 @@ function renderThemeGrid() {
   const sel = themeSel || themeSaved || currentTheme();
   box.innerHTML = Object.entries(THEMES).map(([id, t]) => `
     <div class="th-card${sel.id === id ? ' on' : ''}" onclick="pickTheme('${id}')">
-      <div class="th-prev"><img src="icons/t/preview-${id}.webp?v=4" alt="" loading="lazy"></div>
+      <div class="th-prev"><img src="icons/t/preview-${id}.webp?v=5" alt="" loading="lazy"></div>
       <div class="th-name">${escHtml(t.name)}${themeSaved && themeSaved.id === id ? ' <span class="th-cur">joriy</span>' : ''}</div>
       <div class="th-desc">${escHtml(t.desc)}</div>
       <button type="button" class="th-mini" onclick="event.stopPropagation();previewThemeLive('${id}')"><i class="ti ti-eye"></i> Ko'rib chiqish</button>
@@ -11556,11 +11570,11 @@ function slideDesc(p) {
 }
 function slideSpecs(p) { return (Array.isArray(p.specs) ? p.specs : []).filter(x => Array.isArray(x) && x[0] && x[1] && String(x[1]).length <= 22).slice(0, 3); }
 const SLIDE_THEMES = [
-  { grad:'linear-gradient(135deg,#1e1b4b,#4338ca,#312e81)', badge:'rgba(107,127,255,0.3)', badgeBorder:'rgba(107,127,255,0.5)', badgeColor:'rgba(180,190,255,0.95)', cta:'linear-gradient(135deg,#6B7FFF,#A78BFA)', priceColor:'#A78BFA' },
-  { grad:'linear-gradient(135deg,#064e3b,#047857,#022c22)', badge:'rgba(52,211,153,0.25)', badgeBorder:'rgba(52,211,153,0.4)', badgeColor:'rgba(150,255,200,0.95)', cta:'linear-gradient(135deg,#34D399,#059669)', priceColor:'#34D399' },
-  { grad:'linear-gradient(135deg,#4c0519,#be123c,#881337)', badge:'rgba(248,113,113,0.25)', badgeBorder:'rgba(248,113,113,0.4)', badgeColor:'rgba(255,180,180,0.95)', cta:'linear-gradient(135deg,#F87171,#dc2626)', priceColor:'#F87171' },
-  { grad:'linear-gradient(135deg,#451a03,#b45309,#78350f)', badge:'rgba(251,191,36,0.25)', badgeBorder:'rgba(251,191,36,0.4)', badgeColor:'rgba(255,230,140,0.95)', cta:'linear-gradient(135deg,#FBBF24,#d97706)', priceColor:'#FBBF24' },
-  { grad:'linear-gradient(135deg,#3b0764,#7c3aed,#581c87)', badge:'rgba(167,139,250,0.3)', badgeBorder:'rgba(167,139,250,0.5)', badgeColor:'rgba(210,190,255,0.95)', cta:'linear-gradient(135deg,#A78BFA,#7c3aed)', priceColor:'#A78BFA' },
+  { grad:'linear-gradient(135deg,#1e1b4b,#4338ca,#312e81)', badge:'rgba(107,127,255,0.3)', badgeBorder:'rgba(107,127,255,0.5)', badgeColor:'rgba(180,190,255,0.95)', cta:'linear-gradient(135deg,#6B7FFF,#A78BFA)', priceColor:'#A78BFA', hue:0 },
+  { grad:'linear-gradient(135deg,#064e3b,#047857,#022c22)', badge:'rgba(52,211,153,0.25)', badgeBorder:'rgba(52,211,153,0.4)', badgeColor:'rgba(150,255,200,0.95)', cta:'linear-gradient(135deg,#34D399,#059669)', priceColor:'#34D399', hue:-115 },
+  { grad:'linear-gradient(135deg,#4c0519,#be123c,#881337)', badge:'rgba(248,113,113,0.25)', badgeBorder:'rgba(248,113,113,0.4)', badgeColor:'rgba(255,180,180,0.95)', cta:'linear-gradient(135deg,#F87171,#dc2626)', priceColor:'#F87171', hue:95 },
+  { grad:'linear-gradient(135deg,#451a03,#b45309,#78350f)', badge:'rgba(251,191,36,0.25)', badgeBorder:'rgba(251,191,36,0.4)', badgeColor:'rgba(255,230,140,0.95)', cta:'linear-gradient(135deg,#FBBF24,#d97706)', priceColor:'#FBBF24', hue:150 },
+  { grad:'linear-gradient(135deg,#3b0764,#7c3aed,#581c87)', badge:'rgba(167,139,250,0.3)', badgeBorder:'rgba(167,139,250,0.5)', badgeColor:'rgba(210,190,255,0.95)', cta:'linear-gradient(135deg,#A78BFA,#7c3aed)', priceColor:'#A78BFA', hue:12 },
 ];
 // Har bir dizayn uchun banner ranglari: yorug' dizaynlarda ham matn aniq o'qiladi
 // title — sarlavha rangi, ctaColor — tugma matni, dark — banner to'q (oq matn) yoki och (to'q matn)
@@ -11678,7 +11692,7 @@ function buildSlides() {
     slide.className = 'slide' + (i===0?' active':'');
     slide.dataset.prodId = p.id;
     slide.innerHTML = `
-      <div class="slide-bg" style="background:${theme.grad}">
+      <div class="slide-bg" style="background:${theme.grad};--hue:${theme.hue || 0}deg">
         <div style="position:absolute;top:10%;right:5%;width:130px;height:130px;background:rgb(var(--fg-rgb) / 0.08);filter:blur(40px);border-radius:50%"></div>
         <div style="position:absolute;bottom:-20px;left:-20px;width:120px;height:120px;background:rgb(var(--fg-rgb) / 0.05);filter:blur(30px);border-radius:50%"></div>
         <div style="position:absolute;inset:0;background-image:linear-gradient(rgb(var(--fg-rgb) / 0.03) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--fg-rgb) / 0.03) 1px, transparent 1px);background-size:20px 20px;opacity:0.7"></div>
