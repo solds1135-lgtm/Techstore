@@ -733,9 +733,9 @@ html[data-theme] {
   --lens-bg: rgba(255, 255, 255, 0.5); --lens-hi: rgba(255, 255, 255, 0.95); --lens-drag: rgba(255, 255, 255, 0.16);
 }
 html[data-theme="neon"] {
-  --tn-bg: linear-gradient(180deg, rgba(30, 28, 80, 0.42) 0%, rgba(10, 10, 36, 0.38) 100%);
-  --tn-border: rgba(255, 255, 255, 0.14); --tn-hi: rgba(255, 255, 255, 0.22); --tn-fg: rgba(236, 236, 255, 0.78); --tn-shadow: rgba(0, 0, 0, 0.55);
-  --lens-bg: rgba(255, 255, 255, 0.13); --lens-hi: rgba(255, 255, 255, 0.35); --lens-drag: rgba(255, 255, 255, 0.06);
+  --tn-bg: linear-gradient(180deg, rgba(120, 100, 255, 0.24) 0%, rgba(70, 60, 190, 0.20) 100%);
+  --tn-border: rgba(200, 185, 255, 0.30); --tn-hi: rgba(255, 255, 255, 0.30); --tn-fg: rgba(244, 242, 255, 0.92); --tn-shadow: rgba(10, 6, 60, 0.55);
+  --lens-bg: rgba(255, 255, 255, 0.20); --lens-hi: rgba(255, 255, 255, 0.45); --lens-drag: rgba(255, 255, 255, 0.08);
 }
 html[data-theme="warm"] {
   --tn-bg: linear-gradient(180deg, rgba(255, 248, 238, 0.30) 0%, rgba(247, 236, 220, 0.16) 100%);
@@ -772,3 +772,5 @@ html[data-theme="ice"] :is(.prod-card, .pd-sim) { box-shadow: inset 0 1px 0 rgba
 :is([data-theme="minimal"], [data-theme="warm"], [data-theme="bright"]) .home-header .logo::after { content: ''; position: absolute; left: 10px; top: 50%; width: 22px; height: 22px; margin-top: -11px; background: #fff; -webkit-mask: url("icons/t/line/bag.svg") center / contain no-repeat; mask: url("icons/t/line/bag.svg") center / contain no-repeat; pointer-events: none; }
 [data-theme="minimal"] .home-header .logo::before { border-radius: 12px; box-shadow: none; }
 [data-theme="minimal"] .home-header .wm { letter-spacing: 0.16em; font-size: 0.86em; white-space: nowrap; }
+/* Neon: yorug' fonda faol menyu tugmasi oq va aniq */
+@media (max-width: 1023px) { html[data-theme="neon"] .tab-nav .tab-btn.active, html[data-theme="neon"] .tab-nav .tab-btn.active i { color: #fff; text-shadow: 0 0 10px rgba(180, 160, 255, 0.7); } }

@@ -50,6 +50,10 @@ html[data-theme="neon"] body { background-color: transparent; }
 html[data-theme="neon"] body::before { background: url('icons/t/neon-bg.webp?v=1') no-repeat center center / cover; filter: brightness(1.3) saturate(1.1); }
 /* Fon yorishgach sahifa sarlavhasi to'q chiziq bo'lib qolmasin — shaffof shisha */
 html[data-theme="neon"] .screen-header { background: rgb(var(--bg-rgb) / 0.35) !important; backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
+/* Yorug' fonga mos: profil menyusi guruhlari to'q blok emas, yarim shaffof binafsha shisha */
+html[data-theme="neon"] .pf-group { background: linear-gradient(180deg, rgba(120, 100, 255, 0.20) 0%, rgba(70, 60, 190, 0.16) 100%) !important; border-color: rgba(190, 175, 255, 0.28) !important; backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 28px -14px rgba(10, 6, 60, 0.6); }
+html[data-theme="neon"] .pf-group .profile-menu-item + .profile-menu-item { border-top-color: rgba(200, 190, 255, 0.14) !important; }
+html[data-theme="neon"] .pf-group .profile-menu-icon { background: rgba(255, 255, 255, 0.10) !important; }
 html[data-theme="neon"] .slider-banner { container-type: size; }
 html[data-theme="neon"] .slide-bg { background: linear-gradient(90deg, #01011F calc(100% - 180cqh), rgba(1, 1, 31, 0) calc(100% - 140cqh)), #01011F url("icons/t/neon-banner.webp?v=1") right top / auto 120% no-repeat !important; filter: hue-rotate(var(--hue, 0deg)) brightness(1.35) saturate(1.12); }
 html[data-theme="neon"] .slide-bg > div { display: none; }
