@@ -163,7 +163,7 @@
     lens.className = 'th-lens';
     nav.insertBefore(lens, nav.firstChild);
     nav.__lens = lens;
-    function btns() { return [].filter.call(nav.querySelectorAll('.tab-btn'), function (b) { return b.offsetWidth > 0; }); }
+    function btns() { return [].filter.call(nav.querySelectorAll('.tab-btn'), function (b) { return b.offsetWidth > 0 && !b.closest('.th-mag'); }); }
     function put(b, x) {
       if (!b) return;
       lens.style.width = b.offsetWidth + 'px';
@@ -171,7 +171,7 @@
       lens.style.top = b.offsetTop + 'px';
       lens.style.setProperty('--lx', (x == null ? b.offsetLeft : x) + 'px');
     }
-    function sync() { if (!nav.classList.contains('th-drag')) put(nav.querySelector('.tab-btn.active')); }
+    function sync() { if (!nav.classList.contains('th-drag')) put(nav.querySelector(':scope > .tab-btn.active')); }
     new MutationObserver(sync).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
     window.addEventListener('load', sync);
     window.addEventListener('resize', sync);
@@ -190,24 +190,49 @@
       start = { x: e.clientX, y: e.clientY }; drag = false; under = at(e.clientX);
       nav.classList.add('th-press');
     });
+    var mag = null, MAG = 1.22;
+    function magStart() {
+      mag = document.createElement('div');
+      mag.className = 'th-mag';
+      mag.style.width = nav.clientWidth + 'px'; mag.style.height = nav.clientHeight + 'px';
+      btns().forEach(function (b) {
+        var c = b.cloneNode(true);
+        c.removeAttribute('onclick'); c.removeAttribute('id');
+        [].forEach.call(c.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); });
+        c.style.cssText += ';left:' + b.offsetLeft + 'px;top:' + b.offsetTop + 'px;width:' + b.offsetWidth + 'px;height:' + b.offsetHeight + 'px';
+        c.__src = b;
+        mag.appendChild(c);
+      });
+      lens.appendChild(mag);
+    }
+    function magSync() { if (mag) [].forEach.call(mag.children, function (c) { c.className = c.__src.className; }); }
     nav.addEventListener('pointermove', function (e) {
       if (!start) return;
       if (!drag && Math.abs(e.clientX - start.x) < 8) return;
-      if (!drag) { drag = true; nav.classList.add('th-drag'); try { nav.setPointerCapture(e.pointerId); } catch (_) {} }
       var list = btns(), first = list[0], last = list[list.length - 1];
       if (!first) return;
-      var nr = nav.getBoundingClientRect(), w = lens.offsetWidth;
-      var x = e.clientX - nr.left - nav.clientLeft - w / 2;
-      x = Math.max(first.offsetLeft - 4, Math.min(last.offsetLeft + last.offsetWidth - w + 4, x));
-      lens.style.setProperty('--lx', x + 'px');
+      if (!drag) { drag = true; nav.classList.add('th-drag'); magStart(); try { nav.setPointerCapture(e.pointerId); } catch (_) {} }
       var b = at(e.clientX);
-      if (b !== under) { if (under) under.classList.remove('th-under'); under = b; haptic(); }
-      if (under) { under.classList.add('th-under'); lens.style.width = under.offsetWidth + 'px'; }
+      if (b !== under) { under = b; haptic(); }
+      var ref = under || first;
+      var w = ref.offsetWidth + 20, h = ref.offsetHeight + 24, top = ref.offsetTop - 12;
+      var nr = nav.getBoundingClientRect();
+      var x = e.clientX - nr.left - nav.clientLeft - w / 2;
+      x = Math.max(first.offsetLeft - 14, Math.min(last.offsetLeft + last.offsetWidth - w + 14, x));
+      lens.style.width = w + 'px'; lens.style.height = h + 'px'; lens.style.top = top + 'px';
+      lens.style.setProperty('--lx', x + 'px');
+      if (mag) {
+        // Linza ichida: tugmalar nusxasi kattalashtirilgan (lupa kabi)
+        mag.style.left = -x + 'px'; mag.style.top = -top + 'px';
+        mag.style.transformOrigin = (x + w / 2) + 'px ' + (top + h / 2) + 'px';
+        mag.style.transform = 'scale(' + MAG + ')';
+        magSync();
+      }
     });
     function end(e, cancel) {
       if (!start) return;
       nav.classList.remove('th-press', 'th-drag');
-      if (under) under.classList.remove('th-under');
+      if (mag) { mag.remove(); mag = null; }
       if (drag) {
         swallow = true; setTimeout(function () { swallow = false; }, 400);
         if (!cancel && under && !under.classList.contains('active')) under.click();
