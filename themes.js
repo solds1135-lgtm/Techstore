@@ -155,6 +155,73 @@
     try { document.dispatchEvent(new CustomEvent('themechange', { detail: { id: id } })); } catch (e) {}
   }
 
+  // Muzli ko'k: pastki menyuda iOS'dagidek suyuq shisha "linza" — bosilgan tugmaga sakrab o'tadi, barmoq bilan surib tanlash mumkin
+  function lensSetup() {
+    var nav = document.querySelector('.tab-nav');
+    if (!nav || nav.__lens) return;
+    var lens = document.createElement('span');
+    lens.className = 'th-lens';
+    nav.insertBefore(lens, nav.firstChild);
+    nav.__lens = lens;
+    function btns() { return [].filter.call(nav.querySelectorAll('.tab-btn'), function (b) { return b.offsetWidth > 0; }); }
+    function put(b, x) {
+      if (!b) return;
+      lens.style.width = b.offsetWidth + 'px';
+      lens.style.height = b.offsetHeight + 'px';
+      lens.style.top = b.offsetTop + 'px';
+      lens.style.setProperty('--lx', (x == null ? b.offsetLeft : x) + 'px');
+    }
+    function sync() { if (!nav.classList.contains('th-drag')) put(nav.querySelector('.tab-btn.active')); }
+    new MutationObserver(sync).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('load', sync);
+    window.addEventListener('resize', sync);
+    document.addEventListener('themechange', function () { setTimeout(sync, 0); });
+    setTimeout(sync, 0);
+
+    var start = null, drag = false, under = null, swallow = false;
+    function at(x) {
+      var list = btns(), best = null, d = 1e9;
+      list.forEach(function (b) { var r = b.getBoundingClientRect(), c = Math.abs(r.left + r.width / 2 - x); if (c < d) { d = c; best = b; } });
+      return best;
+    }
+    function haptic() { try { Telegram.WebApp.HapticFeedback.selectionChanged(); } catch (e) {} }
+    nav.addEventListener('pointerdown', function (e) {
+      if (cur !== 'ice' || getComputedStyle(lens).display === 'none') return;
+      start = { x: e.clientX, y: e.clientY }; drag = false; under = at(e.clientX);
+      nav.classList.add('th-press');
+    });
+    nav.addEventListener('pointermove', function (e) {
+      if (!start) return;
+      if (!drag && Math.abs(e.clientX - start.x) < 8) return;
+      if (!drag) { drag = true; nav.classList.add('th-drag'); try { nav.setPointerCapture(e.pointerId); } catch (_) {} }
+      var list = btns(), first = list[0], last = list[list.length - 1];
+      if (!first) return;
+      var nr = nav.getBoundingClientRect(), w = lens.offsetWidth;
+      var x = e.clientX - nr.left - nav.clientLeft - w / 2;
+      x = Math.max(first.offsetLeft - 4, Math.min(last.offsetLeft + last.offsetWidth - w + 4, x));
+      lens.style.setProperty('--lx', x + 'px');
+      var b = at(e.clientX);
+      if (b !== under) { if (under) under.classList.remove('th-under'); under = b; haptic(); }
+      if (under) { under.classList.add('th-under'); lens.style.width = under.offsetWidth + 'px'; }
+    });
+    function end(e, cancel) {
+      if (!start) return;
+      nav.classList.remove('th-press', 'th-drag');
+      if (under) under.classList.remove('th-under');
+      if (drag) {
+        swallow = true; setTimeout(function () { swallow = false; }, 400);
+        if (!cancel && under && !under.classList.contains('active')) under.click();
+        else sync();
+      }
+      start = null; drag = false;
+    }
+    nav.addEventListener('pointerup', function (e) { end(e, false); });
+    nav.addEventListener('pointercancel', function (e) { end(e, true); });
+    // Surib tanlangandan keyin brauzerning qo'shimcha "click"ini yutamiz (ikki marta o'tmasin)
+    nav.addEventListener('click', function (e) { if (swallow && e.isTrusted) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', lensSetup); else lensSetup();
+
   window.THEMES = THEMES;
   window.themeIcon = iconSrc;
   window.themeBg = function () { return THEMES[cur].bg; };
