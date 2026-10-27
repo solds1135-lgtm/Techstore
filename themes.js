@@ -189,9 +189,14 @@
       if (getComputedStyle(lens).display === 'none') return;
       start = { x: e.clientX, y: e.clientY }; drag = false; under = at(e.clientX);
       nav.classList.add('th-press');
-      // iOS'dagidek: barmoq tekkan zahoti linza kattalashadi va ostidagi tugma ko'tariladi (surmasdan bosib turganda ham)
-      beginDrag(e);
+      // Bosib turilsa (≈0,13 s) — linza kattalashadi va ostidagi tugma ko'tariladi (surmasdan ham).
+      // Tez bosishda katta linza chiqmaydi: linza yangi tugmaga yumshoq "sakrab" o'tadi (silliq, qotmaydi)
+      clearTimeout(holdT);
+      var pid = e.pointerId, cx0 = e.clientX;
+      holdT = setTimeout(function () { if (start && !drag) beginDrag({ pointerId: pid, clientX: px || cx0 }); }, 130);
+      px = e.clientX;
     });
+    var holdT = 0;
     // Silliqlik uchun: o'lchamlar surish boshida bir marta o'qiladi, har kadrda (requestAnimationFrame) faqat transform yoziladi
     var geo = null, px = 0, raf = 0;
     function measure() {
@@ -234,8 +239,8 @@
     }
     nav.addEventListener('pointermove', function (e) {
       if (!start) return;
-      if (!drag) beginDrag(e);
       px = e.clientX;
+      if (!drag && Math.abs(e.clientX - start.x) > 6) beginDrag(e);
     });
     function beginDrag(e) {
       if (drag) return;
@@ -253,6 +258,14 @@
     }
     function end(e, cancel) {
       if (!start) return;
+      clearTimeout(holdT);
+      if (!drag) {
+        // Oddiy bosish: brauzerning o'z click'i sahifani ochadi; linza yumshoq sakrab o'tadi
+        nav.classList.remove('th-press', 'th-hop'); void lens.offsetWidth; nav.classList.add('th-hop');
+        setTimeout(function () { nav.classList.remove('th-hop'); }, 520);
+        start = null;
+        return;
+      }
       nav.classList.remove('th-press', 'th-drag');
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       if (geo && geo.x != null) lens.style.setProperty('--lx', geo.x + 'px');  // linza qo'yib yuborilgan joydan sakrab o'tsin
@@ -273,7 +286,17 @@
     window.addEventListener('touchend', function (e) { end(e, false); });
     window.addEventListener('touchcancel', function (e) { end(e, true); });
     // Surib tanlangandan keyin brauzerning qo'shimcha "click"ini yutamiz (ikki marta o'tmasin)
-    nav.addEventListener('click', function (e) { if (swallow && e.isTrusted) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
+    nav.addEventListener('click', function (e) {
+      if (!e.isTrusted) return;
+      if (swallow) { e.stopPropagation(); e.preventDefault(); swallow = false; return; }
+      // Oddiy bosish: avval linza harakatini boshlaymiz, sahifani esa keyingi kadrda ochamiz —
+      // og'ir sahifa chizilishi animatsiyani "qotirmasin" (CSS animatsiya alohida oqimda davom etadi)
+      var b = e.target.closest && e.target.closest('.tab-btn');
+      if (!b || b.classList.contains('active') || getComputedStyle(lens).display === 'none') return;
+      e.stopPropagation(); e.preventDefault();
+      put(b);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { b.click(); }); });
+    }, true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', lensSetup); else lensSetup();
 

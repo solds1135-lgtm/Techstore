@@ -754,7 +754,10 @@ html[data-theme="bright"] { --tn-fg: #2A2340; --tn-shadow: rgba(70, 40, 110, 0.3
   html[data-theme] .tab-nav .tab-btn.active, html[data-theme] .tab-nav .tab-btn.active i { color: var(--accent); }
   html[data-theme] .tab-nav .tab-btn::after, html[data-theme] .tab-nav .tab-btn::before { display: none !important; }
   html[data-theme] .th-lens { display: block; position: absolute; left: 0; top: 0; z-index: 0; overflow: hidden; border-radius: 999px; pointer-events: none; background: var(--lens-bg); box-shadow: inset 0 1px 0 var(--lens-hi), inset 0 -1px 1px rgba(255, 255, 255, 0.2), 0 3px 10px -3px rgba(15, 20, 35, 0.22); transform: translate3d(var(--lx, 0px), 0, 0) scale(var(--ls, 1)); transition: transform .5s cubic-bezier(.34, 1.45, .64, 1), width .5s cubic-bezier(.34, 1.45, .64, 1), height .45s cubic-bezier(.34, 1.45, .64, 1), top .45s cubic-bezier(.34, 1.45, .64, 1), background .25s ease, box-shadow .25s ease; will-change: transform; }
-  html[data-theme] .tab-nav.th-press .th-lens { --ls: 1.08; }
+  html[data-theme] .tab-nav.th-press .th-lens { --ls: 1.06; }
+  /* Tez bosish: linza yangi joyga o'tayotganda suyuqlikdek cho'zilib-qisqaradi (alohida "scale" — joylashuv animatsiyasiga xalal bermaydi) */
+  html[data-theme] .tab-nav.th-hop .th-lens { animation: thHop .52s cubic-bezier(.3, .7, .4, 1); }
+  @keyframes thHop { 0% { scale: 1 1; } 30% { scale: 1.16 .86; } 62% { scale: .96 1.05; } 100% { scale: 1 1; } }
   /* Surilayotganda: iOS 26 dagidek tiniq shisha linza — menyudan katta, chetida kamalak sinishi; yaqinidagi tugma kattalashib ko'tariladi */
   html[data-theme] .tab-nav.th-drag .tab-btn { transition: color .25s ease; will-change: transform; }
   html[data-theme] .tab-nav.th-drag .th-lens { transition: width .2s ease, height .2s ease, top .2s ease; background: var(--lens-drag); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.75), inset 3px 3px 5px -1px rgba(0, 190, 255, 0.45), inset -3px -3px 5px -1px rgba(255, 60, 200, 0.40), inset 0 -4px 7px -3px rgba(255, 210, 0, 0.35), inset 0 2px 1px rgba(255, 255, 255, 0.9), 0 10px 28px -8px rgba(15, 20, 35, 0.40); }
