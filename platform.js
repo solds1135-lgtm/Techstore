@@ -80,7 +80,7 @@ function createPlatform(deps) {
       status: !isActive(s) ? (s.status === 'suspended' ? 'suspended' : 'expired') : (Number(s.paidUntil) > Date.now() ? 'active' : 'trial'),
       trialEndsAt: s.trialEndsAt || 0, paidUntil: s.paidUntil || 0, expiresAt: exp, daysLeft: Math.max(0, Math.ceil((exp - Date.now()) / DAY)),
       createdAt: s.createdAt || 0, url: `${appUrl().replace(/\/$/, '')}/s/${s.id}/`, botLink: s.botUsername ? `https://t.me/${s.botUsername}` : null,
-      running: !!procs.get(s.id)?.ready, lastError: s.lastError || '',
+      running: !!procs.get(s.id)?.ready, lastError: s.lastError || '', logo: logoUrl(s),
     };
     if (full) Object.assign(out, { ownerId: s.ownerId, ownerName: s.ownerName || '', ownerUsername: s.ownerUsername || '', contact: s.contact || '' });
     return out;
@@ -134,7 +134,7 @@ function createPlatform(deps) {
     }
     // Asosiy do'konning kalitlari (bot, karta, AI, BTS, to'lov kanali) do'konlarga o'tmaydi
     Object.assign(env, {
-      SHOP_ID: s.id, SHOP_NAME: s.name, SHOP_PLAN: s.plan, SHOP_DESC: s.desc || '', SHOP_CONTACT: s.contact || '',
+      SHOP_ID: s.id, SHOP_NAME: s.name, SHOP_PLAN: s.plan, SHOP_DESC: s.desc || '', SHOP_CONTACT: s.contact || '', SHOP_LOGO: logoUrl(s),
       PORT: String(port), BOT_TOKEN: decrypt(s.tokenEnc), ADMIN_IDS: String(s.ownerId),
       CARD_NUMBER: s.cardNumber || '', CARD_OWNER: s.cardOwner || '',
       APP_URL: `${appUrl().replace(/\/$/, '')}/s/${s.id}/`,
@@ -226,7 +226,8 @@ function createPlatform(deps) {
     const h = String(req.headers['x-shop-id'] || '');
     if (h && ID_RE.test(h)) return { id: h, strip: false };
     // <img src="/api/..."> kabi so'rovlar: sahifa manzilidan (Referer) aniqlaymiz
-    if (req.url.startsWith('/api/')) {
+    // Do'kon logotipi har doim platformaning o'zidan beriladi (do'kon sahifasidan so'ralsa ham)
+    if (req.url.startsWith('/api/') && !req.url.startsWith('/api/platform/logo/')) {
       const ref = String(req.headers.referer || '');
       const r = ref.match(/^https?:\/\/([^/]+)\/s\/([a-z0-9][a-z0-9-]{2,40})\//);
       if (r && r[1] === req.headers.host) return { id: r[2], strip: false };
@@ -384,6 +385,34 @@ function createPlatform(deps) {
   function notifySuper(html) { for (const id of getAdminIds()) notifyUser(id, html); }
   const som = (n) => Math.round(Number(n) || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 
+  // ----- Do'kon logotipi: ochishda yuklanadi (kichik kvadrat rasm), alohida saqlanadi va /api/platform/logo/<id> dan beriladi -----
+  const LOGO_MAX = 220 * 1024;
+  const logoCache = new Map();
+  function parseLogo(v) {
+    if (!v) return null;
+    const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(v));
+    if (!m) return { error: "Logotip rasmini qayta tanlang (PNG, JPG yoki WEBP)" };
+    const buf = Buffer.from(m[2], 'base64');
+    if (!buf.length || buf.length > LOGO_MAX) return { error: 'Logotip juda katta — boshqa rasm tanlang' };
+    const isPng = buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const isJpg = buf[0] === 0xff && buf[1] === 0xd8;
+    const isWebp = buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP';
+    if (!(isPng || isJpg || isWebp)) return { error: "Logotip rasm fayli emas" };
+    return { type: isPng ? 'image/png' : isJpg ? 'image/jpeg' : 'image/webp', data: m[2], v: Date.now().toString(36) };
+  }
+  async function saveLogo(id, logo) {
+    await firebasePatch(`platform/logos/${id}`, { type: logo.type, data: logo.data, v: logo.v });
+    logoCache.set(id, { type: logo.type, buf: Buffer.from(logo.data, 'base64'), v: logo.v });
+  }
+  async function getLogo(id) {
+    if (logoCache.has(id)) return logoCache.get(id);
+    const r = await firebaseGet(`platform/logos/${id}`).catch(() => null);
+    const out = r && r.data ? { type: r.type || 'image/png', buf: Buffer.from(r.data, 'base64'), v: r.v } : null;
+    logoCache.set(id, out);
+    return out;
+  }
+  const logoUrl = (s) => s && s.logoV ? `/api/platform/logo/${s.id}?v=${s.logoV}` : '';
+
   // ----- Do'kon ochish -----
   const creating = new Set();
   async function createShop(user, body) {
@@ -395,6 +424,8 @@ function createPlatform(deps) {
     const cardOwner = String(body.cardOwner || '').trim().replace(/\s+/g, ' ');
     const contact = String(body.contact || '').trim().replace(/^@/, '').slice(0, 40);
     const plan = PLANS[body.plan] ? body.plan : 'start';
+    const logo = parseLogo(body.logo);
+    if (logo && logo.error) return logo;
     if (name.length < 2 || name.length > 40) return { error: "Do'kon nomi 2–40 belgi bo'lsin" };
     if (/[<>]/.test(name + desc + cardOwner)) return { error: "Matnda < > belgilari bo'lmasin" };
     if (!/^\d{6,12}:[A-Za-z0-9_-]{30,}$/.test(token)) return { error: "Bot tokeni noto'g'ri. @BotFather bergan tokenni to'liq nusxalang" };
@@ -425,6 +456,7 @@ function createPlatform(deps) {
         contact: contact || user.username || '', cardNumber: cardNumber.replace(/(\d{4})(?=\d)/g, '$1 '), cardOwner,
         plan, status: 'trial', trialEndsAt: now + TRIAL_DAYS * DAY, paidUntil: 0, createdAt: now, lastError: '',
       };
+      if (logo) { await saveLogo(id, logo); shop.logoV = logo.v; }
       await saveShop(id, shop);
       await start(id);
       const ps = publicShop(shops.get(id));
@@ -508,6 +540,7 @@ function createPlatform(deps) {
     stop(id);
     await saveShop(id, { status: 'deleted', tokenEnc: null, secret: null, deletedAt: Date.now(), deleteReason: reason || '' });
     await firebaseDelete(`shops/${id}`).catch(e => console.warn(`🏪 ${id}: bazadan o'chirishda xato:`, e.message));
+    await firebaseDelete(`platform/logos/${id}`).catch(() => {}); logoCache.delete(id);
     const dir = volumeDir ? path.join(volumeDir, 'shops', id) : path.join(__dirname, 'data', 'shops', id);
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* yo'q bo'lsa */ }
     const invoices = (await firebaseGet('platform/invoices').catch(() => null)) || {};
@@ -590,7 +623,19 @@ function createPlatform(deps) {
         }),
       });
     });
-    app.post('/api/platform/shops', apiRateLimiter, json, async (req, res) => {
+    app.get('/api/platform/logo/:id', async (req, res) => {
+      try {
+        const id = String(req.params.id || '');
+        if (!ID_RE.test(id) || !shops.has(id)) return res.status(404).end();
+        const l = await getLogo(id);
+        if (!l) return res.status(404).end();
+        res.setHeader('Content-Type', l.type);
+        res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.end(l.buf);
+      } catch (e) { res.status(500).end(); }
+    });
+    app.post('/api/platform/shops', apiRateLimiter, require('express').json({ limit: '400kb' }), async (req, res) => {
       const u = auth(req, res); if (!u) return;
       try {
         const r = await createShop(u, req.body || {});

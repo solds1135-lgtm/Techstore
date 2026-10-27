@@ -1162,7 +1162,7 @@ app.get('/', (req, res) => {
   const info = {
     id: SHOP_ID, name: SHOP_NAME, plan: SHOP_PLAN, planName: PLAN_INFO[SHOP_PLAN]?.name || SHOP_PLAN,
     features: PLAN_FEATURES[SHOP_PLAN] || [], intro: SHOP_INTRO, desc: process.env.SHOP_DESC || '',
-    contact: process.env.SHOP_CONTACT || '', platformBot: process.env.PLATFORM_BOT || '', productLimit: Number.isFinite(PLAN_LIMITS[SHOP_PLAN]?.products) ? PLAN_LIMITS[SHOP_PLAN].products : null,
+    contact: process.env.SHOP_CONTACT || '', logo: /^\/api\/platform\/logo\/[a-z0-9-]+\?v=[a-z0-9]+$/.test(process.env.SHOP_LOGO || '') ? process.env.SHOP_LOGO : '', platformBot: process.env.PLATFORM_BOT || '', productLimit: Number.isFinite(PLAN_LIMITS[SHOP_PLAN]?.products) ? PLAN_LIMITS[SHOP_PLAN].products : null,
   };
   const json = JSON.stringify(info).replace(/</g, '\\u003c');
   res.type('html').send(indexTpl.replace('<title>TechStore</title>', () => `<title>${escHtml(SHOP_NAME)}</title>\n<script>window.SHOP_INFO=${json};</script>\n${themeJs}`));
