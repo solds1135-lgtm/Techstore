@@ -204,35 +204,52 @@
       g.max = list[list.length - 1].offsetLeft + list[list.length - 1].offsetWidth - g.w + 14;
       return g;
     }
+    // Prujina fizikasi: linza barmoqqa "suyuqlik"dek ergashadi — tezlikka qarab cho'ziladi, to'xtaganda ozgina tebranib joyiga tushadi
+    var K = 0.2, D = 0.7;
+    function nearest(cx) {
+      var best = 0, bd = 1e9;
+      geo.c.forEach(function (c, k) { var d = Math.abs(cx - c); if (d < bd) { bd = d; best = k; } });
+      return geo.list[best];
+    }
     function frame() {
       raf = 0;
       if (!geo || !drag) return;
-      var x = Math.max(geo.min, Math.min(geo.max, px - geo.left - geo.w / 2)), cx = x + geo.w / 2, best = 0, bd = 1e9;
-      lens.style.transform = 'translate3d(' + x.toFixed(1) + 'px,0,0)'; geo.x = x;
+      var tx = Math.max(geo.min, Math.min(geo.max, px - geo.left - geo.w / 2));
+      geo.sv = (geo.sv + (tx - geo.sx) * K) * D;
+      geo.sx += geo.sv;
+      if (Math.abs(tx - geo.sx) < 0.05 && Math.abs(geo.sv) < 0.05) { geo.sx = tx; geo.sv = 0; }
+      var st = Math.min(Math.abs(geo.sv) / 40, 0.2), cx = geo.sx + geo.w / 2;
+      lens.style.transform = 'translate3d(' + geo.sx.toFixed(2) + 'px,0,0) scale(' + (1 + st).toFixed(3) + ',' + (1 - st * 0.45).toFixed(3) + ')';
+      geo.x = geo.sx;
       // Linza yaqinlashgan sari tugma kattalashib yuqoriga ko'tariladi; linza markaziga kelganda butunlay uning ustida turadi
       geo.list.forEach(function (b, k) {
         var d = Math.abs(cx - geo.c[k]), t = Math.max(0, Math.min(1, 1 - d / ((geo.w + geo.bw[k]) / 2)));
         t = t * t * (3 - 2 * t);
-        b.style.transform = t ? 'translate3d(0,' + (-9 * t).toFixed(2) + 'px,0) scale(' + (1 + 0.3 * t).toFixed(3) + ')' : '';
-        if (d < bd) { bd = d; best = k; }
+        b.style.transform = t > 0.002 ? 'translate3d(0,' + (-9 * t).toFixed(2) + 'px,0) scale(' + (1 + 0.3 * t).toFixed(3) + ')' : '';
       });
-      var nb = geo.list[best];
+      // Tanlov barmoq ostidagi tugma bo'yicha (linza kechiksa ham)
+      var nb = nearest(px - geo.left);
       if (nb !== under) { under = nb; haptic(); }
+      raf = requestAnimationFrame(frame);
     }
     nav.addEventListener('pointermove', function (e) {
       if (!start) return;
       if (!drag) beginDrag(e);
       px = e.clientX;
-      if (!raf) raf = requestAnimationFrame(frame);
     });
     function beginDrag(e) {
       if (drag) return;
       geo = measure(); if (!geo) return;
-      drag = true; nav.classList.add('th-drag', 'th-grab'); setTimeout(function () { nav.classList.remove('th-grab'); }, 200);
+      drag = true; nav.classList.add('th-drag');
       lens.style.width = geo.w + 'px'; lens.style.height = geo.h + 'px'; lens.style.top = geo.top + 'px';
       try { nav.setPointerCapture(e.pointerId); } catch (_) {}
-      px = e.clientX; under = null;
-      frame();  // darhol: tez bosishda ham ostidagi tugma aniqlanadi
+      // Linza o'zining hozirgi joyidan barmoq tomon prujinadek uchib keladi
+      var act = geo.list.filter(function (b) { return b.classList.contains('active'); })[0];
+      geo.sx = act ? act.offsetLeft - (geo.w - act.offsetWidth) / 2 : px - geo.left - geo.w / 2; geo.sv = 0;
+      px = e.clientX;
+      under = nearest(px - geo.left); haptic();  // darhol: tez bosishda ham ostidagi tugma aniqlanadi
+      if (raf) cancelAnimationFrame(raf);
+      frame();
     }
     function end(e, cancel) {
       if (!start) return;
