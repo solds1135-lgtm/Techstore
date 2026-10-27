@@ -4721,6 +4721,26 @@ html[data-theme] .pf-group .profile-menu-item + .profile-menu-item { border-top:
 /* Bo'sh holatlar: ikonka ortida yumshoq rangli nur */
 .empty-icon { position: relative; isolation: isolate; }
 .empty-icon::before { content: ''; position: absolute; inset: -18px; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgb(var(--ac-rgb) / 0.28), rgb(var(--ac-rgb) / 0)); }
+
+/* To'lov sahifasi telefonda bitta ekranga sig'adi — aylantirish shart emas */
+@media (max-width: 1023px) {
+  html[data-theme] #payment.screen.active { padding-bottom: 0 !important; }
+  #payment .pay-wrap { padding: 8px 16px calc(14px + env(safe-area-inset-bottom, 0px)); gap: 12px; }
+  #payment .pay-card { padding: 14px 16px 6px; border-radius: 24px; }
+  #payment .pay-card-title { display: none; }
+  #payment .card-visual { height: 122px; padding: 14px 18px; margin-bottom: 14px; border-radius: 20px; }
+  #payment .card-chip { width: 34px; height: 26px; border-radius: 6px; }
+  #payment .card-number { font-size: 18px; margin: 6px 0; }
+  #payment .pay-steps { margin-top: 0; gap: 0; }
+  #payment .pay-step { padding-bottom: 10px; }
+  #payment .pay-step-t { margin: 4px 0 7px; font-size: 14px; }
+  #payment .pay-step .copy-row, #payment .pay-amount-box { padding-top: 8px; padding-bottom: 8px; }
+  #payment .pay-step .copy-btn { width: 36px; height: 36px; }
+  #payment .pay-amount { font-size: 20px; }
+  #payment .pay-step-hint { margin-top: 6px; font-size: 11px; }
+  #payment .pay-step-d { font-size: 12px; line-height: 1.4; }
+  #payment .send-pay-btn { height: 52px; }
+}
 </style>
 
 <!-- ===== KIRISH INTROSI (~3.3 s): bo'sh quti chiqadi → mahsulotlar qutiga tushadi → "TechStore" yozuvi ko'tariladi ===== -->
