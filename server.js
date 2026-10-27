@@ -1155,13 +1155,10 @@ function isPublicStatic(rawPath) {
 
 // ===== Qo'llanma video ovozi (Gemini TTS) =====
 const TTS_PAY_SCRIPT = [
-  "Assalomu alaykum! Bu videoda buyurtma uchun to'lovni qanday qilishni bosqichma-bosqich ko'rsatamiz.",
-  "Avval yoqqan mahsulotni oching va «Savatga qo'shish» tugmasini bosing.",
-  "Savatga o'ting va «Manzil kiritish» tugmasini bosing.",
-  "Viloyat, tuman va BTS topshirish punktini tanlang, so'ng telefon raqamingizni yozing.",
-  "Hammasi to'g'ri bo'lsa, «To'lovga o'tish» tugmasini bosing.",
-  "Birinchi qadam: karta raqamini nusxalang.",
-  "Ikkinchi qadam: bank ilovangizda aynan ko'rsatilgan summani o'tkazing. Summani yaxlitlamang — shunda to'lovingiz avtomatik aniqlanadi.",
+  "Assalomu alaykum! Buyurtma uchun to'lovni uch oddiy qadamda qilamiz.",
+  "Manzilni kiritib, «To'lovga o'tish»ni bosganingizda shu sahifa ochiladi.",
+  "Birinchi qadam: karta raqami yonidagi tugmani bosib, raqamni nusxalang.",
+  "Ikkinchi qadam: Click, Payme yoki o'zingiz ishlatadigan boshqa bank ilovasini oching va aynan shu summani o'tkazing. Oxiridagi raqamlarni ham o'zgartirmang — to'lovingiz shu bo'yicha avtomatik aniqlanadi.",
   "Uchinchi qadam: pulni o'tkazgach, «To'lovni tekshirish» tugmasini bosing.",
   "To'lov tushishi bilan buyurtmangiz avtomatik tasdiqlanadi va Telegram'ga xabar keladi.",
   "Buyurtma holatini Profil bo'limidagi «Buyurtmalarim»dan kuzatib borasiz. Xaridingiz uchun rahmat!",
