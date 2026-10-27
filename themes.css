@@ -676,8 +676,8 @@ html[data-theme="minimal"] { --bg: #F3F2EE; --bg-rgb: 243 242 238; --n-0b0d24: #
    5 · MUZLI KO'K — komponentlar
    ===================================================================== */
 /* Bosh sahifa tepasi: tungi tog'lar manzarasi (sahifa bilan birga suriladi), pastga och ko'k fonga o'tadi */
-/* Bosh sahifa foni: kulrang qatlamli to'lqinlar, joyida qotib turadi (aylantirganda faqat tarkib siljiydi) */
-html[data-theme="ice"] #home.screen.active { background: #8E9095 url("icons/t/ice-bg.webp") center top / cover no-repeat scroll; }
+/* Bosh sahifa foni: kulrang qatlamli to'lqinlar, joyida qotib turadi (aylantirganda faqat tarkib siljiydi). Rasm 7 kun keshlanadi — almashtirganda ?v= ni oshiring */
+html[data-theme="ice"] #home.screen.active { background: #8E9095 url("icons/t/ice-bg.webp?v=2") center top / cover no-repeat scroll; }
 html[data-theme="ice"] body::before { background: none !important; }
 /* Sarlavha: ko'k plitkada sumka belgisi, oq nom va shior */
 html[data-theme="ice"] .home-header .logo { display: grid; grid-template-columns: 50px auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; position: relative; }

@@ -6760,7 +6760,7 @@ function renderThemeGrid() {
   const sel = themeSel || themeSaved || currentTheme();
   box.innerHTML = Object.entries(THEMES).map(([id, t]) => `
     <div class="th-card${sel.id === id ? ' on' : ''}" onclick="pickTheme('${id}')">
-      <div class="th-prev"><img src="icons/t/preview-${id}.webp" alt="" loading="lazy"></div>
+      <div class="th-prev"><img src="icons/t/preview-${id}.webp?v=2" alt="" loading="lazy"></div>
       <div class="th-name">${escHtml(t.name)}${themeSaved && themeSaved.id === id ? ' <span class="th-cur">joriy</span>' : ''}</div>
       <div class="th-desc">${escHtml(t.desc)}</div>
       <button type="button" class="th-mini" onclick="event.stopPropagation();previewThemeLive('${id}')"><i class="ti ti-eye"></i> Ko'rib chiqish</button>
