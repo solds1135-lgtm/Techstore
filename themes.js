@@ -155,7 +155,7 @@
     try { document.dispatchEvent(new CustomEvent('themechange', { detail: { id: id } })); } catch (e) {}
   }
 
-  // Muzli ko'k: pastki menyuda iOS'dagidek suyuq shisha "linza" — bosilgan tugmaga sakrab o'tadi, barmoq bilan surib tanlash mumkin
+  // Barcha dizaynlar: pastki menyuda iOS'dagidek suyuq shisha "linza" — bosilgan tugmaga sakrab o'tadi, barmoq bilan surib tanlash mumkin
   function lensSetup() {
     var nav = document.querySelector('.tab-nav');
     if (!nav || nav.__lens) return;
@@ -186,7 +186,7 @@
     }
     function haptic() { try { Telegram.WebApp.HapticFeedback.selectionChanged(); } catch (e) {} }
     nav.addEventListener('pointerdown', function (e) {
-      if (cur !== 'ice' || getComputedStyle(lens).display === 'none') return;
+      if (getComputedStyle(lens).display === 'none') return;
       start = { x: e.clientX, y: e.clientY }; drag = false; under = at(e.clientX);
       nav.classList.add('th-press');
     });

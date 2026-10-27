@@ -727,21 +727,37 @@ html[data-theme="ice"] .pd-similar { padding-top: 6px; padding-bottom: 22px; }
 html[data-theme="ice"] :is(.checkout-btn, .addr-next-btn, .send-pay-btn, .detail-add-btn, .home-btn, .settings-save-btn, .empty-btn, .ot-btn-main, .btn-purple) { background: var(--grad) !important; color: #fff; border: 0; border-radius: 16px !important; box-shadow: var(--float-btn) !important; }
 html[data-theme="ice"] :is(.profile-menu-item, .cart-item, .empty-state, .pay-card, .addr-card, .cart-summary, .pd-price-card, .sort-pill, .back-btn, .qty-btn) { background: #fff; border-color: transparent !important; box-shadow: var(--float) !important; }
 html[data-theme="ice"] .card-visual { background: linear-gradient(135deg, #2563EB 0%, #1E3A8A 100%); }
-/* Pastki menyu: ekrandan ajralib suzib turgan oq kapsula (telefonda) */
+/* Pastki menyu (barcha dizaynlar, telefonda): Telegram (iOS) uslubidagi suyuq shisha kapsula.
+   Faol tugma ostida "linza" — bosganda sakrab o'tadi, barmoq bilan surib tanlanadi (themes.js). Ranglar har dizaynda o'zgaruvchilar bilan */
+html[data-theme] {
+  --tn-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.10) 100%);
+  --tn-border: rgba(255, 255, 255, 0.5); --tn-hi: rgba(255, 255, 255, 0.7); --tn-fg: #1F2937; --tn-shadow: rgba(15, 20, 35, 0.35);
+  --lens-bg: rgba(255, 255, 255, 0.5); --lens-hi: rgba(255, 255, 255, 0.95); --lens-drag: rgba(255, 255, 255, 0.16);
+}
+html[data-theme="neon"] {
+  --tn-bg: linear-gradient(180deg, rgba(30, 28, 80, 0.42) 0%, rgba(10, 10, 36, 0.38) 100%);
+  --tn-border: rgba(255, 255, 255, 0.14); --tn-hi: rgba(255, 255, 255, 0.22); --tn-fg: rgba(236, 236, 255, 0.78); --tn-shadow: rgba(0, 0, 0, 0.55);
+  --lens-bg: rgba(255, 255, 255, 0.13); --lens-hi: rgba(255, 255, 255, 0.35); --lens-drag: rgba(255, 255, 255, 0.06);
+}
+html[data-theme="warm"] {
+  --tn-bg: linear-gradient(180deg, rgba(255, 248, 238, 0.30) 0%, rgba(247, 236, 220, 0.16) 100%);
+  --tn-border: rgba(255, 252, 245, 0.55); --tn-fg: #3A2A1E; --tn-shadow: rgba(60, 40, 20, 0.30);
+  --lens-bg: rgba(255, 250, 242, 0.62);
+}
+html[data-theme="minimal"] { --tn-fg: #1C1C1C; --tn-shadow: rgba(20, 20, 20, 0.22); }
+html[data-theme="bright"] { --tn-fg: #2A2340; --tn-shadow: rgba(70, 40, 110, 0.30); }
 @media (max-width: 1023px) {
-  html[data-theme="ice"] .tab-nav { left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: none; width: auto; max-width: 402px; margin: 0 auto; border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 999px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.10) 100%); backdrop-filter: blur(5px) saturate(1.8); -webkit-backdrop-filter: blur(5px) saturate(1.8); padding: 6px; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -1px 0 rgba(255, 255, 255, 0.2), 0 12px 30px -10px rgba(15, 20, 35, 0.35) !important; }
-  /* Telegram (iOS) uslubidagi suyuq shisha: faol tugma ostida "linza" — bosganda sakrab o'tadi, barmoq bilan surib bo'ladi (themes.js) */
-  html[data-theme="ice"] .tab-nav .tab-btn { position: relative; z-index: 1; border-radius: 999px; padding-top: 7px; padding-bottom: 7px; background: transparent !important; border-color: transparent !important; box-shadow: none !important; transition: color .25s ease, transform .35s cubic-bezier(.34, 1.56, .64, 1); }
-  html[data-theme="ice"] .tab-nav { overflow: visible; }
-  html[data-theme="ice"] .th-lens { display: block; position: absolute; left: 0; top: 0; z-index: 0; overflow: hidden; border-radius: 999px; pointer-events: none; background: rgba(255, 255, 255, 0.5); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 1px rgba(255, 255, 255, 0.35), 0 3px 10px -3px rgba(15, 20, 35, 0.22); transform: translate3d(var(--lx, 0px), 0, 0) scale(var(--ls, 1)); transition: transform .5s cubic-bezier(.34, 1.45, .64, 1), width .5s cubic-bezier(.34, 1.45, .64, 1), height .45s cubic-bezier(.34, 1.45, .64, 1), top .45s cubic-bezier(.34, 1.45, .64, 1), background .25s ease, box-shadow .25s ease; will-change: transform; }
-  html[data-theme="ice"] .tab-nav.th-press .th-lens { --ls: 1.08; }
-  /* Surilayotganda: iOS 26 dagidek tiniq shisha linza — menyudan katta, ichidagi tugmalarni kattalashtirib ko'rsatadi, chetida kamalak sinishi */
-  html[data-theme="ice"] .tab-nav.th-drag .tab-btn { transition: color .25s ease; will-change: transform; }
-  html[data-theme="ice"] .tab-nav.th-drag .th-lens { transition: width .2s ease, height .2s ease, top .2s ease; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.75), inset 3px 3px 5px -1px rgba(0, 190, 255, 0.45), inset -3px -3px 5px -1px rgba(255, 60, 200, 0.40), inset 0 -4px 7px -3px rgba(255, 210, 0, 0.35), inset 0 2px 1px rgba(255, 255, 255, 0.9), 0 10px 28px -8px rgba(15, 20, 35, 0.40); }
-  html[data-theme="ice"] .tab-btn { color: #1F2937; font-weight: 600; }
-  html[data-theme="ice"] .tab-btn.active, html[data-theme="ice"] .tab-btn.active i { color: var(--accent); }
-  html[data-theme="ice"] .tab-btn::after { display: none; }
-  html[data-theme="ice"] .screen.active { padding-bottom: 112px; }
+  html[data-theme] .tab-nav { left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: none; width: auto; max-width: 402px; margin: 0 auto; overflow: visible; border: 1px solid var(--tn-border); border-radius: 999px; background: var(--tn-bg); backdrop-filter: blur(5px) saturate(1.8); -webkit-backdrop-filter: blur(5px) saturate(1.8); padding: 6px; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: inset 0 1px 0 var(--tn-hi), inset 0 -1px 0 rgba(255, 255, 255, 0.12), 0 12px 30px -10px var(--tn-shadow) !important; }
+  html[data-theme] .tab-nav .tab-btn { position: relative; z-index: 1; color: var(--tn-fg); font-weight: 600; border-radius: 999px; padding-top: 7px; padding-bottom: 7px; background: transparent !important; border-color: transparent !important; box-shadow: none !important; transition: color .25s ease, transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+  html[data-theme] .tab-nav .tab-btn i { filter: none !important; transform: none; }
+  html[data-theme] .tab-nav .tab-btn.active, html[data-theme] .tab-nav .tab-btn.active i { color: var(--accent); }
+  html[data-theme] .tab-nav .tab-btn::after, html[data-theme] .tab-nav .tab-btn::before { display: none !important; }
+  html[data-theme] .th-lens { display: block; position: absolute; left: 0; top: 0; z-index: 0; overflow: hidden; border-radius: 999px; pointer-events: none; background: var(--lens-bg); box-shadow: inset 0 1px 0 var(--lens-hi), inset 0 -1px 1px rgba(255, 255, 255, 0.2), 0 3px 10px -3px rgba(15, 20, 35, 0.22); transform: translate3d(var(--lx, 0px), 0, 0) scale(var(--ls, 1)); transition: transform .5s cubic-bezier(.34, 1.45, .64, 1), width .5s cubic-bezier(.34, 1.45, .64, 1), height .45s cubic-bezier(.34, 1.45, .64, 1), top .45s cubic-bezier(.34, 1.45, .64, 1), background .25s ease, box-shadow .25s ease; will-change: transform; }
+  html[data-theme] .tab-nav.th-press .th-lens { --ls: 1.08; }
+  /* Surilayotganda: iOS 26 dagidek tiniq shisha linza — menyudan katta, chetida kamalak sinishi; yaqinidagi tugma kattalashib ko'tariladi */
+  html[data-theme] .tab-nav.th-drag .tab-btn { transition: color .25s ease; will-change: transform; }
+  html[data-theme] .tab-nav.th-drag .th-lens { transition: width .2s ease, height .2s ease, top .2s ease; background: var(--lens-drag); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.75), inset 3px 3px 5px -1px rgba(0, 190, 255, 0.45), inset -3px -3px 5px -1px rgba(255, 60, 200, 0.40), inset 0 -4px 7px -3px rgba(255, 210, 0, 0.35), inset 0 2px 1px rgba(255, 255, 255, 0.9), 0 10px 28px -8px rgba(15, 20, 35, 0.40); }
+  html[data-theme] .screen.active { padding-bottom: 112px; }
 }
 html[data-theme="ice"] .slide-cta { border: 0; border-radius: 14px; box-shadow: var(--float-btn) !important; }
 .th-lens { display: none; }
