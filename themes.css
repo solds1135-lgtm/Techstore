@@ -676,8 +676,8 @@ html[data-theme="minimal"] { --bg: #F3F2EE; --bg-rgb: 243 242 238; --n-0b0d24: #
    5 · MUZLI KO'K — komponentlar
    ===================================================================== */
 /* Bosh sahifa tepasi: tungi tog'lar manzarasi (sahifa bilan birga suriladi), pastga och ko'k fonga o'tadi */
-/* Bosh sahifa foni: to'q ko'k texnika rasmi, joyida qotib turadi (aylantirganda faqat tarkib siljiydi) */
-html[data-theme="ice"] #home.screen.active { background: #030B2E url("icons/t/ice-bg.webp") center top / cover no-repeat scroll; }
+/* Bosh sahifa foni: kulrang qatlamli to'lqinlar, joyida qotib turadi (aylantirganda faqat tarkib siljiydi) */
+html[data-theme="ice"] #home.screen.active { background: #8E9095 url("icons/t/ice-bg.webp") center top / cover no-repeat scroll; }
 html[data-theme="ice"] body::before { background: none !important; }
 /* Sarlavha: ko'k plitkada sumka belgisi, oq nom va shior */
 html[data-theme="ice"] .home-header .logo { display: grid; grid-template-columns: 50px auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; position: relative; }
@@ -685,11 +685,11 @@ html[data-theme="ice"] .home-header .logo::before { content: ''; grid-row: 1 / 3
 html[data-theme="ice"] .home-header .logo::after { content: ''; position: absolute; left: 12px; top: 50%; width: 26px; height: 26px; margin-top: -13px; background: #fff; -webkit-mask: url("icons/t/line/bag.svg") center / contain no-repeat; mask: url("icons/t/line/bag.svg") center / contain no-repeat; }
 html[data-theme="ice"] .home-header .logo-mark { display: none; }
 html[data-theme="ice"] .home-header .wm { grid-column: 2; grid-row: 1; align-self: end; font-weight: 800; letter-spacing: -0.02em; }
-html[data-theme="ice"] .home-header :is(.wm1, .wm2) { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #fff; }
-html[data-theme="ice"] .home-header .th-tagline { display: block; grid-column: 2; grid-row: 2; align-self: start; font-size: 12.5px; font-weight: 500; color: rgba(255, 255, 255, 0.82); margin-top: 2px; }
+html[data-theme="ice"] .home-header :is(.wm1, .wm2) { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #0F1B3D; }
+html[data-theme="ice"] .home-header .th-tagline { display: block; grid-column: 2; grid-row: 2; align-self: start; font-size: 12.5px; font-weight: 500; color: #4A5468; margin-top: 2px; }
 .th-tagline { display: none; }
-html[data-theme="ice"] .home-header :is(.cart-btn, .avatar) { background: rgba(255, 255, 255, 0.14) !important; border: 1px solid rgba(255, 255, 255, 0.28); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.5) !important; }
-html[data-theme="ice"] .home-header .cart-btn i { color: #fff; }
+html[data-theme="ice"] .home-header :is(.cart-btn, .avatar) { background: rgba(255, 255, 255, 0.7) !important; border: 1px solid rgba(255, 255, 255, 0.9); color: #0F1B3D; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 8px 18px -8px rgba(20, 24, 32, 0.35) !important; }
+html[data-theme="ice"] .home-header .cart-btn i { color: #0F1B3D; }
 html[data-theme="ice"] .home-header .cart-badge { background: var(--grad); border-color: transparent; }
 /* Qidiruv: oq "suzuvchi" kapsula, ko'k doira tugma */
 html[data-theme="ice"] .search-bar { background: #fff; border: 0; border-radius: 999px; box-shadow: var(--float) !important; }
@@ -705,7 +705,9 @@ html[data-theme="ice"] .cat-chip.active .ci { filter: brightness(0) invert(1); }
 html[data-theme="ice"] .cat-chip .ripple-wave { display: none; }
 /* Sarlavhalar */
 html[data-theme="ice"] :is(.section-title, .hs-title) { font-size: 19px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
-html[data-theme="ice"] #home :is(.section-title, .hs-title, .see-all) { color: #fff !important; text-shadow: 0 1px 10px rgba(2, 8, 30, 0.6); }
+/* Fon ochdan to'qqa o'tadi — sarlavhalar har qanday joyda o'qilishi uchun oq shisha "tabletka" ichida */
+html[data-theme="ice"] #home :is(.section-title, .hs-title) { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 6px 16px -8px rgba(20, 24, 32, 0.35); color: #0F1B3D !important; }
+html[data-theme="ice"] #home .see-all { color: #fff !important; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
 html[data-theme="ice"] .see-all { color: var(--accent); font-weight: 700; }
 /* Mahsulot kartochkalari: oq, yumaloq, havoda */
 html[data-theme="ice"] .prod-card { background: #fff !important; border: 0; border-radius: 20px; padding: 7px; overflow: hidden; box-shadow: var(--float) !important; }
