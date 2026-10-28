@@ -881,3 +881,75 @@ html[data-theme="ice"] .add-btn::after { background: linear-gradient(165deg, rgb
 @media (prefers-reduced-transparency: reduce) {
   html[data-theme] { --lg-base: var(--lg-solid); }
 }
+
+/* =====================================================================
+   NEON · Liquid Glass — barcha sahifalar (mahsulot, savat, manzil, to'lov, buyurtma, profil)
+   Bosh sahifadagi kartochkalar bilan bir xil shisha: oq-kumush chegara, yumshoq soya, kumush akslar.
+   Faqat neon dizaynda; admin panel tegilmaydi (selektorlar sahifalarga bog'langan).
+   ===================================================================== */
+html[data-theme="neon"] {
+  --pg-glass:
+    linear-gradient(115deg, transparent 30%, var(--lg-sheen) 46%, transparent 62%) padding-box,
+    radial-gradient(120% 60% at 0% 0%, var(--lg-tint), transparent 62%) padding-box,
+    linear-gradient(160deg, var(--lg-fill) 0%, var(--lg-fill2) 100%) padding-box,
+    linear-gradient(var(--lg-base), var(--lg-base)) padding-box,
+    linear-gradient(150deg, var(--lg-edge-hi) 0%, var(--lg-edge-lo) 38%, var(--lg-edge-lo) 70%, var(--lg-edge-hi) 140%) border-box;
+  --pg-field: rgba(255, 255, 255, 0.06);                 /* ichki maydonlar: shisha ichidagi engil chuqurcha */
+  --pg-field-border: rgba(235, 242, 255, 0.14);
+}
+/* Asosiy shisha panellar */
+html[data-theme="neon"] :is(.pd-price-card, .pd-perk, .pd-spec, .pd-share-btn, .cart-item, .cart-summary, .addr-card, .pay-card, .success-order, .pf-group, .empty-state, .hist-card, .oh-sum > div, .oh-tabs) {
+  background: var(--pg-glass) !important;
+  border: 1px solid transparent !important;
+  backdrop-filter: var(--lg-blur); -webkit-backdrop-filter: var(--lg-blur);
+  box-shadow: inset 0 1px 0 var(--lg-rim), var(--lg-shadow) !important;
+}
+html[data-theme="neon"] :is(.pd-perk, .pd-spec, .oh-sum > div) { box-shadow: inset 0 1px 0 var(--lg-rim), 0 10px 22px -14px rgba(2, 8, 30, 0.7) !important; }
+html[data-theme="neon"] .oh-sum > div::after { display: none; }
+html[data-theme="neon"] .pd-perk.pd-perk-accent { background: radial-gradient(90% 90% at 50% 0%, rgba(150, 120, 255, 0.22), transparent 70%) padding-box, var(--pg-glass) !important; }
+
+/* Mahsulot sahifasi: pastdan chiquvchi varaq — katta shisha (matn ko'p, shuning uchun biroz to'qroq) */
+html[data-theme="neon"] .pd-body {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 30%), linear-gradient(rgba(10, 20, 58, 0.62), rgba(8, 16, 48, 0.74)) !important;
+  border-top: 1px solid rgba(235, 242, 255, 0.26);
+  backdrop-filter: blur(26px) saturate(1.4); -webkit-backdrop-filter: blur(26px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.18), 0 -18px 40px -12px rgba(2, 8, 30, 0.55);
+}
+html[data-theme="neon"] .pd-body::before { background: rgba(235, 242, 255, 0.35); }
+html[data-theme="neon"] .pd-chip { background: rgba(255, 255, 255, 0.07); border-color: rgba(235, 242, 255, 0.18); color: #DCE3FF; }
+html[data-theme="neon"] .detail-price { background: none !important; -webkit-text-fill-color: #fff !important; color: #fff !important; }
+html[data-theme="neon"] .pd-spec-ic { background: rgba(255, 255, 255, 0.08) !important; }
+html[data-theme="neon"] .pd-cmp-btn { border-color: rgba(235, 242, 255, 0.22); background: rgba(255, 255, 255, 0.04); }
+html[data-theme="neon"] .pd-sim-img { background: rgba(255, 255, 255, 0.04) !important; }
+/* Pastdagi "Savatga qo'shish" paneli: to'q shisha, menyu bilan bir xil */
+html[data-theme="neon"] .detail-actions-fixed {
+  background: linear-gradient(180deg, rgba(16, 24, 58, 0.55) 0%, rgba(8, 14, 40, 0.66) 100%);
+  border: 1px solid rgba(235, 242, 255, 0.16);
+  backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.22), 0 14px 34px -10px rgba(0, 4, 24, 0.7);
+}
+
+/* Ichki maydonlar: inputlar, nusxa qatorlari, miqdor tugmalari */
+html[data-theme="neon"] :is(#address .form-input, .copy-row, .pay-amount-box, .qty-ctrl, .cart-item-img) {
+  background: var(--pg-field) !important;
+  border: 1px solid var(--pg-field-border) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 4, 24, 0.25) !important;
+}
+html[data-theme="neon"] #address .form-input:focus { border-color: rgba(170, 150, 255, 0.55) !important; box-shadow: 0 0 0 3px rgba(150, 120, 255, 0.16) !important; }
+
+/* Profil sarlavhasi: binafsha plashka o'rniga kumush shisha, ichida yengil binafsha yorug'lik */
+html[data-theme="neon"] .pf-hero {
+  background: radial-gradient(90% 120% at 100% 0%, rgba(160, 130, 255, 0.30), transparent 60%) padding-box, var(--pg-glass) !important;
+  border: 1px solid transparent;
+  backdrop-filter: var(--lg-blur); -webkit-backdrop-filter: var(--lg-blur);
+  box-shadow: inset 0 1px 0 var(--lg-rim), var(--lg-shadow);
+}
+html[data-theme="neon"] .pf-hero::before, html[data-theme="neon"] .pf-hero::after { opacity: .35; }
+html[data-theme="neon"] .pf-stat { background: rgba(255, 255, 255, 0.08); border-color: rgba(235, 242, 255, 0.20); box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.28), 0 10px 18px -12px rgba(2, 8, 30, 0.7); }
+html[data-theme="neon"] .pf-group .profile-menu-item + .profile-menu-item { border-top-color: rgba(235, 242, 255, 0.10) !important; }
+html[data-theme="neon"] .pf-group .profile-menu-icon { background: rgba(255, 255, 255, 0.08) !important; }
+
+/* Asosiy tugmalar: dizayn gradienti saqlanadi, ustida shisha yaltirog'i va yorug' chet */
+html[data-theme="neon"] :is(.checkout-btn, .addr-next-btn, .send-pay-btn, .home-btn, .detail-add-btn) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 6px rgba(255, 255, 255, 0.10), 0 12px 26px -12px rgba(110, 90, 255, 0.75) !important; }
+/* Mahsulot rasmi ramkasi: kamalak o'rniga aylanib turuvchi kumush-shisha yaltirog'i (nozik binafsha bilan) */
+html[data-theme="neon"] .pd-hero { background: conic-gradient(from var(--pd-ang), rgba(235, 242, 255, 0.60), rgba(235, 242, 255, 0.10) 25%, rgba(175, 150, 255, 0.40) 50%, rgba(235, 242, 255, 0.10) 75%, rgba(235, 242, 255, 0.60)); box-shadow: 0 18px 44px -14px rgba(2, 8, 30, 0.75), 0 0 0 1px rgba(235, 242, 255, 0.08); }
