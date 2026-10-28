@@ -964,3 +964,17 @@ html[data-theme="neon"] .screen-header {
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 24px), transparent);
   mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 24px), transparent);
 }
+/* Katalog (kategoriya) tugmalari: tanlanmaganlari kumush shisha, tanlangani yarim shaffof binafsha shisha + yorug' chet */
+html[data-theme="neon"] .cat-chip:not(.active) {
+  background: var(--pg-glass) !important;
+  border: 1px solid transparent !important;
+  color: rgba(240, 244, 255, 0.92);
+  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 8px 18px -12px rgba(2, 8, 30, 0.7) !important;
+}
+html[data-theme="neon"] .cat-chip.active {
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.14) 48%, transparent 64%), linear-gradient(135deg, rgba(118, 136, 255, 0.82) 0%, rgba(168, 140, 250, 0.82) 100%) !important;
+  border: 1px solid rgba(235, 242, 255, 0.40) !important;
+  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.50), inset 0 -2px 6px rgba(255, 255, 255, 0.10), 0 10px 22px -10px rgba(130, 110, 255, 0.70) !important;
+}
