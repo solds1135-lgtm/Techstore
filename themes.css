@@ -1017,3 +1017,27 @@ html[data-theme="neon"] :is(#filterModal, #compareModal, #reviewModal, #shopModa
   box-shadow: inset 0 1px 2px rgba(0, 4, 24, 0.25);
 }
 html[data-theme="neon"] #filterModal .settings-save-btn { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 12px 26px -12px rgba(110, 90, 255, 0.75) !important; }
+/* Orqaga va sarlavhadagi kichik tugmalar (♡ va boshq.) — kumush shisha (admin paneldagilar tegilmaydi) */
+html[data-theme="neon"] .screen:not(#admin) :is(.back-btn, .pd-icon-btn) {
+  background: var(--pg-glass) !important;
+  border: 1px solid transparent !important;
+  color: #fff;
+  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 8px 18px -12px rgba(2, 8, 30, 0.7);
+}
+/* Manzil sahifasidagi ochiluvchi ro'yxatlar (viloyat, tuman, BTS punktlari): to'q shisha, ichida kumush kartochkalar */
+html[data-theme="neon"] #address .custom-select-dropdown {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 40%), #16244F;   /* yaxlit: ostidagi maydonlar ro'yxat orqali ko'rinmasin */
+  border: 1px solid rgba(235, 242, 255, 0.20);
+  backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.18), 0 24px 48px -12px rgba(2, 8, 30, 0.85);
+}
+html[data-theme="neon"] #address .custom-select-option:hover { background: rgba(255, 255, 255, 0.07); }
+html[data-theme="neon"] #address .custom-select-option.selected { background: rgba(150, 125, 255, 0.18); color: #D6CCFF; }
+html[data-theme="neon"] #address .bts-point-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
+  border: 1px solid rgba(235, 242, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.14);
+}
+html[data-theme="neon"] #address .bts-point-card.selected { background: linear-gradient(160deg, rgba(150, 125, 255, 0.22) 0%, rgba(150, 125, 255, 0.08) 100%); border-color: rgba(190, 170, 255, 0.45); }
+html[data-theme="neon"] #address .bts-point-details-box { background: rgba(255, 255, 255, 0.04); border-color: rgba(235, 242, 255, 0.08); }
