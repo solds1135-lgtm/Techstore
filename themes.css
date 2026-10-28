@@ -734,7 +734,7 @@ html[data-theme] {
 }
 html[data-theme="neon"] {
   /* iOS 26 Telegram kabi: neytral, juda yengil to'q shisha — ortidagi narsa deyarli aniq ko'rinadi */
-  --tn-bg: linear-gradient(180deg, rgba(40, 40, 52, 0.30) 0%, rgba(22, 22, 32, 0.38) 100%);
+  --tn-bg: linear-gradient(180deg, rgba(16, 24, 58, 0.52) 0%, rgba(8, 14, 40, 0.62) 100%);   /* to'qroq — ikonka va yozuvlar aniq */
   --tn-border: rgba(255, 255, 255, 0.16); --tn-hi: rgba(255, 255, 255, 0.34); --tn-fg: #FFFFFF; --tn-shadow: rgba(0, 0, 0, 0.55);
   --lens-bg: rgba(255, 255, 255, 0.13); --lens-hi: rgba(255, 255, 255, 0.22); --lens-drag: rgba(255, 255, 255, 0.04);
 }
@@ -813,7 +813,7 @@ html[data-theme="neon"] {
   --lg-tint: rgba(160, 120, 255, 0.20); --lg-tint2: rgba(80, 150, 255, 0.16);   /* fondagi binafsha (chapda) va ko'k (o'ngda) yorug'lik akslari */
   --lg-sheen: rgba(255, 255, 255, 0.05);
   --lg-shadow: 0 16px 34px -18px rgba(8, 4, 50, 0.65);
-  --lg-blur: blur(9px) saturate(1.6) brightness(1.05);
+  --lg-blur: blur(16px) saturate(1.5) brightness(1.04);   /* mahsulot ortidagi fon biroz xira — mahsulot ajralib turadi */
   --lg-solid: #161a58;
 }
 html[data-theme="ice"] { --lg-fill: rgba(255, 255, 255, 0.56); --lg-fill2: rgba(255, 255, 255, 0.36); --lg-edge-lo: rgba(255, 255, 255, 0.35); }
