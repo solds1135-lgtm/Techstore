@@ -806,7 +806,7 @@ html[data-theme] {
 }
 html[data-theme="neon"] {
   /* Shaffofroq: ortidagi binafsha-ko'k fon o'z ranglari bilan ko'rinadi; kuchli xiralashtirish matnni aniq qoldiradi */
-  --lg-base: rgba(24, 18, 84, 0.24);
+  --lg-base: rgba(24, 22, 90, 0.34);
   --lg-fill: rgba(255, 255, 255, 0.10); --lg-fill2: rgba(255, 255, 255, 0.02);
   --lg-rim: rgba(255, 255, 255, 0.14);
   --lg-edge-hi: rgba(255, 255, 255, 0.24); --lg-edge-lo: rgba(255, 255, 255, 0.04);
