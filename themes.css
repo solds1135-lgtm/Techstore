@@ -1027,13 +1027,27 @@ html[data-theme="neon"] .screen:not(#admin) :is(.back-btn, .pd-icon-btn) {
 }
 /* Manzil sahifasidagi ochiluvchi ro'yxatlar (viloyat, tuman, BTS punktlari): to'q shisha, ichida kumush kartochkalar */
 html[data-theme="neon"] #address .custom-select-dropdown {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 40%), #16244F;   /* yaxlit: ostidagi maydonlar ro'yxat orqali ko'rinmasin */
-  border: 1px solid rgba(235, 242, 255, 0.20);
+  /* yaxlit (ostidagi maydonlar ko'rinmasin), lekin kartochkalar kabi kumush-ko'k shisha rangida: yuqori-chapda yorug'lik, qiya yaltiroq */
+  background:
+    linear-gradient(115deg, transparent 30%, rgba(235, 242, 255, 0.06) 46%, transparent 62%) padding-box,
+    radial-gradient(120% 50% at 0% 0%, rgba(225, 235, 255, 0.12), transparent 60%) padding-box,
+    linear-gradient(160deg, #3A4778 0%, #283460 55%, #222D55 100%) padding-box,
+    linear-gradient(150deg, rgba(235, 242, 255, 0.40) 0%, rgba(235, 242, 255, 0.10) 38%, rgba(235, 242, 255, 0.10) 70%, rgba(235, 242, 255, 0.30) 140%) border-box;
+  border: 1px solid transparent;
+  padding: 8px;
   backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4);
   box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.18), 0 24px 48px -12px rgba(2, 8, 30, 0.85);
 }
-html[data-theme="neon"] #address .custom-select-option:hover { background: rgba(255, 255, 255, 0.07); }
-html[data-theme="neon"] #address .custom-select-option.selected { background: rgba(150, 125, 255, 0.18); color: #D6CCFF; }
+html[data-theme="neon"] #address .custom-select-option { position: relative; color: rgba(240, 244, 255, 0.90); border-radius: 14px; }
+html[data-theme="neon"] #address .custom-select-option + .custom-select-option::before { content: ''; position: absolute; left: 16px; right: 16px; top: -1px; height: 1px; background: rgba(235, 242, 255, 0.08); }
+html[data-theme="neon"] #address .custom-select-option:hover { background: rgba(255, 255, 255, 0.08); }
+html[data-theme="neon"] #address .custom-select-option.selected {
+  background: linear-gradient(135deg, rgba(118, 136, 255, 0.55) 0%, rgba(168, 140, 250, 0.50) 100%);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.40), inset 0 0 0 1px rgba(235, 242, 255, 0.25), 0 8px 18px -10px rgba(130, 110, 255, 0.7);
+}
+html[data-theme="neon"] #address .custom-select-option.selected::before, html[data-theme="neon"] #address .custom-select-option.selected + .custom-select-option::before { display: none; }
+html[data-theme="neon"] #address .custom-select-option.selected::after { content: '✓'; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-weight: 800; color: #fff; }
 html[data-theme="neon"] #address .bts-point-card {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
   border: 1px solid rgba(235, 242, 255, 0.14);
