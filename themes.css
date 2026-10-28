@@ -978,3 +978,42 @@ html[data-theme="neon"] .cat-chip.active {
   backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.50), inset 0 -2px 6px rgba(255, 255, 255, 0.10), 0 10px 22px -10px rgba(130, 110, 255, 0.70) !important;
 }
+/* "Tavsiya" (saralash) tugmasi — kategoriya tugmalari bilan bir xil kumush shisha */
+html[data-theme="neon"] .sort-pill {
+  background: var(--pg-glass) !important;
+  border: 1px solid transparent !important;
+  color: rgba(240, 244, 255, 0.92);
+  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 8px 18px -12px rgba(2, 8, 30, 0.7);
+}
+html[data-theme="neon"] .sort-pill.on { color: #D6CCFF; }
+
+/* Xaridor oynalari (filtr, solishtirish, sharh, do'kon ochish, taklif, dasturchi): qora parda o'rniga xira sahifa,
+   varaq — mahsulot sahifasidagi kabi to'q shisha. Admin oynalari tegilmaydi. */
+html[data-theme="neon"] :is(#filterModal, #compareModal, #reviewModal, #shopModal, #refModal, #devModal) {
+  background: rgba(4, 10, 32, 0.50);
+  backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2);
+}
+html[data-theme="neon"] :is(#filterModal, #compareModal, #reviewModal, #shopModal, #refModal, #devModal) .modal-sheet {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.03) 30%), linear-gradient(rgba(12, 22, 62, 0.70), rgba(8, 16, 48, 0.82));
+  border-top: 1px solid rgba(235, 242, 255, 0.28);
+  backdrop-filter: blur(26px) saturate(1.4); -webkit-backdrop-filter: blur(26px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.18), 0 -18px 40px -12px rgba(2, 8, 30, 0.6);
+}
+html[data-theme="neon"] :is(#filterModal, #compareModal, #reviewModal) .fs-chip:not(.on) {
+  background: var(--pg-glass);
+  border: 1px solid transparent;
+  color: rgba(240, 244, 255, 0.92);
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 6px 14px -10px rgba(2, 8, 30, 0.7);
+}
+html[data-theme="neon"] :is(#filterModal, #compareModal, #reviewModal) .fs-chip.on {
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.14) 48%, transparent 64%), linear-gradient(135deg, rgba(118, 136, 255, 0.82) 0%, rgba(168, 140, 250, 0.82) 100%);
+  border: 1px solid rgba(235, 242, 255, 0.40);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.50), 0 8px 18px -10px rgba(130, 110, 255, 0.70);
+}
+html[data-theme="neon"] :is(#filterModal, #compareModal, #reviewModal, #shopModal, #refModal, #devModal) .form-input {
+  background: var(--pg-field) !important;
+  border: 1px solid var(--pg-field-border) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 4, 24, 0.25);
+}
+html[data-theme="neon"] #filterModal .settings-save-btn { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 12px 26px -12px rgba(110, 90, 255, 0.75) !important; }
