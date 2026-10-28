@@ -4822,12 +4822,13 @@ html.has-shop-logo .home-header .logo-mark { display: inline-block !important; }
 .pay-guide-btn:active { transform: scale(.95); }
 .pay-guide-btn i svg { fill: currentColor; stroke: none; width: 10px; height: 10px; margin-left: 1px; }
 html.tenant .pay-guide-btn { display: none; }
-#payGuide { position: fixed; inset: 0; z-index: 10050; display: none; align-items: center; justify-content: center; background: rgba(4,4,16,.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); padding: calc(env(safe-area-inset-top, 0px) + 56px) 16px calc(env(safe-area-inset-bottom, 0px) + 20px); opacity: 0; transition: opacity .22s ease; }
+#payGuide { position: fixed; inset: 0; z-index: 10050; display: none; flex-direction: column; gap: 14px; align-items: center; justify-content: center; background: rgba(4,4,16,.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); padding: calc(12px + max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px)) 16px calc(16px + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px))); opacity: 0; transition: opacity .22s ease; }
 #payGuide.open { display: flex; }
 #payGuide.show { opacity: 1; }
-#payGuide video { display: block; width: min(100%, calc((100vh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 9 / 16)); height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 22px; background: #0b0a24; box-shadow: 0 30px 80px -20px rgba(0,0,0,.9); transform: scale(.94); transition: transform .25s cubic-bezier(.2,.9,.3,1.2); }
+#payGuide video { display: block; flex: none; width: min(100%, calc((100vh - 110px - max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px) - max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px))) * 9 / 16)); height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 22px; background: #0b0a24; box-shadow: 0 30px 80px -20px rgba(0,0,0,.9); transform: scale(.94); transition: transform .25s cubic-bezier(.2,.9,.3,1.2); }
 #payGuide.show video { transform: none; }
-.pay-guide-close { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 14px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.12); color: #fff; font-size: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.pay-guide-close { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 28px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.14); color: #fff; font: 700 16px/1 inherit; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pay-guide-close:active { transform: scale(.96); }
 </style>
 
 <!-- ===== KIRISH INTROSI (~3.3 s): bo'sh quti chiqadi → mahsulotlar qutiga tushadi → "TechStore" yozuvi ko'tariladi ===== -->
@@ -5485,8 +5486,8 @@ html.tenant .pay-guide-btn { display: none; }
 
   <!-- To'lov qo'llanmasi videosi -->
   <div id="payGuide" onclick="if (event.target === this) closePayGuide()">
-    <button class="pay-guide-close" onclick="closePayGuide()" aria-label="Yopish"><i class="ti ti-x"></i></button>
     <video id="payGuideVideo" playsinline webkit-playsinline controls preload="none" poster="icons/v/tolov-qollanma.webp?v=1"></video>
+    <button class="pay-guide-close" onclick="closePayGuide()"><i class="ti ti-x"></i>Yopish</button>
   </div>
 
   <!-- SUCCESS -->
@@ -6490,6 +6491,7 @@ if(tg) {
 
   tg.BackButton.onClick(() => {
     if (typeof ZV !== 'undefined' && ZV.open) { closeImgZoom(); return; }
+    if (document.getElementById('payGuide')?.classList.contains('open')) { closePayGuide(); return; }
     const active = document.querySelector('.screen.active');
     if(active) {
       if(active.id === 'detail') {
