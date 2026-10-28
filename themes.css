@@ -797,46 +797,56 @@ html[data-theme] {
   --lg-fill: rgba(255, 255, 255, 0.62); --lg-fill2: rgba(255, 255, 255, 0.38);
   --lg-rim: rgba(255, 255, 255, 0.9);                        /* yuqori chetdagi yorug' chiziq */
   --lg-edge: rgb(var(--fg-rgb) / 0.07);                      /* tashqi nozik chegara */
+  --lg-edge-hi: rgba(255, 255, 255, 0.95); --lg-edge-lo: rgb(var(--fg-rgb) / 0.08);   /* chegara: tepa-chapda yorug', pastda fonga singadi */
+  --lg-sheen: rgba(255, 255, 255, 0.18);                     /* qiya yaltiroq */
   --lg-tint: rgb(var(--ac-rgb) / 0.10); --lg-tint2: rgb(var(--ac2-rgb) / 0.08);   /* yengil rangli akslar */
   --lg-shadow: 0 1px 1px rgb(var(--fg-rgb) / 0.04), 0 14px 30px -16px rgb(var(--fg-rgb) / 0.30);
   --lg-blur: blur(16px) saturate(1.8);
   --lg-solid: var(--card);
 }
 html[data-theme="neon"] {
-  --lg-base: rgba(22, 18, 78, 0.46);
-  --lg-fill: rgba(255, 255, 255, 0.14); --lg-fill2: rgba(255, 255, 255, 0.04);
-  --lg-rim: rgba(255, 255, 255, 0.32);
-  --lg-edge: rgba(200, 190, 255, 0.20);
-  --lg-tint: rgba(150, 110, 255, 0.32); --lg-tint2: rgba(70, 150, 255, 0.24);   /* binafsha-ko'k akslar */
-  --lg-shadow: 0 18px 36px -18px rgba(5, 3, 40, 0.75);
-  --lg-blur: blur(18px) saturate(1.5);
+  /* Shaffofroq: ortidagi binafsha-ko'k fon o'z ranglari bilan ko'rinadi; kuchli xiralashtirish matnni aniq qoldiradi */
+  --lg-base: rgba(24, 18, 84, 0.24);
+  --lg-fill: rgba(255, 255, 255, 0.10); --lg-fill2: rgba(255, 255, 255, 0.02);
+  --lg-rim: rgba(255, 255, 255, 0.14);
+  --lg-edge-hi: rgba(255, 255, 255, 0.24); --lg-edge-lo: rgba(255, 255, 255, 0.04);
+  --lg-tint: rgba(160, 120, 255, 0.20); --lg-tint2: rgba(80, 150, 255, 0.16);   /* fondagi binafsha (chapda) va ko'k (o'ngda) yorug'lik akslari */
+  --lg-sheen: rgba(255, 255, 255, 0.05);
+  --lg-shadow: 0 16px 34px -18px rgba(8, 4, 50, 0.65);
+  --lg-blur: blur(9px) saturate(1.6) brightness(1.05);
   --lg-solid: #161a58;
 }
-html[data-theme="ice"] { --lg-fill: rgba(255, 255, 255, 0.56); --lg-fill2: rgba(255, 255, 255, 0.36); --lg-edge: rgba(255, 255, 255, 0.55); }
+html[data-theme="ice"] { --lg-fill: rgba(255, 255, 255, 0.56); --lg-fill2: rgba(255, 255, 255, 0.36); --lg-edge-lo: rgba(255, 255, 255, 0.35); }
 html[data-theme="warm"] { --lg-fill: rgba(255, 252, 245, 0.70); --lg-fill2: rgba(255, 250, 240, 0.48); }
 
 /* Mahsulot kartochkalari (asosiy to'r va gorizontal mini-kartalar) */
 html[data-theme] :is(.prod-card, .pd-sim) {
+  border: 1px solid transparent !important;
   background:
-    radial-gradient(120% 60% at 0% 0%, var(--lg-tint), transparent 62%),
-    radial-gradient(90% 50% at 100% 100%, var(--lg-tint2), transparent 66%),
-    linear-gradient(160deg, var(--lg-fill) 0%, var(--lg-fill2) 100%),
-    linear-gradient(var(--lg-base), var(--lg-base)) !important;
-  border: 1px solid var(--lg-edge) !important;
+    linear-gradient(115deg, transparent 30%, var(--lg-sheen) 46%, transparent 62%) padding-box,
+    radial-gradient(120% 60% at 0% 0%, var(--lg-tint), transparent 62%) padding-box,
+    radial-gradient(90% 55% at 100% 100%, var(--lg-tint2), transparent 66%) padding-box,
+    linear-gradient(160deg, var(--lg-fill) 0%, var(--lg-fill2) 100%) padding-box,
+    linear-gradient(var(--lg-base), var(--lg-base)) padding-box,
+    linear-gradient(150deg, var(--lg-edge-hi) 0%, var(--lg-edge-lo) 38%, var(--lg-edge-lo) 70%, var(--lg-edge-hi) 140%) border-box !important;
   backdrop-filter: var(--lg-blur); -webkit-backdrop-filter: var(--lg-blur);
-  box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -1px 0 rgba(255, 255, 255, 0.08), var(--lg-shadow) !important;
+  box-shadow: inset 0 1px 0 var(--lg-rim), var(--lg-shadow) !important;
 }
+/* Neon: rasm va matn shisha ustida aniq qoladi */
+html[data-theme="neon"] :is(.prod-name, .prod-price, .pd-sim-name, .pd-sim-price) { text-shadow: 0 1px 8px rgba(10, 6, 50, 0.45); }
+html[data-theme="neon"] .prod-card .prod-img img { filter: drop-shadow(0 6px 10px rgba(10, 6, 50, 0.25)); }
 html[data-theme] .prod-card .prod-info, html[data-theme] .pd-sim-info { background: transparent !important; border-top: 0 !important; }
 html[data-theme] .prod-card .prod-info::before { display: none; }
 
 /* Qidiruv paneli: yarim shaffof shisha, nozik oq chegara, ichki yorug'lik (funksiyasi o'zgarmaydi) */
 html[data-theme] .search-bar {
-  background: linear-gradient(160deg, var(--lg-fill) 0%, var(--lg-fill2) 100%), linear-gradient(var(--lg-base), var(--lg-base)) !important;
-  border: 1px solid var(--lg-edge) !important;
+  border: 1px solid transparent !important;
+  background: linear-gradient(160deg, var(--lg-fill) 0%, var(--lg-fill2) 100%) padding-box, linear-gradient(var(--lg-base), var(--lg-base)) padding-box,
+    linear-gradient(170deg, var(--lg-edge-hi) 0%, var(--lg-edge-lo) 45%, var(--lg-edge-lo) 100%) border-box !important;
   backdrop-filter: var(--lg-blur); -webkit-backdrop-filter: var(--lg-blur);
   box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 0 12px rgba(255, 255, 255, 0.06), var(--lg-shadow) !important;
 }
-html[data-theme] .search-bar:focus-within { border-color: rgb(var(--ac-rgb) / 0.45) !important; box-shadow: inset 0 1px 0 var(--lg-rim), 0 0 0 3px rgb(var(--ac-rgb) / 0.14), var(--lg-shadow) !important; }
+html[data-theme] .search-bar:focus-within { box-shadow: inset 0 1px 0 var(--lg-rim), 0 0 0 3px rgb(var(--ac-rgb) / 0.14), var(--lg-shadow) !important; }
 
 /* Sarlavhadagi savat tugmasi */
 html[data-theme] .home-header .cart-btn {
@@ -856,8 +866,10 @@ html[data-theme="ice"] .add-btn::after { background: linear-gradient(165deg, rgb
   html[data-theme] .tab-nav { bottom: calc(12px + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px))); }
   html[data-theme] .tab-nav .tab-btn i { transition: filter .3s ease, color .25s ease; }
   html[data-theme] .tab-nav .tab-btn.active i { filter: drop-shadow(0 0 6px rgb(var(--ac-rgb) / 0.55)) !important; }
-  html[data-theme="neon"] .tab-nav .tab-btn.active, html[data-theme="neon"] .tab-nav .tab-btn.active i { color: #C3AEFF; }
-  html[data-theme="neon"] .tab-nav .tab-btn.active i { filter: drop-shadow(0 0 5px rgba(170, 130, 255, 0.95)) drop-shadow(0 0 12px rgba(140, 100, 255, 0.6)) !important; }
+  html[data-theme="neon"] .tab-nav .tab-btn.active, html[data-theme="neon"] .tab-nav .tab-btn.active i { color: #CDBBFF; }
+  html[data-theme="neon"] .tab-nav .tab-btn.active i { filter: drop-shadow(0 0 5px rgba(170, 135, 255, 0.7)) !important; }
+  /* Faol bo'lim ostidagi linza: ichidan nozik binafsha yorug'lik (surilganda iOS tiniq linzasi o'zgarmaydi) */
+  html[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens { background: radial-gradient(80% 120% at 50% 100%, rgba(160, 125, 255, 0.30), rgba(160, 125, 255, 0) 70%), rgba(255, 255, 255, 0.10); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(190, 160, 255, 0.22), 0 0 16px -2px rgba(150, 110, 255, 0.35); }
   html[data-theme="minimal"] .tab-nav .tab-btn.active i { filter: none !important; }
 }
 
