@@ -785,3 +785,87 @@ html[data-theme="ice"] :is(.prod-card, .pd-sim) { box-shadow: inset 0 1px 0 rgba
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 1px 0 0 rgba(255, 255, 255, 0.10), inset -1px 0 0 rgba(255, 255, 255, 0.10), inset 0 -1px 0 rgba(255, 255, 255, 0.12), inset 0 0 14px rgba(255, 255, 255, 0.05), 0 10px 30px -8px rgba(0, 0, 0, 0.6) !important; }
   html[data-theme="neon"] .th-lens { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
 }
+
+/* =====================================================================
+   LIQUID GLASS — barcha 5 dizayn ustidan umumiy shisha qatlami
+   Qidiruv, mahsulot kartochkalari, savat tugmasi, sarlavha tugmalari va pastki menyu.
+   Ranglar har dizaynning o'z urg'usidan olinadi (--ac-rgb, --ac2-rgb) — dizaynlar o'z xarakterini saqlaydi.
+   backdrop-filter ishlamaydigan brauzer va "shaffoflikni kamaytirish" yoqilgan qurilmada to'liq (yaxlit) fon ishlatiladi.
+   ===================================================================== */
+html[data-theme] {
+  --lg-base: transparent;                                   /* shisha ostidagi rang (to'q dizaynda kerak) */
+  --lg-fill: rgba(255, 255, 255, 0.62); --lg-fill2: rgba(255, 255, 255, 0.38);
+  --lg-rim: rgba(255, 255, 255, 0.9);                        /* yuqori chetdagi yorug' chiziq */
+  --lg-edge: rgb(var(--fg-rgb) / 0.07);                      /* tashqi nozik chegara */
+  --lg-tint: rgb(var(--ac-rgb) / 0.10); --lg-tint2: rgb(var(--ac2-rgb) / 0.08);   /* yengil rangli akslar */
+  --lg-shadow: 0 1px 1px rgb(var(--fg-rgb) / 0.04), 0 14px 30px -16px rgb(var(--fg-rgb) / 0.30);
+  --lg-blur: blur(16px) saturate(1.8);
+  --lg-solid: var(--card);
+}
+html[data-theme="neon"] {
+  --lg-base: rgba(22, 18, 78, 0.46);
+  --lg-fill: rgba(255, 255, 255, 0.14); --lg-fill2: rgba(255, 255, 255, 0.04);
+  --lg-rim: rgba(255, 255, 255, 0.32);
+  --lg-edge: rgba(200, 190, 255, 0.20);
+  --lg-tint: rgba(150, 110, 255, 0.32); --lg-tint2: rgba(70, 150, 255, 0.24);   /* binafsha-ko'k akslar */
+  --lg-shadow: 0 18px 36px -18px rgba(5, 3, 40, 0.75);
+  --lg-blur: blur(18px) saturate(1.5);
+  --lg-solid: #161a58;
+}
+html[data-theme="ice"] { --lg-fill: rgba(255, 255, 255, 0.56); --lg-fill2: rgba(255, 255, 255, 0.36); --lg-edge: rgba(255, 255, 255, 0.55); }
+html[data-theme="warm"] { --lg-fill: rgba(255, 252, 245, 0.70); --lg-fill2: rgba(255, 250, 240, 0.48); }
+
+/* Mahsulot kartochkalari (asosiy to'r va gorizontal mini-kartalar) */
+html[data-theme] :is(.prod-card, .pd-sim) {
+  background:
+    radial-gradient(120% 60% at 0% 0%, var(--lg-tint), transparent 62%),
+    radial-gradient(90% 50% at 100% 100%, var(--lg-tint2), transparent 66%),
+    linear-gradient(160deg, var(--lg-fill) 0%, var(--lg-fill2) 100%),
+    linear-gradient(var(--lg-base), var(--lg-base)) !important;
+  border: 1px solid var(--lg-edge) !important;
+  backdrop-filter: var(--lg-blur); -webkit-backdrop-filter: var(--lg-blur);
+  box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -1px 0 rgba(255, 255, 255, 0.08), var(--lg-shadow) !important;
+}
+html[data-theme] .prod-card .prod-info, html[data-theme] .pd-sim-info { background: transparent !important; border-top: 0 !important; }
+html[data-theme] .prod-card .prod-info::before { display: none; }
+
+/* Qidiruv paneli: yarim shaffof shisha, nozik oq chegara, ichki yorug'lik (funksiyasi o'zgarmaydi) */
+html[data-theme] .search-bar {
+  background: linear-gradient(160deg, var(--lg-fill) 0%, var(--lg-fill2) 100%), linear-gradient(var(--lg-base), var(--lg-base)) !important;
+  border: 1px solid var(--lg-edge) !important;
+  backdrop-filter: var(--lg-blur); -webkit-backdrop-filter: var(--lg-blur);
+  box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 0 12px rgba(255, 255, 255, 0.06), var(--lg-shadow) !important;
+}
+html[data-theme] .search-bar:focus-within { border-color: rgb(var(--ac-rgb) / 0.45) !important; box-shadow: inset 0 1px 0 var(--lg-rim), 0 0 0 3px rgb(var(--ac-rgb) / 0.14), var(--lg-shadow) !important; }
+
+/* Sarlavhadagi savat tugmasi */
+html[data-theme] .home-header .cart-btn {
+  background: linear-gradient(160deg, var(--lg-fill) 0%, var(--lg-fill2) 100%), linear-gradient(var(--lg-base), var(--lg-base)) !important;
+  border: 1px solid var(--lg-edge);
+  backdrop-filter: var(--lg-blur); -webkit-backdrop-filter: var(--lg-blur);
+  box-shadow: inset 0 1px 0 var(--lg-rim), var(--lg-shadow) !important;
+}
+
+/* "Savatga qo'shish" tugmasi: dizayn rangi saqlanadi, ustiga shisha yaltirog'i va chetida yorug'lik */
+html[data-theme] .add-btn:not(.added) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 -2px 5px rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.20), 0 6px 14px -6px rgb(var(--ac-rgb) / 0.55) !important; }
+html[data-theme] .add-btn::after { background: linear-gradient(165deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 42%, rgba(255, 255, 255, 0) 58%); }
+html[data-theme="ice"] .add-btn::after { background: linear-gradient(165deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 55%); }
+
+/* Pastki menyu: faol ikonka yorqin nur bilan; iPhone pastki xavfsiz zonasi (Telegram to'liq ekran rejimi ham) */
+@media (max-width: 1023px) {
+  html[data-theme] .tab-nav { bottom: calc(12px + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px))); }
+  html[data-theme] .tab-nav .tab-btn i { transition: filter .3s ease, color .25s ease; }
+  html[data-theme] .tab-nav .tab-btn.active i { filter: drop-shadow(0 0 6px rgb(var(--ac-rgb) / 0.55)) !important; }
+  html[data-theme="neon"] .tab-nav .tab-btn.active, html[data-theme="neon"] .tab-nav .tab-btn.active i { color: #C3AEFF; }
+  html[data-theme="neon"] .tab-nav .tab-btn.active i { filter: drop-shadow(0 0 5px rgba(170, 130, 255, 0.95)) drop-shadow(0 0 12px rgba(140, 100, 255, 0.6)) !important; }
+  html[data-theme="minimal"] .tab-nav .tab-btn.active i { filter: none !important; }
+}
+
+/* Shisha ishlamasa yoki foydalanuvchi shaffoflikni kamaytirgan bo'lsa — yaxlit, o'qiladigan fon */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-theme] { --lg-base: var(--lg-solid); }
+  html[data-theme] .tab-nav { background: var(--lg-solid) !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme] { --lg-base: var(--lg-solid); }
+}
