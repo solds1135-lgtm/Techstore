@@ -806,14 +806,14 @@ html[data-theme] {
 }
 html[data-theme="neon"] {
   /* Shaffofroq: ortidagi binafsha-ko'k fon o'z ranglari bilan ko'rinadi; kuchli xiralashtirish matnni aniq qoldiradi */
-  --lg-base: rgba(14, 26, 70, 0.40);   /* matn uchun yetarli kontrast */
-  --lg-fill: rgba(255, 255, 255, 0.10); --lg-fill2: rgba(255, 255, 255, 0.02);
+  --lg-base: rgba(16, 28, 74, 0.36);   /* matn uchun yetarli kontrast */
+  --lg-fill: rgba(255, 255, 255, 0.15); --lg-fill2: rgba(255, 255, 255, 0.06);   /* fondan biroz yorug'roq — kartochka ajralib turadi */
   --lg-rim: rgba(235, 242, 255, 0.16);
-  --lg-edge-hi: rgba(228, 236, 255, 0.26); --lg-edge-lo: rgba(228, 236, 255, 0.04);   /* oq-kumush chet */
+  --lg-edge-hi: rgba(235, 242, 255, 0.34); --lg-edge-lo: rgba(235, 242, 255, 0.10);   /* nozik oq chegara, butun atrofda */
   --lg-tint: rgba(225, 235, 255, 0.10); --lg-tint2: rgba(170, 195, 255, 0.07);   /* oq-kumush akslar — rang qo'shmaydi, mahsulot e'tiborda */
   --lg-sheen: rgba(235, 242, 255, 0.06);   /* yumshoq yorug'lik sinishi */
-  --lg-shadow: 0 16px 34px -18px rgba(8, 4, 50, 0.65);
-  --lg-blur: blur(16px) saturate(1.5) brightness(1.04);   /* mahsulot ortidagi fon biroz xira — mahsulot ajralib turadi */
+  --lg-shadow: 0 2px 6px rgba(2, 8, 30, 0.25), 0 20px 40px -18px rgba(2, 8, 30, 0.85);   /* fondan ko'tarilib turadi */
+  --lg-blur: blur(22px) saturate(1.4) brightness(1.04);   /* mahsulot ortidagi fon biroz xira — mahsulot ajralib turadi */
   --lg-solid: #161a58;
 }
 html[data-theme="ice"] { --lg-fill: rgba(255, 255, 255, 0.56); --lg-fill2: rgba(255, 255, 255, 0.36); --lg-edge-lo: rgba(255, 255, 255, 0.35); }
@@ -866,10 +866,10 @@ html[data-theme="ice"] .add-btn::after { background: linear-gradient(165deg, rgb
   html[data-theme] .tab-nav { bottom: calc(12px + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px))); }
   html[data-theme] .tab-nav .tab-btn i { transition: filter .3s ease, color .25s ease; }
   html[data-theme] .tab-nav .tab-btn.active i { filter: drop-shadow(0 0 6px rgb(var(--ac-rgb) / 0.55)) !important; }
-  html[data-theme="neon"] .tab-nav .tab-btn.active, html[data-theme="neon"] .tab-nav .tab-btn.active i { color: #C9D2FF; }
-  html[data-theme="neon"] .tab-nav .tab-btn.active i { filter: drop-shadow(0 0 4px rgba(120, 150, 255, 0.75)) drop-shadow(0 0 9px rgba(150, 120, 255, 0.35)) !important; }   /* nozik moviy-binafsha nur */
+  html[data-theme="neon"] .tab-nav .tab-btn.active, html[data-theme="neon"] .tab-nav .tab-btn.active i { color: #D6CCFF; }
+  html[data-theme="neon"] .tab-nav .tab-btn.active i { filter: drop-shadow(0 0 4px rgba(165, 135, 255, 0.75)) drop-shadow(0 0 10px rgba(150, 115, 255, 0.35)) !important; }   /* yengil binafsha nur */
   /* Faol bo'lim ostidagi linza: ichidan nozik binafsha yorug'lik (surilganda iOS tiniq linzasi o'zgarmaydi) */
-  html[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens { background: radial-gradient(80% 120% at 50% 100%, rgba(125, 140, 255, 0.26), rgba(125, 140, 255, 0) 70%), rgba(255, 255, 255, 0.09); box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.24), inset 0 -1px 0 rgba(160, 165, 255, 0.20), 0 0 14px -3px rgba(120, 130, 255, 0.32); }
+  html[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens { background: radial-gradient(80% 120% at 50% 100%, rgba(150, 120, 255, 0.26), rgba(150, 120, 255, 0) 70%), rgba(255, 255, 255, 0.09); box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.24), inset 0 -1px 0 rgba(160, 165, 255, 0.20), 0 0 14px -3px rgba(120, 130, 255, 0.32); }
   html[data-theme="minimal"] .tab-nav .tab-btn.active i { filter: none !important; }
 }
 
