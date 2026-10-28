@@ -955,3 +955,12 @@ html[data-theme="neon"] .pf-group .profile-menu-icon { background: rgba(255, 255
 html[data-theme="neon"] :is(.checkout-btn, .addr-next-btn, .send-pay-btn, .home-btn, .detail-add-btn) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 6px rgba(255, 255, 255, 0.10), 0 12px 26px -12px rgba(110, 90, 255, 0.75) !important; }
 /* Mahsulot rasmi ramkasi: kamalak o'rniga aylanib turuvchi kumush-shisha yaltirog'i (nozik binafsha bilan) */
 html[data-theme="neon"] .pd-hero { background: conic-gradient(from var(--pd-ang), rgba(235, 242, 255, 0.60), rgba(235, 242, 255, 0.10) 25%, rgba(175, 150, 255, 0.40) 50%, rgba(235, 242, 255, 0.10) 75%, rgba(235, 242, 255, 0.60)); box-shadow: 0 18px 44px -14px rgba(2, 8, 30, 0.75), 0 0 0 1px rgba(235, 242, 255, 0.08); }
+/* Sahifa sarlavhasi ("Profil", "Savat"...): keskin chegarali to'q tasma o'rniga pastga qarab fonga singib ketadigan shisha */
+html[data-theme="neon"] .screen-header {
+  background: rgba(10, 18, 52, 0.30) !important;
+  padding-bottom: 26px;
+  margin-bottom: -10px;
+  /* tepasi ham, pasti ham fonga singadi — hech qayerda keskin chiziq yo'q */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 24px), transparent);
+}
