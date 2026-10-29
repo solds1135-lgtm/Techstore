@@ -4422,19 +4422,25 @@ function initializeTelegramBot() {
     }
     // Tugmalar: matn boshidagi emoji olib tashlanadi va icon_custom_emoji_id sifatida beriladi (Bot API: tugma ikonkasi)
     function premiumButtons(markup) {
-      if (!markup || Date.now() < premiumOffUntil || !Object.keys(premiumEmoji).length) return markup;
+      if (!markup || Date.now() < premiumOffUntil) return markup;
       let obj = markup, str = false;
       if (typeof markup === 'string') { try { obj = JSON.parse(markup); str = true; } catch (e) { return markup; } }
       const rows = obj.inline_keyboard || obj.keyboard;
       if (!Array.isArray(rows)) return markup;
       let changed = false;
+      // Tugma rangi (Bot API "style"): do'konni ochuvchi (web_app) — ko'k, buyurtmalar — yashil, qolganlari — standart
+      const color = (b) => b.web_app ? 'primary' : (/orders?|buyurtma/i.test(String(b.callback_data || '')) ? 'success' : '');
       const fix = (b) => {
-        if (!b || typeof b.text !== 'string' || b.icon_custom_emoji_id) return b;
-        const m = /^\s*(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*/u.exec(b.text);
+        if (!b || typeof b.text !== 'string') return b;
+        let nb = b;
+        const st = !b.style && color(b);
+        if (st) { nb = { ...nb, style: st }; changed = true; }
+        if (nb.icon_custom_emoji_id) return nb;
+        const m = /^\s*(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*/u.exec(nb.text);
         const id = m && idFor(m[1]);
-        if (!id) return b;
+        if (!id) return nb;
         changed = true;
-        return { ...b, text: b.text.slice(m[0].length) || b.text, icon_custom_emoji_id: id };
+        return { ...nb, text: nb.text.slice(m[0].length) || nb.text, icon_custom_emoji_id: id };
       };
       const out = { ...obj, [obj.inline_keyboard ? 'inline_keyboard' : 'keyboard']: rows.map(r => Array.isArray(r) ? r.map(fix) : r) };
       return changed ? (str ? JSON.stringify(out) : out) : markup;
