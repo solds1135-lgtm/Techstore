@@ -823,6 +823,9 @@ button:active, .tab-btn:active, .cat-chip:active, .filter-btn:active, .back-btn:
 .hs-ico { width: 28px; height: 28px; margin: -4px 0; filter: drop-shadow(0 3px 8px rgb(var(--ac3-rgb) / 0.5)); }
 .slide-badge .bi { width: 18px; height: 18px; margin: -3px 2px -3px 0; vertical-align: middle; }
 .stock-low .si { width: 13px; height: 13px; margin: -2px 3px -2px 0; vertical-align: middle; }
+/* "N ta qoldi" belgisi: ichidagi kichik ikonka mahsulot rasmi qoidalarini (100% o'lcham, padding, niqob) olmasin, yozuv bir qatorda */
+.prod-img .stock-low, .prod-img .stock-out { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; width: auto; height: auto; line-height: 1.2; }
+.prod-img .stock-low img.si { position: static !important; width: 13px !important; height: 13px !important; min-width: 0 !important; max-width: none !important; padding: 0 !important; margin: 0 !important; object-fit: contain !important; transform: none !important; opacity: 1 !important; filter: none !important; mix-blend-mode: normal !important; -webkit-mask: none !important; mask: none !important; border-radius: 0 !important; }
 /* rasmi yo'q mahsulot o'rnidagi ikonka — kartochka rasmlari uchun umumiy (to'liq cho'zuvchi) qoidalardan ustun */
 .prod-img img.ph-ico, .pd-sim-img img.ph-ico, .cart-item-img img.ph-ico, .st-top-img img.ph-ico, .cmp-img img.ph-ico, img.ph-ico {
   width: 54% !important; height: auto !important; max-width: 110px; object-fit: contain !important; border-radius: 0 !important; transform: none;
