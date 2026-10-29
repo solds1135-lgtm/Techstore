@@ -1183,3 +1183,29 @@ html.android[data-theme="neon"] .screen-header { background: rgba(10, 18, 52, 0.
   html.android[data-theme="neon"] .tab-nav { background: rgba(14, 22, 44, 0.96) !important; }
   html.android[data-theme="neon"] .cart-checkout-bar, html.android[data-theme="neon"] #detailActionsFixed { background: linear-gradient(180deg, rgba(30, 42, 92, 0.97), rgba(18, 28, 66, 0.98)) !important; }
 }
+
+/* ===== Neon: 3D ko'rish oynasi — ilovaning yangi Liquid Glass uslubida ===== */
+/* Fon: sahifadagi muzdek moviy suyuq-shisha rasmi (yorug'ligi pasaytirilgan) + markazda yumshoq yorug'lik — mahsulot e'tiborda */
+html[data-theme="neon"] .v3d {
+  background:
+    radial-gradient(70% 45% at 50% 46%, rgba(120, 150, 255, 0.22), rgba(120, 150, 255, 0) 70%),
+    linear-gradient(180deg, rgba(6, 12, 34, 0.55) 0%, rgba(6, 12, 34, 0.25) 40%, rgba(6, 12, 34, 0.70) 100%),
+    #173477 url("icons/t/neon-bg-blue2.webp?v=1") center / cover no-repeat;
+}
+html[data-theme="neon"] .v3d-glow { background: radial-gradient(circle, rgba(170, 195, 255, 0.30), rgba(120, 150, 255, 0.10) 55%, transparent 70%); }
+/* Yopish tugmasi va pastdagi yo'riqnoma — kumush shisha */
+html[data-theme="neon"] .v3d-close {
+  background: var(--pg-glass); border: 1px solid transparent;
+  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 8px 18px -12px rgba(2, 8, 30, 0.7);
+}
+html[data-theme="neon"] .v3d-top b { text-shadow: 0 2px 10px rgba(2, 8, 30, 0.45); }
+html[data-theme="neon"] .v3d-hint {
+  width: fit-content; margin: 0 auto calc(14px + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px)));
+  padding: 9px 16px; border-radius: 999px; color: rgba(240, 244, 255, 0.88);
+  background: var(--pg-glass); border: 1px solid transparent;
+  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 8px 18px -12px rgba(2, 8, 30, 0.7);
+}
+/* Mahsulot ostidagi soya: yumshoqroq, moviy fonda tabiiy */
+html[data-theme="neon"] .v3d-shadow { background: radial-gradient(closest-side, rgba(2, 8, 30, 0.65), transparent); }
