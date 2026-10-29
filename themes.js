@@ -175,7 +175,8 @@
     function out() { return parseFloat(getComputedStyle(nav).getPropertyValue('--lens-out')) || 0; }
     function put(b, x) {
       if (!b) return;
-      var o = out(), padX = o ? 12 : 0;
+      // Tinch holatda linza tugma o'lchamida; menyudan chiqib turuvchi katta pufakcha faqat bosib turilganda/surilganda (measure)
+      var o = 0, padX = 0;
       lens.style.width = (b.offsetWidth + padX * 2) + 'px';
       lens.style.height = (o ? nav.offsetHeight + o * 2 : b.offsetHeight) + 'px';
       lens.style.top = (o ? -o - nav.clientTop : b.offsetTop) + 'px';
