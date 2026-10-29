@@ -171,12 +171,17 @@
     nav.insertBefore(lens, nav.firstChild);
     nav.__lens = lens;
     function btns() { return [].filter.call(nav.querySelectorAll('.tab-btn'), function (b) { return b.offsetWidth > 0 && !b.closest('.th-mag'); }); }
+    // --lens-out (CSS): linza menyudan yuqori va pastga qancha chiqib turadi (0 — tugma o'lchamida)
+    function out() { return parseFloat(getComputedStyle(nav).getPropertyValue('--lens-out')) || 0; }
     function put(b, x) {
       if (!b) return;
-      lens.style.width = b.offsetWidth + 'px';
-      lens.style.height = b.offsetHeight + 'px';
-      lens.style.top = b.offsetTop + 'px';
-      lens.style.setProperty('--lx', (x == null ? b.offsetLeft : x) + 'px');
+      var o = out(), padX = o ? 12 : 0;
+      lens.style.width = (b.offsetWidth + padX * 2) + 'px';
+      lens.style.height = (o ? nav.offsetHeight + o * 2 : b.offsetHeight) + 'px';
+      lens.style.top = (o ? -o - nav.clientTop : b.offsetTop) + 'px';
+      var lx = x == null ? b.offsetLeft - padX : x;
+      if (o) lx = Math.max(-o, Math.min(nav.clientWidth - (b.offsetWidth + padX * 2) + o, lx));  // yon tomonlarga ham ko'pi bilan o px
+      lens.style.setProperty('--lx', lx + 'px');
     }
     function sync() { if (!nav.classList.contains('th-drag')) put(nav.querySelector(':scope > .tab-btn.active')); }
     new MutationObserver(sync).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
@@ -210,7 +215,7 @@
       var list = btns(), nr = nav.getBoundingClientRect();
       if (!list.length) return null;
       var ref = list.filter(function (b) { return b.classList.contains('active'); })[0] || list[0];
-      var g = { list: list, left: nr.left + nav.clientLeft, w: ref.offsetWidth + 18, h: nav.clientHeight + 12, top: -6,
+      var g = { list: list, left: nr.left + nav.clientLeft, w: ref.offsetWidth + 24, h: nav.offsetHeight + 2 * (out() || 6), top: -(out() || 6) - nav.clientTop,
         c: list.map(function (b) { return b.offsetLeft + b.offsetWidth / 2; }), bw: list.map(function (b) { return b.offsetWidth; }) };
       g.min = list[0].offsetLeft - 14;
       g.max = list[list.length - 1].offsetLeft + list[list.length - 1].offsetWidth - g.w + 14;

@@ -1143,3 +1143,10 @@ html[data-theme="neon"] .ccb-total b { color: #fff; }
   html[data-theme="neon"] .tab-nav .tab-btn.active, html[data-theme="neon"] .tab-nav .tab-btn.active i { color: #3B82F6 !important; }
   html[data-theme="neon"] .tab-nav .tab-btn.active i { filter: drop-shadow(0 0 5px rgba(59, 130, 246, 0.75)) !important; }
 }
+/* Neon: linza doim menyudan 7px yuqori va pastga chiqib turuvchi "suzuvchi pufakcha" (menyu ~64px, linza ~78px).
+   Qatlamlar: menyu foni → linza (z 2) → ikonka va yozuvlar (z 3) — matn linza ustida tiniq, nusxasiz */
+@media (max-width: 1023px) {
+  html[data-theme="neon"] .tab-nav { --lens-out: 7px; position: fixed; overflow: visible !important; background: rgba(14, 22, 40, 0.85) !important; backdrop-filter: blur(20px) saturate(1.3) !important; -webkit-backdrop-filter: blur(20px) saturate(1.3) !important; }
+  html[data-theme="neon"] .tab-nav .th-lens { z-index: 2; }
+  html[data-theme="neon"] .tab-nav .tab-btn { position: relative; z-index: 3; }
+}
