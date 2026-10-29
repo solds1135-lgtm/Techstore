@@ -4394,6 +4394,75 @@ function initializeTelegramBot() {
     botInstance = bot;
     global.telegramBotInstance = bot;
     bot.getMe().then(me => { botUsername = me.username || ''; }).catch(() => {});
+
+    // ===== Premium (custom) emoji =====
+    // Bot xabarlaridagi oddiy emojilar admin tanlagan premium emojilarga almashtiriladi (<tg-emoji>, HTML rejimida).
+    // Telegram talabi: bot egasida Premium (yoki botda Fragment username) bo'lishi kerak. Telegram rad etsa —
+    // xabar oddiy emoji bilan qayta yuboriladi va funksiya 1 soatga o'chiriladi (hech narsa buzilmaydi).
+    let premiumEmoji = {}, premiumOffUntil = 0;
+    firebaseGet('settings/premiumEmoji').then(v => { if (v && typeof v === 'object') premiumEmoji = v.map || {}; }).catch(() => {});
+    function premiumize(html) {
+      const keys = Object.keys(premiumEmoji);
+      if (!keys.length || Date.now() < premiumOffUntil || typeof html !== 'string') return html;
+      keys.sort((a, b) => b.length - a.length);
+      const re = new RegExp(keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+      let inEmoji = false;
+      return html.split(/(<[^>]+>)/).map(part => {
+        if (part.startsWith('<')) { if (/^<tg-emoji/i.test(part)) inEmoji = true; else if (/^<\/tg-emoji/i.test(part)) inEmoji = false; return part; }
+        if (inEmoji) return part;
+        return part.replace(re, e => `<tg-emoji emoji-id="${premiumEmoji[e]}">${e}</tg-emoji>`);
+      }).join('');
+    }
+    function premiumRejected(err) { return /custom emoji|tg-emoji|EMOJI|ENTITY|can't parse entities/i.test(String(err && (err.message || err))); }
+    // HTML rejimidagi yuborish/tahrirlash usullarini o'rab olamiz: avval premium bilan, rad etilsa — oddiy holda
+    const wrapHtml = (name, textIdx, optsIdx, field) => {
+      const orig = bot[name].bind(bot);
+      bot[name] = async (...args) => {
+        const opts = args[optsIdx] || {};
+        const text = field ? opts[field] : args[textIdx];
+        if (opts.parse_mode !== 'HTML' || !text) return orig(...args);
+        const pt = premiumize(text);
+        if (pt === text) return orig(...args);
+        const a2 = args.slice();
+        if (field) a2[optsIdx] = { ...opts, [field]: pt }; else a2[textIdx] = pt;
+        try { return await orig(...a2); }
+        catch (e) { if (!premiumRejected(e)) throw e; premiumOffUntil = Date.now() + 3600e3; console.warn('Premium emoji rad etildi, oddiy emoji bilan:', e.message); return orig(...args); }
+      };
+    };
+    wrapHtml('sendMessage', 1, 2);
+    wrapHtml('sendPhoto', 1, 2, 'caption');
+    wrapHtml('editMessageText', 0, 1);
+    wrapHtml('editMessageCaption', 0, 1);
+    // /emoji — admin premium emojilarni shu buyruq bilan birga yuboradi; bot ularning id'sini saqlaydi.
+    // "/emoji" yolg'iz — ro'yxat; "/emoji tozalash" — hammasini o'chirish
+    bot.onText(/^\/emoji\b/, async (msg) => {
+      if (!ADMIN_IDS.includes(String(msg.from?.id || ''))) return;
+      const chat = msg.chat.id, text = msg.text || '';
+      if (/^\/emoji\s+tozalash/i.test(text)) {
+        premiumEmoji = {}; await firebasePut('settings/premiumEmoji', null).catch(() => {});
+        return bot.sendMessage(chat, '🧹 Premium emojilar o\'chirildi — xabarlar oddiy emoji bilan yuboriladi.').catch(() => {});
+      }
+      const found = (msg.entities || []).filter(e => e.type === 'custom_emoji' && e.custom_emoji_id);
+      if (!found.length) {
+        const list = Object.entries(premiumEmoji);
+        return bot.sendMessage(chat, list.length
+          ? `⭐ <b>Premium emojilar (${list.length})</b>\n\n${list.map(([k, id]) => `<tg-emoji emoji-id="${id}">${k}</tg-emoji> ← ${k}`).join('\n')}\n\nYangi qo'shish: <code>/emoji</code> dan keyin premium emojilarni yuboring.\nO'chirish: <code>/emoji tozalash</code>`
+          : "⭐ Hali premium emoji yo'q.\n\n<code>/emoji</code> deb yozing va yoniga Premium emojilarni qo'yib yuboring (masalan: 🛍 🚚 🛡 💬 📱 💻 🎧). Bot har birini eslab qoladi va xabarlarda oddiy emoji o'rniga ishlatadi.", { parse_mode: 'HTML' }).catch(() => {});
+      }
+      // Telegram'dagi offset/length UTF-16 birliklarida — JS satrlari ham UTF-16, shuning uchun to'g'ridan-to'g'ri kesiladi
+      const added = [];
+      for (const e of found) {
+        const ch = text.substr(e.offset, e.length);
+        if (!ch) continue;
+        premiumEmoji[ch] = e.custom_emoji_id; added.push(ch);
+      }
+      await firebasePut('settings/premiumEmoji', { map: premiumEmoji, updatedAt: Date.now() }).catch(() => {});
+      premiumOffUntil = 0;
+      try {
+        await bot.sendMessage(chat, `✅ ${added.length} ta premium emoji saqlandi: ${added.join(' ')}\n\nSinov: agar yuqoridagi emojilar animatsiyali ko'rinsa — hammasi ishlayapti.`, { parse_mode: 'HTML' });
+        if (Date.now() < premiumOffUntil) bot.sendMessage(chat, "⚠️ Telegram premium emojini rad etdi: bu bot uchun Fragment'dan olingan username kerak bo'lishi mumkin. Xabarlar oddiy emoji bilan yuborilaveradi.").catch(() => {});
+      } catch (e) {}
+    });
     botFeatures.setCommands().catch(() => {});
     setShopMenuButton(bot).then(() => console.log(`🔘 Menu tugmasi o'rnatildi: ${APP_URL}`));
     
