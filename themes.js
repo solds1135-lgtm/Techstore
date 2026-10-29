@@ -296,11 +296,6 @@
   function lensSetup() {
     var nav = document.querySelector('.tab-nav');
     if (!nav || nav.__lens) return;
-    if (!document.getElementById('liquid-refraction')) {
-      var fx = document.createElement('div');
-      fx.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="liquid-refraction" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="10" xChannelSelector="R" yChannelSelector="G"/></filter></svg>';
-      document.body.appendChild(fx.firstChild);
-    }
     var lens = document.createElement('span');
     lens.className = 'th-lens';
     nav.insertBefore(lens, nav.firstChild);
@@ -456,6 +451,8 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', lensSetup); else lensSetup();
 
+  // Android WebView: og'ir xiralashtirishlar CSS'da o'chiriladi (themes.css: html.android)
+  try { if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add('android'); } catch (e) {}
   window.THEMES = THEMES;
   window.themeIcon = iconSrc;
   window.themeBg = function () { return THEMES[cur].bg; };

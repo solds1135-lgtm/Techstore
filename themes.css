@@ -1125,10 +1125,9 @@ html[data-theme="neon"] .ccb-total b { color: #fff; }
       inset 0 -4px 8px rgba(160, 255, 90, 0.25),
       inset 0 0 16px rgba(0, 0, 0, 0.75) !important;
   }
-  /* Optik kattalashtirish va sinish: avval iOS uchun (url'siz), keyin Chromium uchun SVG filtr bilan */
+  /* Linza ostidagi fon (SVG url() filtr Android'da to'rtburchak chiqarib, sekinlashtirgani uchun olib tashlandi) */
   html[data-theme="neon"] .tab-nav.th-drag .th-lens {
     backdrop-filter: blur(3px) saturate(220%) contrast(120%); -webkit-backdrop-filter: blur(3px) saturate(220%) contrast(120%);
-    backdrop-filter: url(#liquid-refraction) blur(3px) saturate(220%) contrast(120%);
   }
   /* Ichki halqa: tepa va pastda ikki marta singan shisha devori */
   html[data-theme="neon"] .tab-nav .th-lens::before {
@@ -1164,3 +1163,23 @@ html[data-theme="neon"] .tab-nav.th-gl .th-lens { box-shadow: 0 10px 26px -6px r
 /* Katta 3D ikonkalar (bo'sh sahifa, muvaffaqiyat, qulf): manba rasm kichik (~100–128px) — kattalashtirilganda xira
    bo'lmasligi uchun o'lcham cheklanadi, binafsha "nur" soyasi o'rniga aniq qorong'i soya */
 html[data-theme="neon"] :is(.i3-empty, .i3-success, .i3-lock) { width: 72px; height: 72px; filter: drop-shadow(0 8px 16px rgba(2, 8, 30, 0.45)); }
+
+/* WebGL linza kanvasi linzaning kapsula shaklidan chiqmasin (Android'da border-radius kanvasni qirqmasligi mumkin) */
+html[data-theme="neon"] .tab-nav.th-gl .th-lens { clip-path: inset(0 round 999px); }
+
+/* ===== Android: tezlik (sekin qotish tuzatildi) =====
+   Android WebView aylantirishda har bir backdrop-filter'ni har kadrda qayta hisoblaydi — kartochka, tugma va
+   panellardagi xiralashtirish o'chiriladi, o'rniga shisha osti biroz quyuqroq (ko'rinish deyarli o'zgarmaydi).
+   Qotib turuvchi panellar (menyu, savat paneli, mahsulot paneli) ham xiralashtirishsiz, yaxlitroq fon bilan. */
+html.android[data-theme="neon"] { --lg-base: rgba(22, 32, 82, 0.58); }
+html.android[data-theme] :is(.prod-card, .pd-sim, .search-bar, .cat-chip, .sort-pill, .home-header .cart-btn, .pd-price-card, .pd-perk, .pd-spec, .pd-share-btn, .cart-item, .cart-summary, .addr-card, .pay-card, .success-order, .pf-group, .pf-hero, .pf-stat, .empty-state, .hist-card, .oh-sum > div, .oh-tabs, .back-btn, .pd-icon-btn, .fav-btn-card, .screen-header, .profile-head-card, .slide-badge) {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html.android[data-theme="neon"] .screen-header { background: rgba(10, 18, 52, 0.55) !important; }
+@media (max-width: 1023px) {
+  html.android[data-theme] .tab-nav, html.android[data-theme] .cart-checkout-bar, html.android[data-theme] #detailActionsFixed {
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  }
+  html.android[data-theme="neon"] .tab-nav { background: rgba(14, 22, 44, 0.96) !important; }
+  html.android[data-theme="neon"] .cart-checkout-bar, html.android[data-theme="neon"] #detailActionsFixed { background: linear-gradient(180deg, rgba(30, 42, 92, 0.97), rgba(18, 28, 66, 0.98)) !important; }
+}
