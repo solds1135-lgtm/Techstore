@@ -1108,3 +1108,28 @@ html[data-theme="neon"] .cart-checkout-bar {
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 16px 34px -12px rgba(0, 4, 24, 0.75);
 }
 html[data-theme="neon"] .ccb-total b { color: #fff; }
+/* Pastki menyu linzasi (bosib turilganda / surilganda): iOS 26 dagi kabi chetida nur sinishi —
+   tepa va pastda qoramtir "siqilgan" tasma, ingichka yorqin qirra, chetlarda kamalak (xromatik) chiziq,
+   ichida qavariq linza halqasi. (iOS WebView haqiqiy egilishni qo'llamaydi — effekt soya va gradientlar bilan) */
+@media (max-width: 1023px) {
+  html[data-theme] .tab-nav.th-drag .th-lens {
+    background: radial-gradient(120% 140% at 50% 50%, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, 0.10) 80%, rgba(255, 255, 255, 0.02) 100%), var(--lens-drag) !important;
+    backdrop-filter: saturate(1.7) brightness(1.08) contrast(1.05); -webkit-backdrop-filter: saturate(1.7) brightness(1.08) contrast(1.05);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+      inset 0 3px 2px -2px rgba(255, 255, 255, 0.85),
+      inset 0 12px 10px -8px rgba(0, 0, 0, 0.50),
+      inset 0 -12px 10px -8px rgba(0, 0, 0, 0.50),
+      inset 0 -3px 2px -2px rgba(255, 255, 255, 0.45),
+      inset 4px 0 7px -3px rgba(0, 190, 255, 0.50),
+      inset -4px 0 7px -3px rgba(255, 60, 200, 0.45),
+      inset 0 -5px 8px -5px rgba(255, 210, 0, 0.35),
+      0 12px 30px -8px rgba(0, 0, 0, 0.55) !important;
+  }
+  html[data-theme] .tab-nav.th-drag .th-lens::after {
+    content: ''; position: absolute; inset: 3px; border-radius: inherit; pointer-events: none;
+    /* qavariq oyna halqasi: chetga yaqin yupqa yorug' va undan ichkarida yengil soya */
+    background: radial-gradient(closest-side, transparent 72%, rgba(255, 255, 255, 0.16) 86%, rgba(0, 0, 0, 0.18) 97%, transparent 100%);
+    mix-blend-mode: screen;
+  }
+}
