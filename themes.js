@@ -227,6 +227,11 @@
       if (Math.abs(tx - geo.sx) < 0.05 && Math.abs(geo.sv) < 0.05) { geo.sx = tx; geo.sv = 0; }
       var st = Math.min(Math.abs(geo.sv) / 40, 0.2), cx = geo.sx + geo.w / 2;
       lens.style.transform = 'translate3d(' + geo.sx.toFixed(2) + 'px,0,0) scale(' + (1 + st).toFixed(3) + ',' + (1 - st * 0.45).toFixed(3) + ')';
+      // Suv tomchisi effekti: linza chetidagi halqada menyuning kattalashtirilgan nusxasi — narsalar chetda "egilib" ko'rinadi
+      if (geo.mag) {
+        geo.mag.style.transformOrigin = (geo.sx + geo.w / 2).toFixed(2) + 'px ' + (geo.top + geo.h / 2) + 'px';
+        geo.mag.style.transform = 'translate3d(' + (-geo.sx).toFixed(2) + 'px,' + (-geo.top) + 'px,0) scale(1.32)';
+      }
       geo.x = geo.sx;
       // Linza yaqinlashgan sari tugma kattalashib yuqoriga ko'tariladi; linza markaziga kelganda butunlay uning ustida turadi
       geo.list.forEach(function (b, k) {
@@ -249,6 +254,15 @@
       geo = measure(); if (!geo) return;
       drag = true; nav.classList.add('th-drag');
       lens.style.width = geo.w + 'px'; lens.style.height = geo.h + 'px'; lens.style.top = geo.top + 'px';
+      // Linza ichidagi menyu nusxasi (faqat ko'rinish uchun: bosilmaydi, id'lar olib tashlanadi)
+      var mag = lens.__mag;
+      if (!mag) { mag = document.createElement('div'); mag.className = 'th-mag'; mag.setAttribute('aria-hidden', 'true'); lens.appendChild(mag); lens.__mag = mag; }
+      var cs = getComputedStyle(nav);
+      mag.style.width = nav.clientWidth + 'px'; mag.style.height = nav.clientHeight + 'px';
+      mag.style.padding = cs.paddingTop + ' ' + cs.paddingRight + ' ' + cs.paddingBottom + ' ' + cs.paddingLeft;
+      mag.innerHTML = geo.list.map(function (b) { return b.outerHTML; }).join('');
+      [].forEach.call(mag.querySelectorAll('[id],[onclick]'), function (el) { el.removeAttribute('id'); el.removeAttribute('onclick'); });
+      geo.mag = mag;
       try { nav.setPointerCapture(e.pointerId); } catch (_) {}
       // Linza o'zining hozirgi joyidan barmoq tomon prujinadek uchib keladi
       var act = geo.list.filter(function (b) { return b.classList.contains('active'); })[0];
@@ -273,6 +287,7 @@
       if (geo && geo.x != null) lens.style.setProperty('--lx', geo.x + 'px');  // linza qo'yib yuborilgan joydan sakrab o'tsin
       lens.style.transform = '';
       if (geo) geo.list.forEach(function (b) { b.style.transform = ''; });
+      if (lens.__mag) lens.__mag.innerHTML = '';
       geo = null;
       if (drag) {
         swallow = true; setTimeout(function () { swallow = false; }, 400);
