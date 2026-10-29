@@ -1161,3 +1161,6 @@ html[data-theme="neon"] .ccb-total b { color: #fff; }
   html[data-theme="neon"] .tab-nav.th-gl .th-lens::before { z-index: 1; }
 }
 html[data-theme="neon"] .tab-nav.th-gl .th-lens { box-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.55) !important; }
+/* Katta 3D ikonkalar (bo'sh sahifa, muvaffaqiyat, qulf): manba rasm kichik (~100–128px) — kattalashtirilganda xira
+   bo'lmasligi uchun o'lcham cheklanadi, binafsha "nur" soyasi o'rniga aniq qorong'i soya */
+html[data-theme="neon"] :is(.i3-empty, .i3-success, .i3-lock) { width: 72px; height: 72px; filter: drop-shadow(0 8px 16px rgba(2, 8, 30, 0.45)); }

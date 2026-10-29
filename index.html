@@ -9586,9 +9586,19 @@ function showLocalOrdersHistory() {
 }
 
 // ===== FAVORITES PAGE =====
+// Sevimlilarda o'chirilgan (endi sotuvda yo'q) mahsulotlar qolib ketmasin — mahsulotlar yuklangandan keyin tozalanadi
+function liveFavorites() {
+  if (!products.length) return [];
+  const ids = new Set(products.map(p => String(p.id)));
+  let changed = false;
+  for (const id of [...favorites]) if (!ids.has(String(id))) { favorites.delete(id); changed = true; }
+  if (changed) { try { saveData(); } catch (e) {} }
+  return products.filter(p => favorites.has(p.id) || favorites.has(String(p.id)));
+}
 function showFavorites() {
   const el = document.getElementById('favoritesContent');
-  if(favorites.size===0) {
+  const favProds = liveFavorites();
+  if(!favProds.length) {
     el.innerHTML = `<div class="empty-state">
       <div class="empty-icon"><img class="i3 i3-empty" src="icons/heart.webp" alt=""></div>
       <div class="empty-title">Sevimlilar bo'sh</div>
@@ -9596,7 +9606,6 @@ function showFavorites() {
       <button class="empty-btn" onclick="showTab('home')">Mahsulotlarga o'tish</button>
     </div>`;
   } else {
-    const favProds = products.filter(p=>favorites.has(p.id));
     el.innerHTML = `<div class="products-grid" style="padding:0 0 20px">${favProds.map(p=>`
       <div class="prod-card" onclick="openDetail(${p.id});showTab('detail')">
         <div class="prod-img${cardCut(p)}">${p.image?`<img src="${cardImg(p)}" alt="${escStoredText(p.name)}">`:prodIcon(p)}${p.discount>0?`<span class="prod-badge">-${p.discount}%</span>`:''}</div>
@@ -9614,7 +9623,7 @@ function showFavorites() {
 // ===== PROFILE COUNTS =====
 function updateProfileCounts() {
   document.getElementById('profileOrderCount').textContent = myOrdersCache.filter(o => o.status !== 'rejected' && o.status !== 'cancelled').length || orders.length;
-  document.getElementById('profileFavCount').textContent = favorites.size;
+  document.getElementById('profileFavCount').textContent = products.length ? liveFavorites().length : favorites.size;
 }
 
 // Profil: buyurtmalar va taklif qilingan do'stlar soni serverdan
