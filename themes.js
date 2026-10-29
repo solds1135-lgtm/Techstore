@@ -179,13 +179,13 @@
       ' float d=length(vec2(dx,q.y));float e=r-d;',                        // qirragacha masofa (px)
       ' vec2 n=d>0.001?vec2(sign(q.x)*dx,q.y)/d:vec2(0.,1.);',
       ' float B=min(20.,r*0.9);float k=clamp(1.-e/B,0.,1.);k=k*k*(3.-2.*k);', // qirra halqasi
-      ' vec2 base=L.xy+sz*0.5+q/1.22;',                                     // markazda 1.22x kattalashtirish
+      ' vec2 base=L.xy+sz*0.5+q/1.32;',                                     // markazda 1.32x kattalashtirish
       ' vec2 o=n*k*k*30.;',                                                  // chetda kuchli sinish: tashqi narsa siqiladi
       ' vec3 c=vec3(S(base+o*1.10).r,S(base+o).g,S(base+o*0.90).b);',       // xromatik ajralish
-      ' c=mix(c,vec3(0.02,0.04,0.09),0.18+0.42*k);',                        // qora shaffof shisha, chetga qarab quyuqroq
-      ' float rim=smoothstep(3.,0.,e);float top=max(-n.y,0.);float bot=max(n.y,0.);',
-      ' c+=rim*(0.55*top+0.35*bot+0.15);',                                   // tepa/past qirrada yorug'lik
-      ' c+=smoothstep(7.,3.,e)*k*(vec3(0.,0.55,0.45)*max(-n.x,0.)+vec3(0.35,0.15,0.6)*max(n.x,0.)+vec3(0.1,0.25,0.55)*top);', // kamalak qirra
+      ' c=mix(c,vec3(0.01,0.02,0.05),0.03+0.30*k*k);',                      // markaz tiniq, faqat chet halqasi quyuqlashadi
+      ' float top=max(-n.y,0.);float bot=max(n.y,0.);',
+      ' float rim=smoothstep(1.6,0.,e);c+=rim*(0.45*top+0.30*bot+0.12);',  // ingichka yorqin qirra (tepa/past)
+      ' c+=smoothstep(6.,1.5,e)*(vec3(0.,0.30,0.24)*max(-n.x,0.)+vec3(0.22,0.08,0.38)*max(n.x,0.)+vec3(0.05,0.14,0.32)*top);', // nozik kamalak qirra
       ' float al=smoothstep(0.,1.2,e);gl_FragColor=vec4(c,al);}'
     ].join('\n');
     function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; }
@@ -216,12 +216,27 @@
       if (!im) { im = imgs[src] = new Image(); im.onload = function () { if (state) { build(); upload(); } }; im.src = src; }
       return im;
     }
+    var bgImg = null, bgSrc = '';
+    function pageBg() {
+      var m = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(document.body, '::before').backgroundImage || '');
+      if (!m) return null;
+      if (m[1] !== bgSrc) { bgSrc = m[1]; bgImg = new Image(); bgImg.onload = function () { if (state) { build(); upload(); } }; bgImg.src = bgSrc; }
+      return bgImg;
+    }
     var state = null;
     function build() {
       var nr = nav.getBoundingClientRect(), W = Math.ceil(nr.width + M * 2), H = Math.ceil(nr.height + M * 2);
       dpr = Math.min(window.devicePixelRatio || 1, 3);
       snap.width = Math.round(W * dpr); snap.height = Math.round(H * dpr);
       sctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.clearRect(0, 0, W, H);
+      var bgi = pageBg();
+      if (bgi && bgi.complete && bgi.naturalWidth) {
+        var vw = window.innerWidth, vh = window.innerHeight, sc = Math.max(vw / bgi.naturalWidth, vh / bgi.naturalHeight);
+        var iw = bgi.naturalWidth * sc, ih = bgi.naturalHeight * sc;
+        sctx.save(); sctx.filter = getComputedStyle(document.body, '::before').filter || 'none';
+        sctx.drawImage(bgi, (vw - iw) / 2 - nr.left + M, (vh - ih) / 2 - nr.top + M, iw, ih);
+        sctx.restore();
+      }
       var ns = getComputedStyle(nav), b = rgb(ns.backgroundColor);
       var c0 = b && b[3] !== 0 ? b : [14, 22, 40, 0.85];
       bgc = [c0[0] / 255 * 0.85 + 0.01, c0[1] / 255 * 0.85 + 0.02, c0[2] / 255 * 0.85 + 0.05];
