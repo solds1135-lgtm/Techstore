@@ -4401,32 +4401,64 @@ function initializeTelegramBot() {
     // xabar oddiy emoji bilan qayta yuboriladi va funksiya 1 soatga o'chiriladi (hech narsa buzilmaydi).
     let premiumEmoji = {}, premiumOffUntil = 0;
     firebaseGet('settings/premiumEmoji').then(v => { if (v && typeof v === 'object') premiumEmoji = v.map || {}; }).catch(() => {});
-    function premiumize(html) {
-      const keys = Object.keys(premiumEmoji);
-      if (!keys.length || Date.now() < premiumOffUntil || typeof html !== 'string') return html;
+    // Emoji'ning ko'rinmas variant belgisi (U+FE0F) bilan va belgisiz yozilishi bir xil hisoblanadi
+    const ekey = (e) => String(e).replace(/️/g, '');
+    function emojiRe() {
+      const keys = Object.keys(premiumEmoji).map(ekey).filter(Boolean);
+      if (!keys.length) return null;
       keys.sort((a, b) => b.length - a.length);
-      const re = new RegExp(keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+      return new RegExp('(?:' + [...new Set(keys)].map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')️?', 'g');
+    }
+    function idFor(e) { const k = ekey(e); for (const [kk, id] of Object.entries(premiumEmoji)) if (ekey(kk) === k) return id; return null; }
+    function premiumize(html) {
+      if (Date.now() < premiumOffUntil || typeof html !== 'string') return html;
+      const re = emojiRe(); if (!re) return html;
       let inEmoji = false;
       return html.split(/(<[^>]+>)/).map(part => {
         if (part.startsWith('<')) { if (/^<tg-emoji/i.test(part)) inEmoji = true; else if (/^<\/tg-emoji/i.test(part)) inEmoji = false; return part; }
         if (inEmoji) return part;
-        return part.replace(re, e => `<tg-emoji emoji-id="${premiumEmoji[e]}">${e}</tg-emoji>`);
+        return part.replace(re, e => { const id = idFor(e); return id ? `<tg-emoji emoji-id="${id}">${e}</tg-emoji>` : e; });
       }).join('');
     }
-    function premiumRejected(err) { return /custom emoji|tg-emoji|EMOJI|ENTITY|can't parse entities/i.test(String(err && (err.message || err))); }
-    // HTML rejimidagi yuborish/tahrirlash usullarini o'rab olamiz: avval premium bilan, rad etilsa — oddiy holda
+    // Tugmalar: matn boshidagi emoji olib tashlanadi va icon_custom_emoji_id sifatida beriladi (Bot API: tugma ikonkasi)
+    function premiumButtons(markup) {
+      if (!markup || Date.now() < premiumOffUntil || !Object.keys(premiumEmoji).length) return markup;
+      let obj = markup, str = false;
+      if (typeof markup === 'string') { try { obj = JSON.parse(markup); str = true; } catch (e) { return markup; } }
+      const rows = obj.inline_keyboard || obj.keyboard;
+      if (!Array.isArray(rows)) return markup;
+      let changed = false;
+      const fix = (b) => {
+        if (!b || typeof b.text !== 'string' || b.icon_custom_emoji_id) return b;
+        const m = /^\s*(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*/u.exec(b.text);
+        const id = m && idFor(m[1]);
+        if (!id) return b;
+        changed = true;
+        return { ...b, text: b.text.slice(m[0].length) || b.text, icon_custom_emoji_id: id };
+      };
+      const out = { ...obj, [obj.inline_keyboard ? 'inline_keyboard' : 'keyboard']: rows.map(r => Array.isArray(r) ? r.map(fix) : r) };
+      return changed ? (str ? JSON.stringify(out) : out) : markup;
+    }
+    // Premium bilan bog'liq rad etishlar; "not modified", "chat not found", bloklangan kabi oddiy xatolar emas
+    function premiumRejected(err) {
+      const m = String(err && (err.message || err));
+      if (/not modified|chat not found|blocked|deactivated|not enough rights|message to edit not found/i.test(m)) return false;
+      return /custom emoji|custom_emoji|tg-emoji|EMOJI|ENTITY|can't parse entities|icon_custom|Bad Request/i.test(m);
+    }
+    // Yuborish/tahrirlash usullarini o'rab olamiz: avval premium bilan, Telegram rad etsa — asl holda qayta
     const wrapHtml = (name, textIdx, optsIdx, field) => {
       const orig = bot[name].bind(bot);
       bot[name] = async (...args) => {
         const opts = args[optsIdx] || {};
         const text = field ? opts[field] : args[textIdx];
-        if (opts.parse_mode !== 'HTML' || !text) return orig(...args);
-        const pt = premiumize(text);
-        if (pt === text) return orig(...args);
-        const a2 = args.slice();
-        if (field) a2[optsIdx] = { ...opts, [field]: pt }; else a2[textIdx] = pt;
+        const pt = opts.parse_mode === 'HTML' && text ? premiumize(text) : text;
+        const rm = premiumButtons(opts.reply_markup);
+        if (pt === text && rm === opts.reply_markup) return orig(...args);
+        const a2 = args.slice(), o2 = { ...opts, reply_markup: rm };
+        if (field) o2[field] = pt; else a2[textIdx] = pt;
+        a2[optsIdx] = o2;
         try { return await orig(...a2); }
-        catch (e) { if (!premiumRejected(e)) throw e; premiumOffUntil = Date.now() + 3600e3; console.warn('Premium emoji rad etildi, oddiy emoji bilan:', e.message); return orig(...args); }
+        catch (e) { if (!premiumRejected(e)) throw e; const r = await orig(...args); premiumOffUntil = Date.now() + 3600e3; console.warn('Premium emoji rad etildi, oddiy emoji bilan:', e.message); return r; }
       };
     };
     wrapHtml('sendMessage', 1, 2);
