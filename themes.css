@@ -1140,8 +1140,9 @@ html[data-theme="neon"] .ccb-total b { color: #fff; }
   /* Faol bo'lim: elektr-ko'k, 1.18 marta kattaroq, prujinali o'tish; linza ustida tiniq turadi */
   html[data-theme="neon"] .tab-nav .tab-btn { z-index: 2; }
   html[data-theme="neon"] .tab-nav:not(.th-drag) .tab-btn.active { transform: scale(1.18); transition: color .25s ease, transform .45s cubic-bezier(0.34, 1.56, 0.64, 1); }
-  html[data-theme="neon"] .tab-nav .tab-btn.active, html[data-theme="neon"] .tab-nav .tab-btn.active i { color: #3B82F6 !important; }
-  html[data-theme="neon"] .tab-nav .tab-btn.active i { filter: drop-shadow(0 0 5px rgba(59, 130, 246, 0.75)) !important; }
+  /* Faol bo'lim rangi o'zgarmaydi (oq) — ajralishi linza, to'liq ikonka va kattaroq o'lcham bilan */
+  html[data-theme="neon"] .tab-nav .tab-btn.active, html[data-theme="neon"] .tab-nav .tab-btn.active i { color: #fff !important; }
+  html[data-theme="neon"] .tab-nav .tab-btn.active i { filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.35)) !important; }
 }
 /* Neon: linza doim menyudan 7px yuqori va pastga chiqib turuvchi "suzuvchi pufakcha" (menyu ~64px, linza ~78px).
    Qatlamlar: menyu foni → linza (z 2) → ikonka va yozuvlar (z 3) — matn linza ustida tiniq, nusxasiz */
