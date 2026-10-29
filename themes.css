@@ -809,7 +809,7 @@ html[data-theme="neon"] {
   --lg-base: rgba(16, 28, 74, 0.36);   /* matn uchun yetarli kontrast */
   --lg-fill: rgba(255, 255, 255, 0.15); --lg-fill2: rgba(255, 255, 255, 0.06);   /* fondan biroz yorug'roq — kartochka ajralib turadi */
   --lg-rim: rgba(235, 242, 255, 0.16);
-  --lg-edge-hi: rgba(235, 242, 255, 0.34); --lg-edge-lo: rgba(235, 242, 255, 0.10);   /* nozik oq chegara, butun atrofda */
+  --lg-edge-hi: rgba(255, 255, 255, 0.35); --lg-edge-lo: rgba(255, 255, 255, 0.05);   /* suyuq shisha qirrasi: tepa-chap yorqin, past-o'ng deyarli ko'rinmas */
   --lg-tint: rgba(225, 235, 255, 0.10); --lg-tint2: rgba(170, 195, 255, 0.07);   /* oq-kumush akslar — rang qo'shmaydi, mahsulot e'tiborda */
   --lg-sheen: rgba(235, 242, 255, 0.06);   /* yumshoq yorug'lik sinishi */
   --lg-shadow: 0 2px 6px rgba(2, 8, 30, 0.25), 0 20px 40px -18px rgba(2, 8, 30, 0.85);   /* fondan ko'tarilib turadi */
@@ -828,7 +828,7 @@ html[data-theme] :is(.prod-card, .pd-sim) {
     radial-gradient(90% 55% at 100% 100%, var(--lg-tint2), transparent 66%) padding-box,
     linear-gradient(160deg, var(--lg-fill) 0%, var(--lg-fill2) 100%) padding-box,
     linear-gradient(var(--lg-base), var(--lg-base)) padding-box,
-    linear-gradient(150deg, var(--lg-edge-hi) 0%, var(--lg-edge-lo) 38%, var(--lg-edge-lo) 70%, var(--lg-edge-hi) 140%) border-box !important;
+    linear-gradient(140deg, var(--lg-edge-hi) 0%, rgba(255, 255, 255, 0.14) 28%, var(--lg-edge-lo) 55%, var(--lg-edge-lo) 100%) border-box !important;
   backdrop-filter: var(--lg-blur); -webkit-backdrop-filter: var(--lg-blur);
   box-shadow: inset 0 1px 0 var(--lg-rim), var(--lg-shadow) !important;
 }
@@ -893,7 +893,7 @@ html[data-theme="neon"] {
     radial-gradient(120% 60% at 0% 0%, var(--lg-tint), transparent 62%) padding-box,
     linear-gradient(160deg, var(--lg-fill) 0%, var(--lg-fill2) 100%) padding-box,
     linear-gradient(var(--lg-base), var(--lg-base)) padding-box,
-    linear-gradient(150deg, var(--lg-edge-hi) 0%, var(--lg-edge-lo) 38%, var(--lg-edge-lo) 70%, var(--lg-edge-hi) 140%) border-box;
+    linear-gradient(140deg, var(--lg-edge-hi) 0%, rgba(255, 255, 255, 0.14) 28%, var(--lg-edge-lo) 55%, var(--lg-edge-lo) 100%) border-box;
   --pg-field: rgba(255, 255, 255, 0.06);                 /* ichki maydonlar: shisha ichidagi engil chuqurcha */
   --pg-field-border: rgba(235, 242, 255, 0.14);
 }
@@ -1077,3 +1077,23 @@ html[data-theme="neon"] :is(#refModal .ref-sh-main, #devModal .dv-btn-main, #dev
 /* Profil menyusi: iOS ikonkaning o'z plitkasi bor — tashqi kvadrat o'rniga ikonka uni to'liq egallaydi */
 html[data-theme="neon"] .profile-menu-icon.i3-box { background: none !important; box-shadow: none !important; }
 html[data-theme="neon"] .profile-menu-icon.i3-box .i3-menu { width: 100%; height: 100%; filter: drop-shadow(0 4px 8px rgba(2, 8, 30, 0.35)); }
+
+/* ===== Liquid Glass tozalash (sharh bo'yicha) ===== */
+/* Linza effekti: ichki yorug'lik (tepada) va pastdagi yengil qaytgan nur — kartochka, qidiruv, kategoriya, saralash */
+html[data-theme="neon"] :is(.prod-card, .pd-sim, .search-bar, .cat-chip:not(.active), .sort-pill, .pd-price-card, .pd-perk, .pd-spec, .cart-item, .cart-summary, .addr-card, .pay-card, .pf-group, .pf-hero, .hist-card) {
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), inset 0 -1px 1px rgba(255, 255, 255, 0.05), inset 0 0 18px rgba(255, 255, 255, 0.03), var(--lg-shadow) !important;
+}
+/* 1. "Qo'shaloq ramka": iOS ikonkaning o'z plitkasi bor — kategoriya tugmasi va sarlavhalarda kattaroq, tugma chetiga mos */
+html[data-theme="neon"] .cat-chip { padding-left: 6px !important; }
+html[data-theme="neon"] .cat-chip .ci { width: 30px; height: 30px; margin: -5px 9px -5px 0; border-radius: 9px; filter: drop-shadow(0 2px 5px rgba(2, 8, 30, 0.35)); }
+html[data-theme="neon"] .hs-ico { width: 32px; height: 32px; border-radius: 9px; filter: drop-shadow(0 3px 7px rgba(2, 8, 30, 0.35)); }
+/* 3. Chiziqli ikonkalar 3D to'plamga yaqinlashadi: yarim shaffof to'ldirish (duotone) va mayin nur */
+html[data-theme="neon"] :is(.tab-nav .tab-btn:not(.active), .home-header .cart-btn, .search-bar, .sort-pill) .ti svg { fill: currentColor; fill-opacity: 0.16; filter: drop-shadow(0 0 4px rgba(170, 180, 255, 0.35)); }
+html[data-theme="neon"] :is(.filter-btn, .add-btn) .ti svg { fill: currentColor; fill-opacity: 0.22; }
+/* 4. Pastki menyu: kuchliroq xiralashtirish va quyuqroq fon — orqadagi yozuvlar menyu matniga xalaqit bermaydi */
+@media (max-width: 1023px) {
+  html[data-theme="neon"] .tab-nav { background: linear-gradient(180deg, rgba(14, 22, 54, 0.66) 0%, rgba(8, 14, 38, 0.76) 100%) !important; backdrop-filter: blur(26px) saturate(1.4) brightness(0.85) !important; -webkit-backdrop-filter: blur(26px) saturate(1.4) brightness(0.85) !important; }
+}
+/* 5. Och fonli mahsulot rasmlari (kulrang kvadrat): oq plashka o'rniga chetlari shishaga singib ketadi */
+html[data-theme="neon"] :is(.prod-img, .pd-sim-img).ph-light { background: transparent !important; }
+html[data-theme="neon"] :is(.prod-img, .pd-sim-img).ph-light img { mix-blend-mode: normal; border-radius: 18px; -webkit-mask-image: radial-gradient(ellipse 62% 62% at 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 62% 62% at 50% 50%, #000 62%, transparent 100%); }
