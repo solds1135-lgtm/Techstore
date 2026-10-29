@@ -31,7 +31,9 @@
   // Asl 3D (webp) ikonkalar; neon dizaynda yo'q nomlar (kiyim, oziq-ovqat...) yaltiroq SVG to'plamidan olinadi
   var WEBP = ' accessories all audio bell box cameras card cart chat check compare delivered discount drones flash games gift globe heart hot laptops lock new orders party phone phones pin receipt recent recommend region shield truck tv warning ';
   var ADMIN_SEL = '#admin, #adminLock, #addModal, #editModal, #chekModal, .admin-scope';
-  function neonSrc(name) { return WEBP.indexOf(' ' + name + ' ') >= 0 ? 'icons/' + name + '.webp' : 'icons/t/glossy/' + name + '.svg'; }
+  // ?v= — ikonkalar 7 kun keshlanadi; rasmlar almashtirilganda versiyani oshiring (2 — iOS uslubidagi to'plam)
+  var WEBP_V = '?v=2';
+  function neonSrc(name) { return WEBP.indexOf(' ' + name + ' ') >= 0 ? 'icons/' + name + '.webp' + WEBP_V : 'icons/t/glossy/' + name + '.svg'; }
   function iconSrc(name) {
     var t = THEMES[cur];
     if (!t || t.icons === 'webp') return neonSrc(name);
