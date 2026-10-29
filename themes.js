@@ -158,6 +158,126 @@
   }
 
   // Barcha dizaynlar: pastki menyuda iOS'dagidek suyuq shisha "linza" — bosilgan tugmaga sakrab o'tadi, barmoq bilan surib tanlash mumkin
+  // ===== Pastki menyu linzasi uchun WebGL shader ("optik linza") =====
+  // Brauzer HTML'ni to'g'ridan-to'g'ri shader'ga bera olmaydi, shuning uchun menyuning tasviri (fon, ikonkalar,
+  // yozuvlar, belgi nuqtalar) canvas'ga chiziladi va shader uni linza ichida real vaqtda buzadi:
+  // markazda kattalashtirish, chetida kuchli sinish (siqilish), kamalak (xromatik) ajralish, qirralarda yorug'lik.
+  // Faqat CSS'da --lens-shader: 1 bo'lgan dizaynda (neon) va WebGL bor joyda; aks holda oddiy CSS linza qoladi.
+  function makeLensShader(nav, lens) {
+    var cv = document.createElement('canvas');
+    cv.className = 'th-lens-gl';
+    var gl = cv.getContext('webgl', { premultipliedAlpha: false, alpha: true, antialias: false }) || cv.getContext('experimental-webgl');
+    if (!gl) return null;
+    var VS = 'attribute vec2 p;varying vec2 v;void main(){v=p*0.5+0.5;gl_Position=vec4(p,0.,1.);}';
+    var FS = [
+      'precision mediump float;',
+      'uniform sampler2D t;uniform vec2 ts;uniform vec4 L;uniform vec3 bg;varying vec2 v;',
+      'vec4 S(vec2 px){vec2 u=px/ts;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec4(bg,1.);vec4 c=texture2D(t,u);return vec4(mix(bg,c.rgb,c.a),1.);}',
+      'void main(){',
+      ' vec2 sz=L.zw;vec2 p=vec2(v.x,1.-v.y)*sz;vec2 q=p-sz*0.5;',
+      ' float r=sz.y*0.5;float a=max(sz.x*0.5-r,0.);float dx=max(abs(q.x)-a,0.);',
+      ' float d=length(vec2(dx,q.y));float e=r-d;',                        // qirragacha masofa (px)
+      ' vec2 n=d>0.001?vec2(sign(q.x)*dx,q.y)/d:vec2(0.,1.);',
+      ' float B=min(20.,r*0.9);float k=clamp(1.-e/B,0.,1.);k=k*k*(3.-2.*k);', // qirra halqasi
+      ' vec2 base=L.xy+sz*0.5+q/1.22;',                                     // markazda 1.22x kattalashtirish
+      ' vec2 o=n*k*k*30.;',                                                  // chetda kuchli sinish: tashqi narsa siqiladi
+      ' vec3 c=vec3(S(base+o*1.10).r,S(base+o).g,S(base+o*0.90).b);',       // xromatik ajralish
+      ' c=mix(c,vec3(0.02,0.04,0.09),0.18+0.42*k);',                        // qora shaffof shisha, chetga qarab quyuqroq
+      ' float rim=smoothstep(3.,0.,e);float top=max(-n.y,0.);float bot=max(n.y,0.);',
+      ' c+=rim*(0.55*top+0.35*bot+0.15);',                                   // tepa/past qirrada yorug'lik
+      ' c+=smoothstep(7.,3.,e)*k*(vec3(0.,0.55,0.45)*max(-n.x,0.)+vec3(0.35,0.15,0.6)*max(n.x,0.)+vec3(0.1,0.25,0.55)*top);', // kamalak qirra
+      ' float al=smoothstep(0.,1.2,e);gl_FragColor=vec4(c,al);}'
+    ].join('\n');
+    function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; }
+    var vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, FS);
+    if (!vs || !fs) return null;
+    var pr = gl.createProgram(); gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+    gl.useProgram(pr);
+    var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    var ap = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
+    var tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    var U = { t: gl.getUniformLocation(pr, 't'), ts: gl.getUniformLocation(pr, 'ts'), L: gl.getUniformLocation(pr, 'L'), bg: gl.getUniformLocation(pr, 'bg') };
+    gl.uniform1i(U.t, 0);
+    lens.appendChild(cv);
+
+    var M = 24, snap = document.createElement('canvas'), sctx = snap.getContext('2d'), imgs = {}, dpr = 1, bgc = [0.05, 0.08, 0.16];
+    function rgb(str) { var m = /rgba?\(([^)]+)\)/.exec(str || ''); if (!m) return null; var a = m[1].split(',').map(parseFloat); return a; }
+    // Ikonka (SVG) rasm sifatida — rangi va qalinligi hisoblangan qiymatlar bilan
+    function iconImg(svg) {
+      var cs = getComputedStyle(svg), c = svg.cloneNode(true);
+      c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      c.setAttribute('style', 'stroke:' + cs.stroke + ';fill:' + cs.fill + ';fill-opacity:' + cs.fillOpacity + ';stroke-width:' + cs.strokeWidth + ';stroke-linecap:round;stroke-linejoin:round');
+      var src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c));
+      var im = imgs[src];
+      if (!im) { im = imgs[src] = new Image(); im.onload = function () { if (state) { build(); upload(); } }; im.src = src; }
+      return im;
+    }
+    var state = null;
+    function build() {
+      var nr = nav.getBoundingClientRect(), W = Math.ceil(nr.width + M * 2), H = Math.ceil(nr.height + M * 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 3);
+      snap.width = Math.round(W * dpr); snap.height = Math.round(H * dpr);
+      sctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.clearRect(0, 0, W, H);
+      var ns = getComputedStyle(nav), b = rgb(ns.backgroundColor);
+      var c0 = b && b[3] !== 0 ? b : [14, 22, 40, 0.85];
+      bgc = [c0[0] / 255 * 0.85 + 0.01, c0[1] / 255 * 0.85 + 0.02, c0[2] / 255 * 0.85 + 0.05];
+      // Menyu foni (kapsula)
+      var rad = Math.min(nr.height / 2, parseFloat(ns.borderTopLeftRadius) || 0);
+      sctx.fillStyle = 'rgb(' + Math.round(bgc[0] * 255) + ',' + Math.round(bgc[1] * 255) + ',' + Math.round(bgc[2] * 255) + ')';
+      sctx.beginPath(); if (sctx.roundRect) sctx.roundRect(M, M, nr.width, nr.height, rad); else sctx.rect(M, M, nr.width, nr.height); sctx.fill();
+      [].forEach.call(nav.querySelectorAll(':scope > .tab-btn'), function (btn) {
+        if (!btn.offsetWidth) return;
+        var bs = getComputedStyle(btn);
+        // Ikonka
+        var svg = btn.querySelector('.ti svg');
+        if (svg) { var r = svg.getBoundingClientRect(), im = iconImg(svg); if (im.complete && im.naturalWidth) sctx.drawImage(im, r.left - nr.left + M, r.top - nr.top + M, r.width, r.height); }
+        // Yozuv
+        [].forEach.call(btn.childNodes, function (n) {
+          if (n.nodeType !== 3 || !n.textContent.trim()) return;
+          var rg = document.createRange(); rg.selectNodeContents(n); var tr = rg.getBoundingClientRect();
+          sctx.font = bs.fontWeight + ' ' + bs.fontSize + ' ' + bs.fontFamily; sctx.fillStyle = bs.color; sctx.textBaseline = 'middle'; sctx.textAlign = 'center';
+          sctx.fillText(n.textContent.trim(), tr.left + tr.width / 2 - nr.left + M, tr.top + tr.height / 2 - nr.top + M);
+        });
+        // Belgi nuqtalar (masalan, savatdagi qizil nuqta)
+        [].forEach.call(btn.querySelectorAll('span'), function (s) {
+          var r = s.getBoundingClientRect(), col = getComputedStyle(s).backgroundColor, cc = rgb(col);
+          if (!r.width || r.width > 24 || !cc || cc[3] === 0) return;
+          sctx.fillStyle = col; sctx.beginPath(); sctx.arc(r.left + r.width / 2 - nr.left + M, r.top + r.height / 2 - nr.top + M, r.width / 2, 0, 7); sctx.fill();
+        });
+      });
+      state = { nr: nr, W: W, H: H };
+    }
+    function upload() {
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, snap);
+    }
+    return {
+      start: function (geo) {
+        build(); upload();
+        var w = geo.w, h = geo.h;
+        cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+        gl.viewport(0, 0, cv.width, cv.height);
+        nav.classList.add('th-gl');
+      },
+      draw: function (geo) {
+        if (!state) return;
+        // Linzaning chap-yuqori burchagi menyu tasviri koordinatalarida (CSS px)
+        var x = M + nav.clientLeft + geo.sx, y = M + nav.clientTop + geo.top;
+        gl.uniform2f(U.ts, state.W, state.H);
+        gl.uniform4f(U.L, x, y, geo.w, geo.h);
+        gl.uniform3f(U.bg, bgc[0], bgc[1], bgc[2]);
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      },
+      stop: function () { nav.classList.remove('th-gl'); state = null; }
+    };
+  }
+
   function lensSetup() {
     var nav = document.querySelector('.tab-nav');
     if (!nav || nav.__lens) return;
@@ -191,6 +311,8 @@
     document.addEventListener('themechange', function () { setTimeout(sync, 0); });
     setTimeout(sync, 0);
 
+    var shader = null, shaderTried = false;
+    function wantShader() { return getComputedStyle(nav).getPropertyValue('--lens-shader').trim() === '1'; }
     var start = null, drag = false, under = null, swallow = false;
     function at(x) {
       var list = btns(), best = null, d = 1e9;
@@ -239,11 +361,12 @@
       var st = Math.min(Math.abs(geo.sv) / 40, 0.2), cx = geo.sx + geo.w / 2;
       lens.style.transform = 'translate3d(' + geo.sx.toFixed(2) + 'px,0,0) scale(' + (1 + st).toFixed(3) + ',' + (1 - st * 0.45).toFixed(3) + ')';
       geo.x = geo.sx;
+      if (geo.gl) shader.draw(geo);
       // Linza yaqinlashgan sari tugma kattalashib yuqoriga ko'tariladi; linza markaziga kelganda butunlay uning ustida turadi
       geo.list.forEach(function (b, k) {
         var d = Math.abs(cx - geo.c[k]), t = Math.max(0, Math.min(1, 1 - d / ((geo.w + geo.bw[k]) / 2)));
         t = t * t * (3 - 2 * t);
-        b.style.transform = t > 0.002 ? 'scale(' + (1 + 0.18 * t).toFixed(3) + ')' : '';
+        b.style.transform = !geo.gl && t > 0.002 ? 'scale(' + (1 + 0.18 * t).toFixed(3) + ')' : '';
       });
       // Tanlov barmoq ostidagi tugma bo'yicha (linza kechiksa ham)
       var nb = nearest(px - geo.left);
@@ -260,6 +383,10 @@
       geo = measure(); if (!geo) return;
       drag = true; nav.classList.add('th-drag');
       lens.style.width = geo.w + 'px'; lens.style.height = geo.h + 'px'; lens.style.top = geo.top + 'px';
+      if (wantShader()) {
+        if (!shaderTried) { shaderTried = true; try { shader = makeLensShader(nav, lens); } catch (_) { shader = null; } }
+        if (shader) { try { shader.start(geo); geo.gl = true; } catch (_) { geo.gl = false; } }
+      }
       try { nav.setPointerCapture(e.pointerId); } catch (_) {}
       // Linza o'zining hozirgi joyidan barmoq tomon prujinadek uchib keladi
       var act = geo.list.filter(function (b) { return b.classList.contains('active'); })[0];
@@ -284,6 +411,7 @@
       if (geo && geo.x != null) lens.style.setProperty('--lx', geo.x + 'px');  // linza qo'yib yuborilgan joydan sakrab o'tsin
       lens.style.transform = '';
       if (geo) geo.list.forEach(function (b) { b.style.transform = ''; });
+      if (geo && geo.gl) shader.stop();
       geo = null;
       if (drag) {
         swallow = true; setTimeout(function () { swallow = false; }, 400);

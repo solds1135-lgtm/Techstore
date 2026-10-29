@@ -1150,3 +1150,12 @@ html[data-theme="neon"] .ccb-total b { color: #fff; }
   html[data-theme="neon"] .tab-nav .th-lens { z-index: 2; }
   html[data-theme="neon"] .tab-nav .tab-btn { position: relative; z-index: 3; }
 }
+/* WebGL optik linza (neon): surilayotganda linza ichidagi tasvir shader bilan chiziladi — linza tugmalar ustida turadi,
+   ostidagi ikonka va yozuvlar linza ichida egilib, kattalashib ko'rinadi (nusxa emas: ular canvas'da qayta chizilgan) */
+.th-lens-gl { display: none; }
+@media (max-width: 1023px) {
+  html[data-theme="neon"] .tab-nav { --lens-shader: 1; }
+  html[data-theme="neon"] .tab-nav.th-gl .th-lens { z-index: 4; background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  html[data-theme="neon"] .tab-nav.th-gl .th-lens-gl { display: block; position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
+  html[data-theme="neon"] .tab-nav.th-gl .th-lens::before { z-index: 1; }
+}
