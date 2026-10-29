@@ -4428,8 +4428,14 @@ function initializeTelegramBot() {
       const rows = obj.inline_keyboard || obj.keyboard;
       if (!Array.isArray(rows)) return markup;
       let changed = false;
-      // Tugma rangi (Bot API "style"): do'konni ochuvchi (web_app) — ko'k, buyurtmalar — yashil, qolganlari — standart
-      const color = (b) => b.web_app ? 'primary' : (/orders?|buyurtma/i.test(String(b.callback_data || '')) ? 'success' : '');
+      // Tugma rangi (Bot API "style", faqat ko'k/yashil/qizil bor; qizil — xato ma'nosida, ishlatilmaydi):
+      // do'konni ochish — ko'k, buyurtmalar — yashil, yordamchi bilan yozishish — ko'k, kanal — yashil
+      const color = (b) => {
+        if (b.web_app) return 'primary';
+        if (/orders?|buyurtma/i.test(String(b.callback_data || ''))) return 'success';
+        if (b.url) return /^\p{Extended_Pictographic}?\s*\S*\s*kanal|📢/iu.test(b.text) || /t\.me\/[^/?]+\/?$/.test(b.url) && /kanal|obuna/i.test(b.text) ? 'success' : 'primary';
+        return '';
+      };
       const fix = (b) => {
         if (!b || typeof b.text !== 'string') return b;
         let nb = b;
