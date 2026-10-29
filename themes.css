@@ -1074,3 +1074,6 @@ html[data-theme="neon"] #refModal .ref-stats > div {
 html[data-theme="neon"] #refModal .ref-link { background: var(--pg-field); border-color: rgba(235, 242, 255, 0.22); }
 html[data-theme="neon"] #refModal .ref-steps span { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.25); }
 html[data-theme="neon"] :is(#refModal .ref-sh-main, #devModal .dv-btn-main, #devModal .dv-close) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 6px rgba(255, 255, 255, 0.10), 0 12px 24px -12px rgba(110, 90, 255, 0.75) !important; }
+/* Profil menyusi: iOS ikonkaning o'z plitkasi bor — tashqi kvadrat o'rniga ikonka uni to'liq egallaydi */
+html[data-theme="neon"] .profile-menu-icon.i3-box { background: none !important; box-shadow: none !important; }
+html[data-theme="neon"] .profile-menu-icon.i3-box .i3-menu { width: 100%; height: 100%; filter: drop-shadow(0 4px 8px rgba(2, 8, 30, 0.35)); }
