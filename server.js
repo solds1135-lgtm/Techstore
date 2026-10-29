@@ -2689,16 +2689,7 @@ app.post('/api/share/:id', apiRateLimiter, async (req, res) => {
       ? { type: 'photo', id: `p${p.id}`, photo_url: imageUrl, thumbnail_url: imageUrl, caption, parse_mode: 'HTML', reply_markup }
       : { type: 'article', id: `p${p.id}`, title: p.name, input_message_content: { message_text: caption, parse_mode: 'HTML' }, reply_markup };
 
-    const prepared = await botInstance._request('savePreparedInlineMessage', {
-      form: {
-        user_id: user.id,
-        result: JSON.stringify(result),
-        allow_user_chats: true,
-        allow_group_chats: true,
-        allow_channel_chats: true,
-        allow_bot_chats: false
-      }
-    });
+    const prepared = await savePreparedShare(user.id, result);
     res.json({ id: prepared.id, link: productLink });
   } catch (e) {
     console.error('Share xato:', e.message);
@@ -4211,11 +4202,27 @@ app.post('/api/me/ref-share', apiRateLimiter, async (req, res) => {
       const img = `${APP_URL}/welcome.jpg`;
       result = { type: 'photo', id: `ref${user.id}`, ...(fileId ? { photo_file_id: fileId } : { photo_url: img, thumbnail_url: img }), caption: fullCaption, parse_mode: 'HTML', reply_markup: markup };
     }
-    const prepared = await botInstance._request('savePreparedInlineMessage', { form: {
-      user_id: user.id, result: JSON.stringify(result), allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true, allow_bot_chats: false } });
+    const prepared = await savePreparedShare(user.id, result);
     res.json({ id: prepared.id, link });
   } catch (e) { res.status(500).json({ error: "Ulashishni tayyorlab bo'lmadi" }); }
 });
+
+// Ulashish xabari (inline natija) — premium emoji/tugma ikonkasi bilan sinab ko'riladi; Telegram rad etsa oddiy holda saqlanadi
+async function savePreparedShare(userId, result) {
+  const form = (r) => ({ user_id: userId, result: JSON.stringify(r), allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true, allow_bot_chats: false });
+  const b = botInstance;
+  if (b && b.__premiumize) {
+    const r2 = JSON.parse(JSON.stringify(result));
+    if (r2.caption) r2.caption = b.__premiumize(r2.caption);
+    if (r2.input_message_content?.message_text) r2.input_message_content.message_text = b.__premiumize(r2.input_message_content.message_text);
+    if (r2.reply_markup) r2.reply_markup = b.__premiumButtons(r2.reply_markup);
+    if (JSON.stringify(r2) !== JSON.stringify(result)) {
+      try { return await b._request('savePreparedInlineMessage', { form: form(r2) }); }
+      catch (e) { if (!b.__premiumRejected(e)) throw e; console.warn('Ulashishda premium emoji rad etildi:', e.message); }
+    }
+  }
+  return b._request('savePreparedInlineMessage', { form: form(result) });
+}
 
 app.post('/api/me/waitlist/:pid', apiRateLimiter, async (req, res) => {
   const user = userFromInitData(req);
@@ -4477,6 +4484,8 @@ function initializeTelegramBot() {
     wrapHtml('sendPhoto', 1, 2, 'caption');
     wrapHtml('editMessageText', 0, 1);
     wrapHtml('editMessageCaption', 0, 1);
+    // Ulashish (savePreparedInlineMessage) uchun ham — sinab ko'riladi, rad etilsa oddiy holda (preparedWithPremium)
+    bot.__premiumize = premiumize; bot.__premiumButtons = premiumButtons; bot.__premiumRejected = premiumRejected;
     // /emoji — admin premium emojilarni shu buyruq bilan birga yuboradi; bot ularning id'sini saqlaydi.
     // "/emoji" yolg'iz — ro'yxat; "/emoji tozalash" — hammasini o'chirish
     bot.onText(/^\/emoji\b/, async (msg) => {
