@@ -5,6 +5,7 @@ const { createBotFeatures } = require('./bot-features');
 const crypto = require('crypto');
 const fs = require('fs');
 const compression = require('compression');
+const zlib = require('zlib');
 const { createAssistant, CATEGORY_ENUM } = require('./assistant');
 const PRODUCT_TYPES = require('./product-types');
 const { createModel3D } = require('./model3d');
@@ -531,8 +532,36 @@ async function getOrdersCached() {
   }
   return structuredClone(await c.inflight);
 }
+// Bitta buyurtmaga yozilgan o'zgarish keshga ham qo'llanadi — har yangi buyurtmadan keyin butun "orders"
+// ro'yxatini qayta yuklamaslik uchun (aks holda buyurtmalar ko'payganda har biri sekinlashadi)
+function applyOrderWrite(method, path, data) {
+  const c = ordersCache, m = /^orders\/([^/]+)((?:\/[^/]+)*)$/.exec(String(path || ''));
+  if (!m || c.data === undefined || c.inflight) return false;
+  if (c.data === null) c.data = {};
+  const keys = [m[1], ...m[2].split('/').filter(Boolean)];
+  const setAt = (ks, v) => {
+    let o = c.data;
+    for (const k of ks.slice(0, -1)) o = (o[k] && typeof o[k] === 'object') ? o[k] : (o[k] = {});
+    if (v === null || v === undefined) delete o[ks[ks.length - 1]]; else o[ks[ks.length - 1]] = structuredClone(v);
+  };
+  if (method === 'PUT') setAt(keys, data);
+  else if (method === 'DELETE') setAt(keys, null);
+  else if (method === 'PATCH' && data && typeof data === 'object') for (const [k, v] of Object.entries(data)) setAt([...keys, ...k.split('/').filter(Boolean)], v);
+  else return false;
+  return true;
+}
+// Faqat o'qish uchun (nusxa olinmaydi — o'zgartirmang): buyurtma raqami va summasini tanlashda
+async function ordersReadonly() {
+  if (storageMode !== 'firebase') return (await firebaseGet('orders')) || {};
+  const c = ordersCache;
+  if (c.data !== undefined && Date.now() - c.at < ORDERS_TTL_MS) return c.data || {};
+  const d = await getOrdersCached();
+  return c.data ?? d ?? {};
+}
 async function fbWrite(method, path, data) {
-  try { return await fbRequest(method, path, data); } finally { if (touchesOrders(path, data)) invalidateOrders(); }
+  let ok = false;
+  try { const r = await fbRequest(method, path, data); ok = true; return r; }
+  finally { if (touchesOrders(path, data) && !(ok && applyOrderWrite(method, path, data))) invalidateOrders(); }
 }
 
 async function firebaseGet(path) {
@@ -1192,15 +1221,35 @@ app.get('/', (req, res) => {
   if (!indexTpl) indexTpl = versionAssets(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'));
   // Dizayn sahifa chizilishidan oldin qo'llanadi (eski dizayn bir lahza ham ko'rinmasin)
   const themeJs = `<script>window.SHOP_THEME=${JSON.stringify(SHOP_THEME).replace(/</g, '\\u003c')};</script>`;
-  if (!IS_TENANT) return res.type('html').send(indexTpl.replace('<title>TechStore</title>', () => `<title>TechStore</title>\n${themeJs}`));
+  if (!IS_TENANT) return sendHtmlCached(req, res, indexTpl.replace('<title>TechStore</title>', () => `<title>TechStore</title>\n${themeJs}`));
   const info = {
     id: SHOP_ID, name: SHOP_NAME, plan: SHOP_PLAN, planName: PLAN_INFO[SHOP_PLAN]?.name || SHOP_PLAN,
     features: PLAN_FEATURES[SHOP_PLAN] || [], intro: SHOP_INTRO, desc: process.env.SHOP_DESC || '',
     contact: process.env.SHOP_CONTACT || '', logo: /^\/api\/platform\/logo\/[a-z0-9-]+\?v=[a-z0-9]+$/.test(process.env.SHOP_LOGO || '') ? process.env.SHOP_LOGO : '', platformBot: process.env.PLATFORM_BOT || '', productLimit: Number.isFinite(PLAN_LIMITS[SHOP_PLAN]?.products) ? PLAN_LIMITS[SHOP_PLAN].products : null,
   };
   const json = JSON.stringify(info).replace(/</g, '\\u003c');
-  res.type('html').send(indexTpl.replace('<title>TechStore</title>', () => `<title>${escHtml(SHOP_NAME)}</title>\n<script>window.SHOP_INFO=${json};</script>\n${themeJs}`));
+  sendHtmlCached(req, res, indexTpl.replace('<title>TechStore</title>', () => `<title>${escHtml(SHOP_NAME)}</title>\n<script>window.SHOP_INFO=${json};</script>\n${themeJs}`));
 });
+// Bosh sahifa (~800 KB) har so'rovda qayta siqilmasin: tayyor gzip/br nusxa va ETag (o'zgarmagan bo'lsa 304)
+const htmlCache = new Map();
+function sendHtmlCached(req, res, html) {
+  let e = htmlCache.get(html);
+  if (!e) {
+    e = { etag: '"' + crypto.createHash('sha1').update(html).digest('base64url').slice(0, 27) + '"', raw: Buffer.from(html) };
+    e.br = zlib.brotliCompressSync(e.raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } });
+    e.gz = zlib.gzipSync(e.raw, { level: 9 });
+    if (htmlCache.size > 8) htmlCache.clear();
+    htmlCache.set(html, e);
+  }
+  res.setHeader('ETag', e.etag);
+  res.setHeader('Vary', 'Accept-Encoding');
+  res.type('html');
+  if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).some(t => t.replace(/^W\//, '') === e.etag)) return res.status(304).end();
+  const ae = String(req.headers['accept-encoding'] || '');
+  const enc = /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : null;
+  if (enc) res.setHeader('Content-Encoding', enc);
+  res.end(enc === 'br' ? e.br : enc === 'gzip' ? e.gz : e.raw);
+}
 
 // Rasmlar va ikonalar keshlanadi, index.html esa har doim yangilanadi
 const staticFiles = express.static(path.join(__dirname), {
@@ -1219,6 +1268,31 @@ function versionAssets(html) {
   }
   return html;
 }
+// Asosiy JS/CSS: bir marta siqilgan nusxa xotiradan; manzilda ?v=<mazmun xeshi> bo'lsa telefon uni
+// qayta so'ramaydi (yangi deploy — yangi manzil), aks holda ETag bilan 304
+const assetCache = new Map();
+app.use((req, res, next) => {
+  const f = req.path.slice(1);
+  if (req.method !== 'GET' && req.method !== 'HEAD' || !ASSET_FILES.includes(f)) return next();
+  let e = assetCache.get(f);
+  if (!e) {
+    let raw;
+    try { raw = fs.readFileSync(path.join(__dirname, f)); } catch (err) { return next(); }
+    e = { raw, etag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 10) + '"',
+      br: zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }), gz: zlib.gzipSync(raw, { level: 9 }) };
+    assetCache.set(f, e);
+  }
+  const versioned = e.etag === `"${req.query.v}"`;
+  res.setHeader('Cache-Control', versioned ? 'public, max-age=31536000, immutable' : 'no-cache');
+  res.setHeader('ETag', e.etag);
+  res.setHeader('Vary', 'Accept-Encoding');
+  res.type(f.endsWith('.css') ? 'css' : 'js');
+  if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).some(t => t.replace(/^W\//, '') === e.etag)) return res.status(304).end();
+  const ae = String(req.headers['accept-encoding'] || '');
+  const enc = /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : null;
+  if (enc) res.setHeader('Content-Encoding', enc);
+  res.end(enc === 'br' ? e.br : enc === 'gzip' ? e.gz : e.raw);
+});
 app.use((req, res, next) => (isPublicStatic(req.path) ? staticFiles(req, res, next) : next()));
 
 app.get('/health', (req, res) => {
@@ -2601,11 +2675,24 @@ app.get('/api/img/:pid/:idx', async (req, res) => {
   }
 });
 
+let productsJsonCache = null;
 app.get('/api/products', apiRateLimiter, async (req, res) => {
   try {
     const now = Date.now();
     const ratings = await getRealRatings();
-    res.json((await getProducts()).map(p => publicProduct(p, now, ratings)));
+    const list = await getProducts();
+    // Bir xil ro'yxat ko'p xaridorga: tayyor JSON va gzip 5 soniya qayta ishlatiladi
+    let c = productsJsonCache;
+    if (!c || c.list !== list || c.ratings !== ratings || now - c.at > 5000) {
+      const raw = Buffer.from(JSON.stringify(list.map(p => publicProduct(p, now, ratings))));
+      c = productsJsonCache = { list, ratings, at: now, raw, gz: zlib.gzipSync(raw, { level: 6 }), etag: '"p' + crypto.createHash('sha1').update(raw).digest('base64url').slice(0, 24) + '"' };
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('ETag', c.etag);
+    res.setHeader('Vary', 'Accept-Encoding');
+    if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).some(t => t.replace(/^W\//, '') === c.etag)) return res.status(304).end();
+    if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) { res.setHeader('Content-Encoding', 'gzip'); return res.end(c.gz); }
+    res.end(c.raw);
   } catch (e) {
     res.status(500).json({ error: "Mahsulotlarni yuklashda xatolik yuz berdi" });
   }
@@ -2714,25 +2801,30 @@ app.get('/api/orders/:orderId', apiRateLimiter, async (req, res) => {
 // Buyurtma raqami serverda beriladi (ikki xaridorga bir xil raqam tushmasin), narx va ombor bazadan tekshiriladi,
 // to'lovni avtomatik aniqlash uchun summaga unikal qo'shimcha (suffix) qo'shiladi.
 let orderNumChain = Promise.resolve();
+let lastOrderNum = 0, orderCounterWrite = Promise.resolve();   // shu jarayon bergan oxirgi raqam — bazadagi hisoblagichni har safar o'qimaslik uchun
 function nextOrderNumber() {
   const run = orderNumChain.then(async () => {
-    const orders = (await firebaseGet('orders')) || {};
-    const meta = (await firebaseGet('meta/orderCounter')) || 0;
+    const orders = await ordersReadonly();
+    const meta = lastOrderNum ? 0 : ((await firebaseGet('meta/orderCounter')) || 0);
     const maxExisting = Object.keys(orders).map(k => parseInt(k)).filter(n => !isNaN(n)).reduce((a, b) => Math.max(a, b), 1042);
-    const next = Math.max(maxExisting, Number(meta) || 0) + 1;
-    await firebasePatch('meta', { orderCounter: next });
+    const next = Math.max(maxExisting, Number(meta) || 0, lastOrderNum) + 1;
+    lastOrderNum = next;
+    // hisoblagich fonda, ketma-ket yoziladi (kattasi kichigini bosib ketmasin)
+    orderCounterWrite = orderCounterWrite.then(() => firebasePatch('meta', { orderCounter: next })).catch(e => console.warn('orderCounter:', e.message));
     return next;
   });
   orderNumChain = run.catch(() => {});
   return run;
 }
 
+const reservedTotals = new Set();   // tanlangan, lekin bazaga hali yozilib ulgurmagan buyurtma summalari
 async function uniqueSuffixFor(base) {
-  const orders = (await firebaseGet('orders')) || {};
+  const orders = await ordersReadonly();
   // To'lanmagan buyurtmalar va so'nggi 7 kunda tasdiqlanganlar summasi band (kech kelgan SMS boshqasini tasdiqlamasin)
   const now = Date.now();
   const used = new Set(Object.values(orders).filter(o => o && (o.status === 'pending' || (o.confirmedAt && now - o.confirmedAt < 7 * 86400e3))).map(o => Number(o.total)));
   pendingPayments.forEach(p => used.add(Number(p.amount)));
+  reservedTotals.forEach(t => used.add(t));
   for (let tries = 0; tries < 2000; tries++) {
     const suffix = Math.floor(Math.random() * (tries < 300 ? 99 : 999)) + 1;
     if (!used.has(base + suffix)) return suffix;
@@ -2788,13 +2880,16 @@ async function createOrder({ items, userId, userName, phone, addr, chekImg = nul
       chekImg: chekImg && typeof chekImg === 'string' ? chekImg : null,
       items: clean, source, createdAt: Date.now(),
     };
-    await firebasePut(`orders/${num}`, order);
+    reservedTotals.add(total);   // navbat bo'shatiladi, summa esa yozilguncha band turadi
     return { num, sfx, total, order };
   };
   const run = createOrderChain.then(reserve, reserve);
   createOrderChain = run.catch(() => {});
   const r = await run;
   if (r.error) return r;
+  // yozilgandan keyin ham biroz band turadi: shu payt boshlangan eski o'qish uni ko'rmay qolishi mumkin
+  try { await firebasePut(`orders/${r.num}`, r.order); }
+  finally { setTimeout(() => reservedTotals.delete(r.total), 60e3).unref(); }
   const { num, sfx, total, order } = r;
   const orderNum = order.orderNum;
   firebaseDelete(`carts/${String(userId)}`).catch(() => {});
