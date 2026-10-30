@@ -4482,6 +4482,7 @@ function initializeTelegramBot() {
     };
     wrapHtml('sendMessage', 1, 2);
     wrapHtml('sendPhoto', 1, 2, 'caption');
+    wrapHtml('sendAnimation', 1, 2, 'caption');
     wrapHtml('editMessageText', 0, 1);
     wrapHtml('editMessageCaption', 0, 1);
     // Ulashish (savePreparedInlineMessage) uchun ham — sinab ko'riladi, rad etilsa oddiy holda (preparedWithPremium)

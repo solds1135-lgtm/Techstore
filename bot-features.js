@@ -45,6 +45,8 @@ function createBotFeatures(deps) {
   const priceAlertAt = new Map();    // productId -> ts (spam bo'lmasin)
   const counters = { day: '', cartReminders: 0, priceAlerts: 0, reviews: 0 };
   let welcomeFileId = null;
+  let welcomeAnimId = null; // animatsiyali banner (welcome.mp4) — Telegram uni GIF sifatida ko'rsatadi
+  const welcomeAnimPath = welcomeImagePath ? welcomeImagePath.replace(/\.jpg$/, '.mp4') : null;
   let lastReportKey = null;
 
   // Bazadagi matnlar "<" va ">" ni &lt; &gt; ko'rinishida saqlaydi — ikki marta kodlanmasin
@@ -96,6 +98,13 @@ function createBotFeatures(deps) {
           `🔒 Xavfsiz to'lov va har bir buyurtma kuzatuvi\n\n`) +
       `Do'konni ochish uchun pastdagi tugmani bosing 👇`;
     const opts = { caption, parse_mode: 'HTML', reply_markup: { inline_keyboard: keyboard } };
+    if (welcomeAnimId || (welcomeAnimPath && fs.existsSync(welcomeAnimPath))) {
+      try {
+        const m = await b.sendAnimation(chatId, welcomeAnimId || fs.createReadStream(welcomeAnimPath), opts, { filename: 'welcome.mp4', contentType: 'video/mp4' });
+        if (!welcomeAnimId) welcomeAnimId = m?.animation?.file_id || m?.document?.file_id || null;
+        return;
+      } catch (e) { console.warn('Animatsiyali banner yuborilmadi, rasm bilan:', e.message); }
+    }
     try {
       const photo = welcomeFileId || (welcomeImagePath && fs.existsSync(welcomeImagePath) ? fs.createReadStream(welcomeImagePath) : null);
       if (!photo) throw new Error('rasm yo\'q');
