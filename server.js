@@ -1622,8 +1622,10 @@ function publicProduct(p, now = Date.now(), ratings = null) {
   const out = ratings ? withRealRating(p, ratings) : { ...p };
   // Muddati o'tgan chegirma ko'rsatilmaydi (narx o'zgarmaydi, faqat eski narx/foiz yashiriladi)
   if (out.discountUntil && out.discountUntil <= now && out.discount > 0) { out.discount = 0; out.discountUntil = null; }
-  const imgs = Array.isArray(p.images) && p.images.length ? p.images : (p.image ? [p.image] : []);
-  out.images = imgs.map((src, i) => isDataImg(src) ? imgUrl(p.id, i, src, 1080) : src);
+  // Bo'sh/noto'g'ri rasmlar chiqarib tashlanadi (eski ma'lumotda birinchi rasm "" bo'lib qolgan bo'lishi mumkin —
+  // shunda kartochkada rasm o'rniga iconka, detalda bo'sh slayd chiqardi). Asl indeks /api/img uchun saqlanadi.
+  const imgsRaw = Array.isArray(p.images) && p.images.length ? p.images : (p.image ? [p.image] : []);
+  out.images = imgsRaw.map((src, i) => (typeof src === 'string' && src.trim()) ? (isDataImg(src) ? imgUrl(p.id, i, src, 1080) : src) : null).filter(Boolean);
   const ck = cutoutKey(p);
   out.cutout = ck ? `/api/cutout/${encodeURIComponent(p.id)}?v=${ck.key.split('_').pop()}` : null;
   out.depth = ck ? `/api/depth/${encodeURIComponent(p.id)}?v=${ck.key.split('_').pop()}` : null;
@@ -1642,8 +1644,10 @@ function publicProduct(p, now = Date.now(), ratings = null) {
   out.bannerReady = bannerReady(p);
   if (out.bannerImage && !/^https:/i.test(out.bannerImage)) delete out.bannerImage;
   delete out.bannerHidden;
-  const first = imgs[0];
-  out.image = first ? (isDataImg(first) ? imgUrl(p.id, 0, first, 480) : first) : (isDataImg(p.image) ? null : p.image || null);
+  // Kartochka rasmi: birinchi bo'sh BO'LMAGAN rasm (asl indeksi bilan — proksi o'sha indeksni o'qiydi)
+  const fi = imgsRaw.findIndex(s => typeof s === 'string' && s.trim());
+  const first = fi >= 0 ? imgsRaw[fi] : null;
+  out.image = first ? (isDataImg(first) ? imgUrl(p.id, fi, first, 480) : first) : (isDataImg(p.image) ? null : (typeof p.image === 'string' && p.image.trim() ? p.image : null));
   return out;
 }
 
@@ -3305,8 +3309,9 @@ function buildProduct(body) {
     if (!variants.length) variants = null;
   }
 
-  const cleanImages = Array.isArray(images) ? images.filter(img => typeof img === 'string').slice(0, 5) : [];
-  const mainImage = body.image && typeof body.image === 'string' ? body.image : (cleanImages[0] || null);
+  // Bo'sh satrlar ("") rasmlar ro'yxatiga kirmasin — aks holda kartochkada rasm o'rniga iconka chiqadi
+  const cleanImages = Array.isArray(images) ? images.filter(img => typeof img === 'string' && img.trim()).slice(0, 5) : [];
+  const mainImage = (body.image && typeof body.image === 'string' && body.image.trim()) ? body.image : (cleanImages[0] || null);
 
   return {
     product: {
