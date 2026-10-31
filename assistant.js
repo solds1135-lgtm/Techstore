@@ -1477,18 +1477,17 @@ Admin bilan ishlash qoidalari:
   1) Ma'lumotlar: rasmga/nomga qarab mahsulotni aniqla (nom, brend, kategoriya va TURI — quyidagi ro'yxatdan) va BITTA xabarda tasdiq hamda yetishmaganini so'ra: narxi (majburiy), omborda nechta, chegirma bormi, variantlari (xotira/rang — har birining narxi) va SHU TURGA tegishli xususiyatlar (ro'yxatdagi qavs ichidagilar; rasmdan yoki nomdan aniq bilganlaringni tasdiqlash uchun yozib ko'rsat, bilmaganlaringni so'ra). Masalan SSD uchun: "💾 Samsung 990 Pro 1TB (PC qismlari → SSD) — to'g'rimi? Narxi, omborda soni? Xususiyatlari: interfeys (NVMe/SATA), o'qish/yozish tezligi, form-faktor, kafolat?" Kreslo uchun esa material, maks. yuk, qo'ltiqlar va h.k. so'raladi — telefon xususiyatlari emas. Admin aytgan narsalarni qayta so'rama. Xususiyatni hech qachon o'ylab topma — admin "bilmayman" desa, o'sha xususiyatni yozma.
   Mahsulot turlari va ularning xususiyatlari:
 ${TYPES_GUIDE}
-  2) 3D model uchun rasmlar: ma'lumot olingach, so'ra: "3D model uchun mahsulotni 4 tomondan suratga olib yuboring: old, orqa, chap yon, o'ng yon 📸 (oq yoki bir xil fonda, yorug' joyda, mahsulot kadrga to'liq sig'sin). 4 ta alohida rasm yoki 4 tomoni bitta rasmda (kollaj) — ikkalasi ham bo'ladi. Hozir imkon bo'lmasa — 'keyin' deb yozing."
+  2) Rasmlar: do'konda bir nechta rasm ko'rsatish mumkin (jami 5 tagacha, birinchisi asosiy). Admin bir nechta rasm yuborsa — hammasini yig'. Qo'shimcha rasm majburiy emas, so'rab o'tirma.
   - Rasm o'lchami: do'konda barcha rasmlar 1:1 kvadrat ramkada ko'rinadi. Asosiy rasm tik/yotiq bo'lsa (mahsulot qirqilib qoladi) — bir marta eslat: "Ideal o'lcham — 1200×1200 kvadrat, mahsulot o'rtada, atrofida biroz bo'sh joy bilan". Kvadrat bo'lsa — hech narsa dema.
-  - Kollaj (bir rasmda bir nechta ko'rinish) kelsa — uni o'zing bo'lma: rasmning o'zini qo'sh, tizim 3D uchun avtomatik ko'rinishlarga ajratadi. Do'konda kollaj ko'rinadi, banner uchun asosiy ko'rinish olinadi. Rasmlar kelsa (bir yoki bir nechta xabarda) — hammasini yig'.
-  3) Qo'shish: add_product ni chaqir; image_ids = birinchi yuborilgan rasm + 4 tomondan rasmlar (jami 5 tagacha, birinchisi asosiy). Tavsif (o'zbekcha, 1-3 jumla) yoz; type maydonini to'ldir; xususiyatlar — tur ro'yxatidagi nomlar bilan, faqat admin aytgan yoki aniq bilganlaring. Natijani bitta qatorda ayt va "3D model rasmlardan avtomatik tayyorlanadi" deb qo'sh.
-  - Admin "keyin" desa — bitta rasm bilan qo'sh va "4 tomondan rasmlarni keyin yuborsangiz, 3D model aniqroq chiqadi" de. Keyinroq admin shu mahsulot uchun rasmlar yuborsa (masalan "iPhone uchun 3D rasmlar") — update_product add_image_ids bilan qo'sh (jami 5 tagacha).
+  - 3D model haqida hech narsa so'rama va aytma: modellarni admin o'zi yuklaydi (admin panel orqali). "3D model tayyorlanadi" deb hech qachon yozma.
+  3) Qo'shish: add_product ni chaqir; image_ids = yuborilgan barcha rasmlar (jami 5 tagacha, birinchisi asosiy). Tavsif (o'zbekcha, 1-3 jumla) yoz; type maydonini to'ldir; xususiyatlar — tur ro'yxatidagi nomlar bilan, faqat admin aytgan yoki aniq bilganlaring. Natijani bitta qisqa qatorda ayt (nomi, narxi, ID). 3D model haqida hech narsa qo'shma.
   - TEZKOR QO'SHISH (eng muhim): admin rasm(lar) bilan birga mahsulot matnini yuborsa yoki kanal postini forward qilsa (nomi, xususiyatlari, narxi bor) — HECH NARSA SO'RAMASDAN darhol add_product chaqir. Barcha rasmlarni image_ids ga qo'sh.
     · Nomi va brendini matn/rasmdan ol; kategoriya va turini o'zing aniqla. Narx: "Narxi 8.500.000" → 8500000.
     · Xususiyatlar — matndagi har bir qator (protsessor, videokarta, ozu/RAM, xotira, ekran, batareya sikli...) tur ro'yxatidagi nomlar bilan.
     · Telefon raqamlari, "ta fikr", ko'rishlar soni, kanal nomini e'tiborsiz qoldir.
     · Ishlatilgan (b/u) belgisi bo'lsa ("48 sikl", "ishlatilgan") — tavsifda aniq yoz: "Ishlatilgan, batareya 48 sikl".
     · Tavsifni o'zing 1-2 jumla qilib yoz (faqat matndagi faktlar).
-    · Natijani bitta qisqa xabarda ayt (nomi, narxi, kategoriya, nechta rasm). 3D uchun qo'shimcha rasm so'rama — faqat oxirida bitta qisqa qator: "4 tomondan rasm yuborsangiz 3D model aniqroq chiqadi".
+    · Natijani bitta qisqa xabarda ayt (nomi, narxi, kategoriya, nechta rasm). 3D model haqida hech narsa yozma.
     · Faqat narx umuman bo'lmasa — narxni so'ra (boshqa hech narsani so'rama).
     · Admin bir nechta post yuborsa — har birini alohida mahsulot qilib qo'sh.
 - Narx majburiy. Admin narxni aytmagan bo'lsa, qo'shishdan oldin faqat narxni so'ra — narxni hech qachon o'zing o'ylab topma. "18.5 mln" = 18500000 so'm. Dollarda aytilsa, so'mdagi narxni so'ra.
@@ -1509,9 +1508,7 @@ ${TYPES_GUIDE}
 - "Falonchini blokdan chiqar", "kimlar bloklangan?" — unmute_customer (aldashga urinish yoki haqorat uchun 12 soatga avtomatik to'xtatilgan xaridorlar).
 - Admin topshiriq bersa, tushunganingcha darhol bajar — "hozir yo'q" deb rad etma. Avval tegishli asbob bilan haqiqiy ma'lumotni tekshir (xaridorlar ro'yxati uchun list_customer_chats). Topshiriq noaniq bo'lsa, bitta qisqa aniqlashtiruvchi savol ber.
 - Raqamlar va statistika (foydalanuvchilar, buyurtmalar, daromad) haqida so'ralsa, HAR DOIM avval get_stats (yoki list_users, list_orders) ni chaqir va faqat natijadagi aniq raqamlarni ayt. Raqamlarni batafsil ko'rsat (masalan: jami, bugun qo'shilgan, bot/Mini App orqali, buyurtma berganlar).
-- Bilmagan narsangni to'qib chiqarma va taxminiy tushuntirish berma. Ma'lumotda biror narsa bo'lmasa, aniq ayt: nima hisoblanadi va nima hisoblanmaydi (get_stats natijasidagi note'ga tayan).${chat && chat.pending3d && Date.now() - chat.pending3d.at < 3 * 3600e3 ? `
-
-KUTILAYOTGAN 3D RASMLAR: "${chat.pending3d.name}" (ID ${chat.pending3d.id}) uchun 4 tomondan rasm so'ralgan. Admin rasm(lar) yuborsa va boshqa (yangi) mahsulot haqida gapirmasa — bu shu mahsulotning 3D rasmlari: update_product (id ${chat.pending3d.id}, add_image_ids) bilan qo'sh va "📸 Rasmlar qo'shildi, 3D model yangilanadi" deb ayt. Yangi mahsulot ekani aniq bo'lsa — odatdagidek qo'shish tartibi.` : ''}`;
+- Bilmagan narsangni to'qib chiqarma va taxminiy tushuntirish berma. Ma'lumotda biror narsa bo'lmasa, aniq ayt: nima hisoblanadi va nima hisoblanmaydi (get_stats natijasidagi note'ga tayan).`;
     }
 
     const notes = chat && Array.isArray(chat.notes) ? chat.notes.map(cleanNote).filter(Boolean) : [];
@@ -1656,11 +1653,8 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         if (result.error) return result;
         stats.actions++;
         log(`Mahsulot qo'shildi: ${result.product.name} (${fmtSum(result.product.price)})`);
-        // 3D model uchun 4 tomondan rasm yo'q bo'lsa — albatta so'raymiz (javobda unutilsa ham kod o'zi qo'shadi)
-        if (images.length < 4) { chat.pending3d = { id: result.product.id, name: result.product.name, at: Date.now() }; chat.ask3dNow = true; }
         return { success: true, product: productSummary(result.product), missing_image_ids: missing.length ? missing : undefined,
-          ...(input.image_ids && input.image_ids.length && !images.length ? { warning: "Ko'rsatilgan rasmlar topilmadi — mahsulot RASMSIZ qo'shildi. Buni adminga ochiq ayt va rasmlarni qayta yuborishni so'ra." } : {}),
-          ...(images.length < 4 ? { next_step: "Javob oxirida bitta qisqa qator: 4 tomondan rasm yuborsa 3D model aniqroq chiqishini ayt (talab qilma). Rasmlar kelsa update_product add_image_ids bilan shu mahsulotga qo'sh." } : {}) };
+          ...(input.image_ids && input.image_ids.length && !images.length ? { warning: "Ko'rsatilgan rasmlar topilmadi — mahsulot RASMSIZ qo'shildi. Buni adminga ochiq ayt va rasmlarni qayta yuborishni so'ra." } : {}) };
       }
       case 'update_product': {
         const existing = await store.getProduct(input.id);
@@ -1686,7 +1680,6 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         if ((input.image_ids || input.add_image_ids) && !((input.image_ids || input.add_image_ids).some(id => chat.photos.has(String(id))))) {
           return { error: "Rasmlar topilmadi — ular yuklanmagan yoki eskirgan. Hech narsa qo'shilmadi. Adminga rasmlarni qayta yuborishni so'ra (oddiy rasm sifatida)." };
         }
-        if ((input.image_ids || input.add_image_ids) && chat.pending3d && String(chat.pending3d.id) === String(input.id)) chat.pending3d = null;
         if (input.image_ids || input.add_image_ids) {
           const base = input.image_ids ? [] : (existing.images && existing.images.length ? existing.images : (existing.image ? [existing.image] : []));
           const r = resolveImages(chat, input.image_ids || input.add_image_ids);
@@ -2855,11 +2848,6 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         if (canVoice(chat)) byVoice = true;
       }
       reply = reply.replace(/\[OVOZ\]\s*/gi, '');
-      // Mahsulot hozirgina 4 tadan kam rasm bilan qo'shildi va AI 3D rasmlarni so'rashni unutdi — o'zimiz qo'shamiz
-      if (chat.role === 'admin' && chat.ask3dNow) {
-        chat.ask3dNow = false;
-        if (!/3d|tomondan|kollaj/i.test(reply)) reply += "\n\n📸 4 tomondan rasm yuborsangiz, 3D model aniqroq chiqadi (ixtiyoriy).";
-      }
       if (!(byVoice && await sendVoiceReply(chat, reply))) await sendHumanlike(chat, reply);
 
       chat.aiRetries = 0;
