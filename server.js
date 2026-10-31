@@ -4954,8 +4954,16 @@ function handlePaymentMessage(msg, { trusted = false } = {}) {
 // ===== SERVER =====
 // Yakuniy xato ishlovchisi: ichki xato matni mijozga ko'rsatilmaydi
 app.use((err, req, res, next) => {
-  console.error(`API xato (${req.method} ${req.path}):`, err && err.stack || err);
   if (res.headersSent) return next(err);
+  // Mijoz xatosi (juda katta tana → 413, buzuq JSON → 400): 500 emas, aniq kod qaytaramiz
+  const code = Number(err && (err.status || err.statusCode));
+  if (code >= 400 && code < 500) {
+    if (code !== 413 && code !== 400) console.warn(`So'rov rad etildi (${code}) ${req.method} ${req.path}`);
+    const msg = err.type === 'entity.too.large' || code === 413 ? "Yuborilgan ma'lumot juda katta"
+      : (err.type === 'entity.parse.failed' ? "So'rov formati noto'g'ri" : "So'rov noto'g'ri");
+    return res.status(code).json({ error: msg });
+  }
+  console.error(`API xato (${req.method} ${req.path}):`, err && err.stack || err);
   res.status(500).json({ error: err && err.db ? "Ma'lumotlar bazasi vaqtincha javob bermayapti, birozdan keyin qayta urining" : "Serverda xatolik, qayta urinib ko'ring" });
 });
 
