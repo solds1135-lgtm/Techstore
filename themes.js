@@ -29,7 +29,7 @@
   // Ikonka: neon — asl 3D rasmlar, boshqalari — shu dizayn uslubidagi SVG to'plam
   var missing = {};
   // Asl 3D (webp) ikonkalar; neon dizaynda yo'q nomlar (kiyim, oziq-ovqat...) yaltiroq SVG to'plamidan olinadi
-  var WEBP = ' accessories all audio bell box cameras card cart chat check compare delivered discount drones flash games gift globe heart hot laptops lock new orders party phone phones pin receipt recent recommend region shield truck tv warning store addhome fullscreen code ';
+  var WEBP = ' accessories all audio bell box cameras card cart chat check compare delivered discount drones flash games gift globe heart hot laptops lock new orders party phone phones pin receipt recent recommend region shield truck tv warning store addhome fullscreen code users stats settings ';
   var ADMIN_SEL = '#admin, #adminLock, #addModal, #editModal, #chekModal, .admin-scope';
   // ?v= — ikonkalar 7 kun keshlanadi; rasmlar almashtirilganda versiyani oshiring (2 — iOS uslubidagi to'plam)
   var WEBP_V = '?v=2';

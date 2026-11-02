@@ -2420,6 +2420,10 @@ button:active, .tab-btn:active, .cat-chip:active, .filter-btn:active, .back-btn:
   background: rgb(var(--ac2-rgb) / 0.2);
   box-shadow: 0 0 12px rgb(var(--ac2-rgb) / 0.3);
 }
+/* 3D iconka (profil menyusidagi kabi): plitkaning o'zi rasm, alohida fon kerak emas */
+.admin-tab .tab-icon.has-3d, .admin-tab.active .tab-icon.has-3d { width: 40px; height: 40px; background: none !important; box-shadow: none !important; border: 0 !important; }
+.admin-tab .at-ic { width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 4, 24, 0.35)); transition: transform .25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.admin-tab.active .at-ic { transform: scale(1.08); filter: drop-shadow(0 8px 14px rgba(110, 90, 255, 0.45)); }
 
 .add-prod-btn {
   width: 100%;
@@ -5547,25 +5551,25 @@ html.tenant .pay-guide-btn { display: none; }
     </div>
     <div class="admin-tabs" style="position:sticky;top:56px;z-index:50;background:transparent;padding:12px 20px 0;">
       <button class="admin-tab active" onclick="switchAdminTab(this,'adminOrders')">
-        <div class="tab-icon"><i class="ti ti-receipt" style="font-size:18px"></i></div>Buyurtmalar
+        <div class="tab-icon" data-ic="orders"><i class="ti ti-receipt" style="font-size:18px"></i></div>Buyurtmalar
       </button>
       <button class="admin-tab" onclick="switchAdminTab(this,'adminProducts')">
-        <div class="tab-icon"><i class="ti ti-package" style="font-size:18px"></i></div>Mahsulotlar
+        <div class="tab-icon" data-ic="box"><i class="ti ti-package" style="font-size:18px"></i></div>Mahsulotlar
       </button>
       <button class="admin-tab" onclick="switchAdminTab(this,'adminUsers')">
-        <div class="tab-icon"><i class="ti ti-users" style="font-size:18px"></i></div>Foydalanu...
+        <div class="tab-icon" data-ic="users"><i class="ti ti-users" style="font-size:18px"></i></div>Foydalanu...
       </button>
       <button class="admin-tab" onclick="switchAdminTab(this,'adminStats')">
-        <div class="tab-icon"><i class="ti ti-chart-bar" style="font-size:18px"></i></div>Statistika
+        <div class="tab-icon" data-ic="stats"><i class="ti ti-chart-bar" style="font-size:18px"></i></div>Statistika
       </button>
       <button class="admin-tab" data-feat="assistant" onclick="switchAdminTab(this,'adminAssistant')">
-        <div class="tab-icon"><i class="ti ti-robot" style="font-size:18px"></i></div>Yordamchi<span class="as-tab-dot" id="asTabDot"></span>
+        <div class="tab-icon" data-ic="chat"><i class="ti ti-robot" style="font-size:18px"></i></div>Yordamchi<span class="as-tab-dot" id="asTabDot"></span>
       </button>
       <button class="admin-tab" onclick="switchAdminTab(this,'adminSettings')">
-        <div class="tab-icon"><i class="ti ti-settings" style="font-size:18px"></i></div>Sozlamalar
+        <div class="tab-icon" data-ic="settings"><i class="ti ti-settings" style="font-size:18px"></i></div>Sozlamalar
       </button>
       <button class="admin-tab" data-feat="main" onclick="switchAdminTab(this,'adminShops')">
-        <div class="tab-icon"><i class="ti ti-building-store" style="font-size:18px"></i></div>Do'konlar
+        <div class="tab-icon" data-ic="store"><i class="ti ti-building-store" style="font-size:18px"></i></div>Do'konlar
       </button>
     </div>
 
@@ -7705,6 +7709,16 @@ function showTab(id) {
 }
 
 // ===== ADMIN AUTH =====
+// Admin bo'lim plitkalari: 3D iconka rasmi bo'lsa — o'sha, bo'lmasa chiziqli iconka qoladi
+function adminTabIcons() {
+  document.querySelectorAll('.admin-tab .tab-icon[data-ic]').forEach(box => {
+    if (box.dataset.done) return;
+    box.dataset.done = '1';
+    const im = new Image();
+    im.onload = () => { im.className = 'at-ic'; im.alt = ''; box.classList.add('has-3d'); box.replaceChildren(im); };
+    im.src = 'icons/' + box.dataset.ic + '.webp?v=2';
+  });
+}
 function checkAdminPass() {
   const val = document.getElementById('adminPassInput').value;
   if(val === ADMIN_PASSWORD) {
@@ -7720,6 +7734,7 @@ function checkAdminPass() {
 }
 
 function showAdminTab() {
+  adminTabIcons();
   if(!adminUnlocked) {
     document.getElementById('adminLock').style.display = 'flex';
   }
