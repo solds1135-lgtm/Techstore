@@ -7670,6 +7670,7 @@ function updatePaymentCard() {
 // ===== DATA =====
 
 function showTab(id) {
+  if (id === 'admin') adminTabIcons();   // qaysi yo'l bilan ochilsa ham (profil, avtomatik kirish) 3D iconkalar
   if (typeof close3dView === 'function' && document.getElementById('v3d').classList.contains('open')) close3dView();
   if (id === 'address') {
     const curCity = document.getElementById('addrCity').value || 'Toshkent shahri';
@@ -7734,7 +7735,6 @@ function checkAdminPass() {
 }
 
 function showAdminTab() {
-  adminTabIcons();
   if(!adminUnlocked) {
     document.getElementById('adminLock').style.display = 'flex';
   }

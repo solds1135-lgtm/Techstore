@@ -1302,7 +1302,7 @@ app.get('/health', (req, res) => {
 });
 
 // ===== RATE LIMITER MIDDLEWARE (DDoS & Spamdan himoya) =====
-const requestTracker = new Map(); // IP -> Array of timestamps
+const requestTracker = new Map(); // kalit (IP yoki Telegram foydalanuvchisi) -> so'rov vaqtlari
 
 // Eski IP yozuvlarini vaqti-vaqti bilan tozalash (xotira o'smasligi uchun)
 setInterval(() => {
@@ -1321,22 +1321,31 @@ function apiRateLimiter(req, res, next) {
     return next();
   }
 
+  // Telegram imzosi to'g'ri bo'lsa — IP emas, foydalanuvchi bo'yicha hisoblanadi: mobil internetda ko'p xaridor
+  // bitta umumiy IP'dan chiqadi va bir-birining limitini yeb qo'ymasin. Admin cheklanmaydi (panel ko'p so'rov yuboradi).
+  let key = 'ip:' + ip, limit = 120;   // imzosiz so'rovlar: 1 daqiqada 120 ta (bitta IP)
+  const initData = req.headers['x-telegram-init-data'];
+  if (initData && verifyTelegramAuth(initData)) {
+    let uid = '';
+    try { uid = String(JSON.parse(new URLSearchParams(initData).get('user') || '{}').id || ''); } catch (_) {}
+    if (uid && ADMIN_IDS.includes(uid)) return next();
+    if (uid) { key = 'u:' + uid; limit = 120; }
+  }
   const now = Date.now();
-  const limit = 40; // 1 daqiqada maksimal 40 ta so'rov
   const windowMs = 60 * 1000; // 1 daqiqa (60000 ms)
 
-  if (!requestTracker.has(ip)) {
-    requestTracker.set(ip, []);
+  if (!requestTracker.has(key)) {
+    requestTracker.set(key, []);
   }
 
-  const timestamps = requestTracker.get(ip);
+  const timestamps = requestTracker.get(key);
   // 1 daqiqadan eski vaqtlarni tozalash
   while (timestamps.length > 0 && timestamps[0] < now - windowMs) {
     timestamps.shift();
   }
 
   if (timestamps.length >= limit) {
-    console.warn(`🚫 Spam aniqlandi! IP blocked: ${ip}`);
+    console.warn(`🚫 Spam aniqlandi! Bloklandi: ${key}`);
     return res.status(429).json({ error: "Ko'p so'rov yuborildi. Iltimos 1 daqiqa kuting." });
   }
 
