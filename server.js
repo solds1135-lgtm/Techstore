@@ -1588,8 +1588,8 @@ function imgVersion(pid, i, src) {
   const key = `${pid}:${i}:${src.length}`;
   let v = imgVersionCache.get(key);
   if (!v) {
-    // 'r2' — manzillar yangilandi: telefon avval keshlab qolgan xato javobni qayta ishlatmasin
-    v = crypto.createHash('sha1').update('r2').update(src.slice(0, 4096)).update(String(src.length)).digest('hex').slice(0, 10);
+    // 'r3' — manzillar yangilandi (buzuq WebP keshlari): telefon avval keshlab qolgan xato javobni qayta ishlatmasin
+    v = crypto.createHash('sha1').update('r3').update(src.slice(0, 4096)).update(String(src.length)).digest('hex').slice(0, 10);
     if (imgVersionCache.size > 2000) imgVersionCache.clear();
     imgVersionCache.set(key, v);
   }
@@ -1666,6 +1666,23 @@ function resolveImgRefs(images, raw) {
 }
 
 const resizedCache = new Map();
+// ffmpeg WebP'ni quvurga (pipe:1) yozganda faylni orqaga qaytib tuzata olmaydi: kattaroq rasmda (~32 KB+)
+// RIFF hajmi 0 qoladi va hajm fayl oxiriga qo'shilib ketadi — brauzer bunday faylni ocholmaydi.
+// Bo'laklarni sanab, ortiqchasini kesamiz va hajmni to'g'ri yozamiz.
+function fixPipedWebp(buf) {
+  if (!buf || buf.length < 20 || buf.toString('latin1', 0, 4) !== 'RIFF' || buf.toString('latin1', 8, 12) !== 'WEBP') return buf;
+  let off = 12;
+  while (off + 8 <= buf.length) {
+    const size = buf.readUInt32LE(off + 4);
+    const next = off + 8 + size + (size & 1);
+    if (next > buf.length) break;
+    off = next;
+  }
+  if (off <= 12) return buf;
+  const out = Buffer.from(buf.subarray(0, off));
+  out.writeUInt32LE(off - 8, 4);
+  return out;
+}
 function resizeImage(buf, w) {
   return new Promise((resolve, reject) => {
     const ffPath = (() => { try { return require('ffmpeg-static'); } catch (_) { return null; } })();
@@ -1675,7 +1692,7 @@ function resizeImage(buf, w) {
     const out = [];
     ff.stdout.on('data', d => out.push(d));
     ff.on('error', reject);
-    ff.on('close', code => code === 0 && out.length ? resolve(Buffer.concat(out)) : reject(new Error('ffmpeg ' + code)));
+    ff.on('close', code => code === 0 && out.length ? resolve(fixPipedWebp(Buffer.concat(out))) : reject(new Error('ffmpeg ' + code)));
     ff.stdin.on('error', () => {});
     ff.stdin.end(buf);
   });
@@ -2243,7 +2260,7 @@ function ffRaw(args, input) {
     const out = [];
     ff.stdout.on('data', d => out.push(d));
     ff.on('error', reject);
-    ff.on('close', code => code === 0 && out.length ? resolve(Buffer.concat(out)) : reject(new Error('ffmpeg ' + code)));
+    ff.on('close', code => code === 0 && out.length ? resolve(fixPipedWebp(Buffer.concat(out))) : reject(new Error('ffmpeg ' + code)));
     ff.stdin.on('error', () => {});
     ff.stdin.end(input);
   });
@@ -2637,7 +2654,7 @@ app.get('/api/banner-img/:pid', async (req, res) => {
   try {
     const p = (await getProducts()).find(x => String(x.id) === String(req.params.pid));
     if (!p) return res.status(404).end();
-    const buf = await getBannerImage(p);
+    const buf = fixPipedWebp(await getBannerImage(p));   // avval saqlangan buzuq fayllar ham tuzatiladi
     const type = imgMagicType(buf);
     if (!type) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }   // bo'sh yoki buzuq fayl
     res.setHeader('Content-Type', type);
@@ -2652,9 +2669,9 @@ app.get('/api/cutout/:pid', async (req, res) => {
   try {
     const p = (await getProducts()).find(x => String(x.id) === String(req.params.pid));
     if (!p) return res.status(404).end();
-    const buf = await getCutout(p);
+    const buf = fixPipedWebp(await getCutout(p));
     if (!buf) return res.status(404).end();
-    res.setHeader('Content-Type', 'image/webp');
+    res.setHeader('Content-Type', imgMagicType(buf) || 'image/webp');
     res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
     res.end(buf);
   } catch (e) {

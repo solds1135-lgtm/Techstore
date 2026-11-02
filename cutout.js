@@ -15,6 +15,21 @@ const STD = [0.229, 0.224, 0.225];
 let sessionPromise = null;
 let queue = Promise.resolve();
 
+// ffmpeg WebP'ni quvurga yozganda RIFF hajmi 0 qoladi va hajm oxiriga qo'shiladi (kattaroq rasmda) — tuzatamiz
+function fixPipedWebp(buf) {
+  if (!buf || buf.length < 20 || buf.toString('latin1', 0, 4) !== 'RIFF' || buf.toString('latin1', 8, 12) !== 'WEBP') return buf;
+  let off = 12;
+  while (off + 8 <= buf.length) {
+    const size = buf.readUInt32LE(off + 4);
+    const next = off + 8 + size + (size & 1);
+    if (next > buf.length) break;
+    off = next;
+  }
+  if (off <= 12) return buf;
+  const out = Buffer.from(buf.subarray(0, off));
+  out.writeUInt32LE(off - 8, 4);
+  return out;
+}
 function ffmpeg(args, input) {
   return new Promise((resolve, reject) => {
     if (!FFMPEG) return reject(new Error("ffmpeg yo'q"));
@@ -23,7 +38,7 @@ function ffmpeg(args, input) {
     ff.stdout.on('data', d => out.push(d));
     ff.stderr.on('data', d => err.push(d));
     ff.on('error', reject);
-    ff.on('close', code => code === 0 ? resolve(Buffer.concat(out)) : reject(new Error('ffmpeg: ' + Buffer.concat(err).toString().slice(0, 200))));
+    ff.on('close', code => code === 0 ? resolve(fixPipedWebp(Buffer.concat(out))) : reject(new Error('ffmpeg: ' + Buffer.concat(err).toString().slice(0, 200))));
     ff.stdin.on('error', () => {});
     ff.stdin.end(input);
   });
