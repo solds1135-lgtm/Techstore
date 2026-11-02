@@ -2682,6 +2682,24 @@ app.get('/api/img/:pid/:idx', async (req, res) => {
 });
 
 let productsJsonCache = null;
+// Vaqtinchalik tashxis: har mahsulotning rasm holati (faqat o'lcham/son — rasmning o'zi emas)
+app.get('/api/_imgdebug', apiRateLimiter, async (req, res) => {
+  try {
+    const list = await getProducts(true);
+    const rows = list.map(p => {
+      const imgs = Array.isArray(p.images) ? p.images : (p.image ? [p.image] : []);
+      return {
+        id: p.id, name: String(p.name || '').slice(0, 30),
+        imagesLen: imgs.length,
+        each: imgs.map(s => typeof s !== 'string' ? 'NO-STR' : !s.trim() ? 'EMPTY' : s.startsWith('data:') ? `data ${Math.round(s.length / 1024)}KB` : s.startsWith('http') ? 'http-url' : `other ${s.slice(0, 12)}`),
+        image: typeof p.image !== 'string' ? 'NO-STR' : !p.image.trim() ? 'EMPTY' : p.image.startsWith('data:') ? `data ${Math.round(p.image.length / 1024)}KB` : p.image.slice(0, 20),
+      };
+    });
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json({ count: rows.length, products: rows });
+  } catch (e) { res.status(500).json({ error: String(e.message) }); }
+});
+
 app.get('/api/products', apiRateLimiter, async (req, res) => {
   try {
     const now = Date.now();
