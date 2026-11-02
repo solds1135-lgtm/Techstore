@@ -2703,33 +2703,6 @@ app.get('/api/img/:pid/:idx', async (req, res) => {
 });
 
 let productsJsonCache = null;
-// Vaqtinchalik tashxis: har mahsulotning rasm holati (faqat o'lcham/son — rasmning o'zi emas)
-app.get('/api/_imgdebug', apiRateLimiter, async (req, res) => {
-  try {
-    const list = await getProducts(true);
-    const now = Date.now();
-    const ratings = await getRealRatings().catch(() => ({}));
-    const rows = list.map(p => {
-      const pub = publicProduct(p, now, ratings);   // client aynan shuni oladi
-      return {
-        id: p.id, name: String(p.name || '').slice(0, 24),
-        storedLen: Array.isArray(p.images) ? p.images.length : (p.image ? 1 : 0),
-        publicImage: pub.image || null,           // kartochka shu maydonga qaraydi
-        publicImagesLen: Array.isArray(pub.images) ? pub.images.length : 0,
-        banner: (() => {
-          const k = bannerKey(p); if (!k) return null;
-          const m = readBannerMeta(k); const f = path.join(CUTOUT_DIR, k.key + '.webp');
-          let size = null, type = null;
-          try { const b = fs.readFileSync(f); size = b.length; type = imgMagicType(b); } catch (_) {}
-          return { ready: pub.bannerReady, metaOk: m ? !!m.ok : null, from: m?.from || null, why: m && !m.ok ? String(m.why || m.issues || '').slice(0, 80) : '', size, type };
-        })(),
-      };
-    });
-    res.setHeader('Cache-Control', 'no-cache');
-    res.json({ count: rows.length, products: rows });
-  } catch (e) { res.status(500).json({ error: String(e.message) }); }
-});
-
 app.get('/api/products', apiRateLimiter, async (req, res) => {
   try {
     const now = Date.now();

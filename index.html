@@ -7805,9 +7805,9 @@ function renderProducts(list, opts = {}) {
   grid.appendChild(frag);
 }
 
-// Kartochka rasmi: server tekshirgan fonsiz (banner) rasm bo'lsa o'sha — kartochkalar bir xil "studiya"da turadi
-function cardImg(p) { return p.bannerReady && p.banner ? p.banner : p.image; }
-function cardCut(p) { return p.image && p.bannerReady && p.banner ? ' is-cut' : ''; }
+// Kartochka va detalda fon kesilmaydi — admin yuklagan surat o'zi ko'rsatiladi
+function cardImg(p) { return p.image; }
+function cardCut(p) { return ''; }
 // Oq/och fonli surat: fonini sahnaga qo'shib yuboramiz (aks holda to'q dizaynda oq kvadrat bo'lib qoladi)
 const lightBgCache = new Map();
 function isLightBg(img) {
@@ -8120,7 +8120,7 @@ function openDetail(id) {
   if(allImgs.length > 0) {
     // Rasmlar bor
     // Birinchi rasm: tekshirilgan fonsiz rasm bo'lsa — sahnada (Neon'da podium ustida); kattalashtirishda asl surat ochiladi
-    const stage = !!(p.bannerReady && p.banner);
+    const stage = false;   // detalda ham asl surat (fon kesilmaydi)
     track.innerHTML = allImgs.map((src, i) => (i === 0 && stage)
       ? `<div class="detail-gallery-slide is-stage"><img src="${p.banner}" alt="${escText(p.name)}" data-pid="${escText(String(p.id))}" data-i="0" onerror="this.closest('.is-stage').classList.remove('is-stage');this.src=${escText(JSON.stringify(src))}"></div>`
       : `<div class="detail-gallery-slide"><img src="${src}" alt="${escText(p.name)}" data-pid="${escText(String(p.id))}" data-i="${i}" onerror="galImgFallback(this)"></div>`
