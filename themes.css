@@ -1209,3 +1209,81 @@ html[data-theme="neon"] .v3d-hint {
 }
 /* Mahsulot ostidagi soya: yumshoqroq, moviy fonda tabiiy */
 html[data-theme="neon"] .v3d-shadow { background: radial-gradient(closest-side, rgba(2, 8, 30, 0.65), transparent); }
+
+/* =====================================================================
+   NEON · Liquid Glass — ADMIN PANEL
+   Xaridor sahifalaridagi bilan bir xil kumush shisha. Tugma ranglari (yashil/binafsha) saqlanadi.
+   ===================================================================== */
+/* Bo'lim tugmalari (Buyurtmalar, Mahsulotlar...) */
+html[data-theme="neon"] #admin .admin-tab {
+  background: var(--pg-glass) !important;
+  border: 1px solid transparent !important;
+  color: rgba(232, 238, 255, 0.86);
+  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 10px 22px -14px rgba(2, 8, 30, 0.75) !important;
+}
+html[data-theme="neon"] #admin .admin-tab .tab-icon { background: rgba(255, 255, 255, 0.07) !important; color: #E6ECFF; }
+html[data-theme="neon"] #admin .admin-tab.active {
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.14) 48%, transparent 64%) padding-box,
+    linear-gradient(135deg, rgba(118, 136, 255, 0.55) 0%, rgba(168, 140, 250, 0.55) 100%) padding-box,
+    linear-gradient(140deg, rgba(255, 255, 255, 0.70), rgba(255, 255, 255, 0.12) 40%, rgba(190, 170, 255, 0.45)) border-box !important;
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 12px 26px -12px rgba(130, 110, 255, 0.75) !important;
+}
+html[data-theme="neon"] #admin .admin-tab.active .tab-icon { background: rgba(255, 255, 255, 0.18) !important; color: #fff; }
+
+/* Filtr tugmalari (Barchasi, Kutilmoqda...) — katalog tugmalari bilan bir xil */
+html[data-theme="neon"] #admin .fs-chip:not(.on) {
+  background: var(--pg-glass) !important;
+  border: 1px solid transparent !important;
+  color: rgba(240, 244, 255, 0.92);
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 8px 18px -12px rgba(2, 8, 30, 0.7) !important;
+}
+html[data-theme="neon"] #admin .fs-chip.on {
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.14) 48%, transparent 64%), linear-gradient(135deg, rgba(118, 136, 255, 0.82) 0%, rgba(168, 140, 250, 0.82) 100%) !important;
+  border: 1px solid rgba(235, 242, 255, 0.40) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.50), 0 10px 22px -10px rgba(130, 110, 255, 0.70) !important;
+}
+
+/* Katta panellar va qatorlar: statistika, grafiklar, 3D modellar, foydalanuvchilar, yordamchi, sozlamalar */
+html[data-theme="neon"] #admin :is(.admin-card, .st-card, .m3-card, .st-chart-card, .as-hero, .settings-section, .admin-prod-row, .user-row, .th-card, .admin-lock) {
+  background: var(--pg-glass) !important;
+  border: 1px solid transparent !important;
+  backdrop-filter: var(--lg-blur); -webkit-backdrop-filter: var(--lg-blur);
+  box-shadow: inset 0 1px 0 var(--lg-rim), var(--lg-shadow) !important;
+}
+html[data-theme="neon"] #admin :is(.admin-prod-row, .user-row, .th-card) { box-shadow: inset 0 1px 0 var(--lg-rim), 0 12px 24px -16px rgba(2, 8, 30, 0.75) !important; }
+/* Sozlama bo'limlarining rangi — ustida yengil rangli yorug'lik qilib saqlanadi */
+html[data-theme="neon"] #admin .settings-section.card-green { background: radial-gradient(110% 60% at 0% 0%, rgba(34, 216, 126, 0.14), transparent 60%) padding-box, var(--pg-glass) !important; }
+html[data-theme="neon"] #admin .settings-section.card-cyan { background: radial-gradient(110% 60% at 0% 0%, rgba(60, 200, 255, 0.14), transparent 60%) padding-box, var(--pg-glass) !important; }
+html[data-theme="neon"] #admin .settings-section.card-purple, html[data-theme="neon"] #admin .as-hero { background: radial-gradient(110% 70% at 0% 0%, rgba(160, 130, 255, 0.22), transparent 60%) padding-box, var(--pg-glass) !important; }
+/* Tanlangan mavzu kartasi — binafsha yorug' chet */
+html[data-theme="neon"] #admin .th-card.on, html[data-theme="neon"] #admin .th-card.active, html[data-theme="neon"] #admin .th-card.cur {
+  background: radial-gradient(100% 70% at 50% 0%, rgba(160, 130, 255, 0.26), transparent 65%) padding-box,
+    linear-gradient(160deg, var(--lg-fill), var(--lg-fill2)) padding-box, linear-gradient(var(--lg-base), var(--lg-base)) padding-box,
+    linear-gradient(140deg, rgba(200, 185, 255, 0.85), rgba(255, 255, 255, 0.14) 40%, rgba(170, 150, 255, 0.55)) border-box !important;
+}
+
+/* Ichki maydonlar: inputlar, ro'yxat qatorlari, kichik qutilar */
+html[data-theme="neon"] :is(#admin, #addModal, #editModal, #chekModal) :is(.form-input, input[type="text"], input[type="number"], input[type="tel"], input[type="password"], input:not([type]), textarea, select, .admin-lock-input) {
+  background: var(--pg-field) !important;
+  border: 1px solid var(--pg-field-border) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 4, 24, 0.25) !important;
+  color: #F0F4FF;
+}
+html[data-theme="neon"] :is(#admin, #addModal, #editModal, #chekModal) :is(.form-input, input, textarea, select):focus { border-color: rgba(170, 150, 255, 0.55) !important; box-shadow: 0 0 0 3px rgba(150, 120, 255, 0.16) !important; }
+
+/* Admin oynalari (mahsulot qo'shish/tahrirlash, chek): qora parda o'rniga xira sahifa, varaq — to'q shisha */
+html[data-theme="neon"] :is(#addModal, #editModal, #chekModal) {
+  background: rgba(4, 10, 32, 0.50);
+  backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2);
+}
+html[data-theme="neon"] :is(#addModal, #editModal, #chekModal) .modal-sheet {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.03) 30%), linear-gradient(rgba(12, 22, 62, 0.70), rgba(8, 16, 48, 0.82)) !important;
+  border-top: 1px solid rgba(235, 242, 255, 0.28);
+  backdrop-filter: blur(26px) saturate(1.4); -webkit-backdrop-filter: blur(26px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.18), 0 -18px 40px -12px rgba(2, 8, 30, 0.55);
+}
+/* Android: shisha xiralash o'chiq (tezlik uchun) — ko'rinish saqlanadi */
+html.android[data-theme="neon"] #admin :is(.admin-tab, .admin-card, .st-card, .m3-card, .st-chart-card, .as-hero, .settings-section, .admin-prod-row, .user-row, .th-card),
+html.android[data-theme="neon"] :is(#addModal, #editModal, #chekModal), html.android[data-theme="neon"] :is(#addModal, #editModal, #chekModal) .modal-sheet { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
