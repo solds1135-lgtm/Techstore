@@ -1241,6 +1241,8 @@ function sendHtmlCached(req, res, html) {
     if (htmlCache.size > 8) htmlCache.clear();
     htmlCache.set(html, e);
   }
+  // Bosh sahifa har safar tekshirilsin (WebView eski HTML/JS'ni keshlab qolmasin — yangi deploy darhol ko'rinadi)
+  res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('ETag', e.etag);
   res.setHeader('Vary', 'Accept-Encoding');
   res.type('html');
@@ -2692,6 +2694,9 @@ app.get('/api/products', apiRateLimiter, async (req, res) => {
       c = productsJsonCache = { list, ratings, at: now, raw, gz: zlib.gzipSync(raw, { level: 6 }), etag: '"p' + crypto.createHash('sha1').update(raw).digest('base64url').slice(0, 24) + '"' };
     }
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    // Telegram WebView javobni eski holda keshlab qolmasin — har safar ETag bilan tekshiradi
+    // (o'zgarmagan bo'lsa 304 — tez; o'zgargan bo'lsa yangisi keladi)
+    res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('ETag', c.etag);
     res.setHeader('Vary', 'Accept-Encoding');
     if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).some(t => t.replace(/^W\//, '') === c.etag)) return res.status(304).end();

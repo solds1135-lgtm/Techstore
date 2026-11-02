@@ -6693,7 +6693,7 @@ async function loadData() {
 
 async function loadProductsFromServer() {
   try {
-    const res = await fetch('/api/products');
+    const res = await fetch('/api/products', { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       // Yangi do'konda mahsulot hali yo'q — bo'sh ro'yxat ham haqiqiy javob
