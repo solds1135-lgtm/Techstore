@@ -1275,11 +1275,13 @@ html[data-theme="neon"] :is(#admin, #addModal, #editModal, #chekModal) :is(.form
 
 /* Admin oynalari (mahsulot qo'shish/tahrirlash, chek): qora parda o'rniga xira sahifa, varaq — to'q shisha */
 html[data-theme="neon"] :is(#addModal, #editModal, #chekModal) {
-  background: rgba(4, 10, 32, 0.50);
+  background: rgba(4, 10, 32, 0.34);
   backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2);
 }
 html[data-theme="neon"] :is(#addModal, #editModal, #chekModal) .modal-sheet {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.03) 30%), linear-gradient(rgba(12, 22, 62, 0.70), rgba(8, 16, 48, 0.82)) !important;
+  background: radial-gradient(120% 40% at 100% 0%, rgba(160, 130, 255, 0.18), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 26%),
+    linear-gradient(rgba(14, 26, 70, 0.56), rgba(10, 18, 54, 0.70)) !important;
   border-top: 1px solid rgba(235, 242, 255, 0.28);
   backdrop-filter: blur(26px) saturate(1.4); -webkit-backdrop-filter: blur(26px) saturate(1.4);
   box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.18), 0 -18px 40px -12px rgba(2, 8, 30, 0.55);
@@ -1287,3 +1289,31 @@ html[data-theme="neon"] :is(#addModal, #editModal, #chekModal) .modal-sheet {
 /* Android: shisha xiralash o'chiq (tezlik uchun) — ko'rinish saqlanadi */
 html.android[data-theme="neon"] #admin :is(.admin-tab, .admin-card, .st-card, .m3-card, .st-chart-card, .as-hero, .settings-section, .admin-prod-row, .user-row, .th-card),
 html.android[data-theme="neon"] :is(#addModal, #editModal, #chekModal), html.android[data-theme="neon"] :is(#addModal, #editModal, #chekModal) .modal-sheet { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+
+/* Admin oynalaridagi maydon nomlari, "Bekor" tugmasi va pastki panel */
+html[data-theme="neon"] :is(#admin, #addModal, #editModal, #chekModal) .form-label {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(235, 242, 255, 0.16) !important;
+  color: #E3E9FF;
+  box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.16);
+}
+html[data-theme="neon"] :is(#addModal, #editModal, #chekModal) .modal-actions {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03)), rgba(14, 24, 64, 0.88) !important;
+  border-top: 1px solid rgba(235, 242, 255, 0.22);
+  backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.14), 0 -14px 30px -14px rgba(0, 4, 24, 0.6);
+}
+html[data-theme="neon"] :is(#addModal, #editModal, #chekModal, #confirmModal) .btn-cancel {
+  background: var(--pg-glass) !important;
+  border: 1px solid transparent !important;
+  color: #EEF2FF;
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 10px 22px -14px rgba(2, 8, 30, 0.75);
+}
+html[data-theme="neon"] :is(#addModal, #editModal, #chekModal, #confirmModal) .btn-save { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 12px 26px -12px rgba(110, 90, 255, 0.75); }
+html.android[data-theme="neon"] :is(#addModal, #editModal, #chekModal) .modal-actions { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(18, 30, 76, 0.94) !important; }
+/* Rasm katakchalari (mahsulot qo'shish/tahrirlash) */
+html[data-theme="neon"] :is(#addImgGrid, #editImgGrid) > div {
+  background: var(--pg-field) !important;
+  border: 1px solid var(--pg-field-border);
+  box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.12);
+}
