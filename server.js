@@ -2686,13 +2686,15 @@ let productsJsonCache = null;
 app.get('/api/_imgdebug', apiRateLimiter, async (req, res) => {
   try {
     const list = await getProducts(true);
+    const now = Date.now();
+    const ratings = await getRealRatings().catch(() => ({}));
     const rows = list.map(p => {
-      const imgs = Array.isArray(p.images) ? p.images : (p.image ? [p.image] : []);
+      const pub = publicProduct(p, now, ratings);   // client aynan shuni oladi
       return {
-        id: p.id, name: String(p.name || '').slice(0, 30),
-        imagesLen: imgs.length,
-        each: imgs.map(s => typeof s !== 'string' ? 'NO-STR' : !s.trim() ? 'EMPTY' : s.startsWith('data:') ? `data ${Math.round(s.length / 1024)}KB` : s.startsWith('http') ? 'http-url' : `other ${s.slice(0, 12)}`),
-        image: typeof p.image !== 'string' ? 'NO-STR' : !p.image.trim() ? 'EMPTY' : p.image.startsWith('data:') ? `data ${Math.round(p.image.length / 1024)}KB` : p.image.slice(0, 20),
+        id: p.id, name: String(p.name || '').slice(0, 24),
+        storedLen: Array.isArray(p.images) ? p.images.length : (p.image ? 1 : 0),
+        publicImage: pub.image || null,           // kartochka shu maydonga qaraydi
+        publicImagesLen: Array.isArray(pub.images) ? pub.images.length : 0,
       };
     });
     res.setHeader('Cache-Control', 'no-cache');
