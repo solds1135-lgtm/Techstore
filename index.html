@@ -7878,6 +7878,12 @@ document.addEventListener('error', (e) => {
       return;
     }
   }
+  // Kichraytirilgan nusxa ochilmasa — asl o'lchamdagi rasm (w parametrisiz)
+  if (!img.dataset.fullTried && /[?&]w=\d+/.test(img.src)) {
+    img.dataset.fullTried = '1';
+    img.src = img.src.replace(/([?&])w=\d+&?/, '$1').replace(/[?&]$/, '') + (img.src.includes('?') ? '&' : '?') + 'full=1';
+    return;
+  }
   img.dataset.fallbackDone = '1';
   const span = document.createElement('span');
   span.className = 'img-fallback-emoji';

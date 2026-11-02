@@ -1588,7 +1588,8 @@ function imgVersion(pid, i, src) {
   const key = `${pid}:${i}:${src.length}`;
   let v = imgVersionCache.get(key);
   if (!v) {
-    v = crypto.createHash('sha1').update(src.slice(0, 4096)).update(String(src.length)).digest('hex').slice(0, 10);
+    // 'r2' — manzillar yangilandi: telefon avval keshlab qolgan xato javobni qayta ishlatmasin
+    v = crypto.createHash('sha1').update('r2').update(src.slice(0, 4096)).update(String(src.length)).digest('hex').slice(0, 10);
     if (imgVersionCache.size > 2000) imgVersionCache.clear();
     imgVersionCache.set(key, v);
   }
@@ -2638,7 +2639,7 @@ app.get('/api/banner-img/:pid', async (req, res) => {
     if (!p) return res.status(404).end();
     const buf = await getBannerImage(p);
     const type = imgMagicType(buf);
-    if (!type) return res.status(404).end();   // bo'sh yoki buzuq fayl — client asl suratga o'tadi
+    if (!type) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }   // bo'sh yoki buzuq fayl
     res.setHeader('Content-Type', type);
     res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
     res.end(buf);
@@ -2677,9 +2678,10 @@ app.get('/api/img/:pid/:idx', async (req, res) => {
     const p = (await getProducts()).find(x => String(x.id) === String(req.params.pid));
     const imgs = p ? (Array.isArray(p.images) && p.images.length ? p.images : (p.image ? [p.image] : [])) : [];
     const src = imgs[Number(req.params.idx)];
-    if (!isDataImg(src)) return res.status(404).end();
+    // Xato javob keshlanmasin (aks holda telefon rasm keyin paydo bo'lsa ham eski xatoni ko'rsataveradi)
+    if (!isDataImg(src)) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
     const m = src.match(/^data:(image\/[a-z+]+);base64,(.+)$/i);
-    if (!m) return res.status(404).end();
+    if (!m) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
     const w = Math.max(120, Math.min(1600, parseInt(req.query.w) || 0));
     const key = `${req.params.pid}:${req.params.idx}:${w}:${imgVersion(p.id, Number(req.params.idx), src)}`;
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -2688,9 +2690,11 @@ app.get('/api/img/:pid/:idx', async (req, res) => {
       const orig = Buffer.from(m[2], 'base64');
       try {
         const webp = req.query.w ? await resizeImage(orig, w) : null;
-        hit = webp && webp.length < orig.length ? { type: 'image/webp', buf: webp } : { type: m[1], buf: orig };
+        // Kichraytirilgani haqiqiy WebP bo'lsagina; aks holda asl rasm (turini baytlaridan aniqlaymiz)
+        hit = webp && imgMagicType(webp) === 'image/webp' && webp.length < orig.length
+          ? { type: 'image/webp', buf: webp } : { type: imgMagicType(orig) || m[1], buf: orig };
       } catch (e) {
-        hit = { type: m[1], buf: orig };
+        hit = { type: imgMagicType(orig) || m[1], buf: orig };
       }
       if (resizedCache.size > 300) resizedCache.delete(resizedCache.keys().next().value);
       resizedCache.set(key, hit);
@@ -2698,6 +2702,7 @@ app.get('/api/img/:pid/:idx', async (req, res) => {
     res.setHeader('Content-Type', hit.type);
     res.end(hit.buf);
   } catch (e) {
+    res.setHeader('Cache-Control', 'no-store');
     res.status(500).end();
   }
 });
