@@ -2293,6 +2293,7 @@ async function getBannerImage(p) {
       const save = (buf, m) => {
         fs.mkdirSync(CUTOUT_DIR, { recursive: true });
         if (buf) fs.writeFileSync(file, buf);
+        bannerFileOk.delete(k.key);
         fs.writeFileSync(bannerMetaPath(k), JSON.stringify({ ...m, at: Date.now() }));
         if (!m.ok) console.warn(`🖼 Banner rasmi (${p.id}) bannerga qo'yilmaydi: ${m.why || ''} ${m.score != null ? '(baho ' + m.score + ')' : ''}`);
         return m.ok ? buf : null;
@@ -2605,20 +2606,40 @@ async function pickUniform(ub, p) {
   return b && b.score > a.score ? { buffer: ub.holesBuffer, v: b } : { buffer: ub.buffer, v: a };
 }
 
+// Rasm faylining haqiqiy turi (bosh baytlari bo'yicha); tanilmasa — null (buzuq yoki bo'sh fayl)
+function imgMagicType(buf) {
+  if (!buf || buf.length < 12) return null;
+  if (buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) return 'image/png';
+  if (buf[0] === 0xFF && buf[1] === 0xD8) return 'image/jpeg';
+  return null;
+}
+// Banner fayli haqiqatan ochiladigan rasmmi — kalit bo'yicha bir marta tekshiriladi
+const bannerFileOk = new Map();
+function bannerFileValid(file, key) {
+  if (bannerFileOk.has(key)) return bannerFileOk.get(key);
+  let ok = false;
+  try { ok = !!imgMagicType(fs.readFileSync(file)); } catch (_) {}
+  if (bannerFileOk.size > 500) bannerFileOk.clear();
+  bannerFileOk.set(key, ok);
+  return ok;
+}
 function bannerReady(p) {
   if (p && p.bannerHidden) return false;
   const k = bannerKey(p);
   if (!k) return false;
   const m = readBannerMeta(k);
-  return !!(m && m.ok && fs.existsSync(path.join(CUTOUT_DIR, k.key + '.webp')));
+  const file = path.join(CUTOUT_DIR, k.key + '.webp');
+  return !!(m && m.ok && fs.existsSync(file) && bannerFileValid(file, k.key));
 }
 app.get('/api/banner-img/:pid', async (req, res) => {
   try {
     const p = (await getProducts()).find(x => String(x.id) === String(req.params.pid));
     if (!p) return res.status(404).end();
     const buf = await getBannerImage(p);
-    if (!buf) return res.status(404).end();
-    res.setHeader('Content-Type', 'image/webp');
+    const type = imgMagicType(buf);
+    if (!type) return res.status(404).end();   // bo'sh yoki buzuq fayl — client asl suratga o'tadi
+    res.setHeader('Content-Type', type);
     res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
     res.end(buf);
   } catch (e) {
@@ -2695,6 +2716,13 @@ app.get('/api/_imgdebug', apiRateLimiter, async (req, res) => {
         storedLen: Array.isArray(p.images) ? p.images.length : (p.image ? 1 : 0),
         publicImage: pub.image || null,           // kartochka shu maydonga qaraydi
         publicImagesLen: Array.isArray(pub.images) ? pub.images.length : 0,
+        banner: (() => {
+          const k = bannerKey(p); if (!k) return null;
+          const m = readBannerMeta(k); const f = path.join(CUTOUT_DIR, k.key + '.webp');
+          let size = null, type = null;
+          try { const b = fs.readFileSync(f); size = b.length; type = imgMagicType(b); } catch (_) {}
+          return { ready: pub.bannerReady, metaOk: m ? !!m.ok : null, from: m?.from || null, why: m && !m.ok ? String(m.why || m.issues || '').slice(0, 80) : '', size, type };
+        })(),
       };
     });
     res.setHeader('Cache-Control', 'no-cache');

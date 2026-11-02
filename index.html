@@ -7866,9 +7866,19 @@ document.addEventListener('error', (e) => {
   if (!(img instanceof HTMLImageElement) || img.dataset.fallbackDone) return;
   const holder = img.closest('.prod-img, .pd-sim-img, .cart-item-img, .cmp-img, .st-top-img');
   if (!holder) return;
-  img.dataset.fallbackDone = '1';
   const card = img.closest('[data-id]');
   const p = card ? products.find(x => String(x.id) === String(card.dataset.id)) : null;
+  // Fon kesilgan (studiya) rasm ochilmasa — avval mahsulotning asl suratini ko'rsatamiz, iconka faqat oxirida
+  if (p && p.image && !img.dataset.rawTried) {
+    const raw = new URL(p.image, location.href).href;
+    if (img.src !== raw) {
+      img.dataset.rawTried = '1';
+      holder.classList.remove('is-cut');
+      img.src = raw;
+      return;
+    }
+  }
+  img.dataset.fallbackDone = '1';
   const span = document.createElement('span');
   span.className = 'img-fallback-emoji';
   span.innerHTML = prodIcon(p);
