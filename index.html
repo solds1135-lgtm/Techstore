@@ -6416,17 +6416,9 @@ html.tenant .pay-guide-btn { display: none; }
     });
   }
 
-  // 2) DevTools (F12) ochilganda debugger orqali sahifani qotirib qo'yish (Faqat production'da)
+  // 2) Brauzer menyusi va dasturchi klavishlarini yopish (Faqat production'da). Haqiqiy himoya serverda —
+  //    narx, imzo va egalik har so'rovda tekshiriladi; "debugger" tuzog'i olib tashlandi (telefonni band qilardi)
   if (!isDev) {
-    // Sifatli debugger loop
-    setInterval(() => {
-      (function() {
-        return false;
-      }
-      .constructor('debugger')
-      .call());
-    }, 150);
-
     // O'ng tugma (Context Menu) bosishni taqiqlash
     document.addEventListener('contextmenu', e => e.preventDefault());
 

@@ -1236,6 +1236,15 @@ if (platform) {
   platform.mount(app, { apiRateLimiter, verifyAdmin });
 }
 app.use(compression());
+// Xavfsizlik sarlavhalari. Sahifa faqat Telegram (web.telegram.org) ichida ramkaga qo'yilishi mumkin —
+// boshqa saytlar uni o'z sahifasiga yashirincha joylab, bosishlarni o'g'irlay olmaydi (clickjacking)
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org");
+  if (IS_PROD) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
+  next();
+});
 app.use(express.json({ limit: '10mb' }));
 
 // Statik fayllar faqat ruxsat ro'yxati bo'yicha: rasmlar/videolar va product-types.js.
@@ -2280,7 +2289,10 @@ app.post('/api/admin/models3d/:pid/:action(hide|show|rebuild)', apiRateLimiter, 
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// Hajm (depth) modeli olib tashlangan bo'lsa — 404 (ilova bu holatda 3D'ni admin modeli bilan ko'rsatadi)
+const DEPTH_MODEL = path.join(__dirname, 'models', 'depth_anything_v2_small_q8.onnx');
 app.get('/api/depth/:pid', async (req, res) => {
+  if (!fs.existsSync(DEPTH_MODEL)) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
   try {
     const p = (await getProducts()).find(x => String(x.id) === String(req.params.pid));
     if (!p) return res.status(404).end();
@@ -2769,8 +2781,7 @@ async function prewarmCutouts() {
     const list = (await getProducts()).filter(Boolean);
     for (const p of list) { await getBannerImage(p).catch(() => {}); }   // banner rasmi (ichida fonsiz surat ham tayyorlanadi)
     for (const p of list) { await getCutout(p).catch(() => {}); }
-    // Keyin "3D" hajm xaritalari (mijoz kutib qolmasin)
-    for (const p of list) { await getDepthMap(p).catch(() => {}); }
+    // "3D" hajm xaritalari endi oldindan hisoblanmaydi: 3D tugmasi faqat admin yuklagan .glb model bo'lsa chiqadi
   } catch (_) {}
 }
 
