@@ -393,7 +393,8 @@ function initializeDbFile() {
 
   let modified = false;
   // Yangi (platformadagi) do'kon bo'sh boshlanadi — namunaviy mahsulotlar faqat asosiy do'konda
-  if (!IS_TENANT && (!data.products || !Array.isArray(data.products) || data.products.length === 0)) {
+  // Namunaviy mahsulotlar faqat lokal ishlab chiqishda (Railway diskida haqiqiy do'konga yolg'on mahsulot tushmasin)
+  if (!IS_PROD && !IS_TENANT && (!data.products || !Array.isArray(data.products) || data.products.length === 0)) {
     data.products = DEFAULT_PRODUCTS;
     modified = true;
   }
@@ -3359,21 +3360,6 @@ app.post('/api/admin/settings', apiRateLimiter, verifyAdmin, async (req, res) =>
   }
 });
 
-// Mahsulotlarni default holatga reset qilish
-app.post('/api/admin/products/reset', apiRateLimiter, verifyAdmin, async (req, res) => {
-  if (IS_TENANT) return res.status(403).json({ error: "Platformadagi do'konda namunaviy mahsulotlar yuklanmaydi" });
-  try {
-    const { products: defaultProducts } = req.body;
-    if (Array.isArray(defaultProducts)) {
-      await mutateProducts(() => ({ list: defaultProducts }));
-      res.json({ success: true });
-    } else {
-      res.status(400).json({ error: "Standart mahsulotlar ro'yxati yuborilmadi" });
-    }
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
-});
 
 // Sanitization helper
 function sanitizeInput(val) {
