@@ -605,13 +605,68 @@ let productsCache = null;
 let productsCacheAt = 0;
 let productsWriteChain = Promise.resolve();
 
+// ===== MAHSULOT RASMLARI ALOHIDA TUGUNDA =====
+// Rasm (base64) "products" ro'yxati ichida bo'lsa, ro'yxat har o'qilganda va har yozilganda (har sotuvda ham)
+// megabaytlab ma'lumot ko'chadi. Endi har rasm "productImages/<xesh>" da bir marta saqlanadi, ro'yxatda esa
+// "fbimg:<xesh>" havola turadi. Xotiradagi mahsulotlar avvalgidek to'liq (data URL) — qolgan kod o'zgarmaydi.
+const IMG_REF = 'fbimg:';
+const imgStore = new Map();          // xesh -> data URL (xesh tarkibdan olinadi, shuning uchun o'zgarmas)
+const imgPersisted = new Set();      // bazada borligi aniq xeshlar
+let persistedRefs = new Set();       // "products" da oxirgi saqlangan havolalar (eskirgan rasmlarni o'chirish uchun)
+const imgHash = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 24);
+const isImgRef = s => typeof s === 'string' && s.startsWith(IMG_REF);
+const productImgs = p => [p && p.image, ...(p && Array.isArray(p.images) ? p.images : [])];
+
+async function hydrateProducts(list) {
+  const need = new Set();
+  for (const p of list) for (const s of productImgs(p)) if (isImgRef(s) && !imgStore.has(s.slice(IMG_REF.length))) need.add(s.slice(IMG_REF.length));
+  const hs = [...need];
+  for (let i = 0; i < hs.length; i += 6) {   // bir vaqtda ko'pi bilan 6 ta so'rov
+    await Promise.all(hs.slice(i, i + 6).map(async h => {
+      const v = await firebaseGet(`productImages/${h}`).catch(e => { console.warn(`🖼 Rasm (${h}) o'qilmadi:`, e.message); return null; });
+      if (typeof v === 'string' && v.startsWith('data:image/')) { imgStore.set(h, v); imgPersisted.add(h); }
+    }));
+  }
+  const fix = s => isImgRef(s) ? (imgStore.get(s.slice(IMG_REF.length)) || '') : s;
+  return list.map(p => (productImgs(p).some(isImgRef)
+    ? { ...p, image: fix(p.image), ...(Array.isArray(p.images) ? { images: p.images.map(fix) } : {}) }
+    : p));
+}
+// Saqlashdan oldin: yangi rasmlar alohida yoziladi, ro'yxatda havola qoladi
+async function dehydrateProducts(list) {
+  const pending = new Map();
+  const toRef = s => {
+    if (typeof s !== 'string' || !s.startsWith('data:image/')) return s;
+    const h = imgHash(s);
+    if (!imgPersisted.has(h)) pending.set(h, s);
+    return IMG_REF + h;
+  };
+  const out = list.map(p => (p && productImgs(p).some(s => typeof s === 'string' && s.startsWith('data:image/'))
+    ? { ...p, image: toRef(p.image), ...(Array.isArray(p.images) ? { images: p.images.map(toRef) } : {}) }
+    : p));
+  for (const [h, s] of pending) {       // rasmlar ro'yxatdan OLDIN yoziladi — havola hech qachon bo'sh joyga ko'rsatmaydi
+    await firebasePut(`productImages/${h}`, s);
+    imgPersisted.add(h); imgStore.set(h, s);
+  }
+  return out;
+}
+const refsOf = list => new Set(list.flatMap(p => productImgs(p).filter(isImgRef).map(s => s.slice(IMG_REF.length))));
+
+let productsInflight = null;
 async function getProducts(force = false) {
   if (!force && productsCache && Date.now() - productsCacheAt < PRODUCTS_TTL_MS) return productsCache;
-  const data = await firebaseGet('products');
-  const list = Array.isArray(data) ? data.filter(Boolean) : (data && typeof data === 'object' ? Object.values(data).filter(Boolean) : []);
-  productsCache = list;
-  productsCacheAt = Date.now();
-  return list;
+  if (!force && productsInflight) return productsInflight;
+  const run = (async () => {
+    const data = await firebaseGet('products');
+    const raw = Array.isArray(data) ? data.filter(Boolean) : (data && typeof data === 'object' ? Object.values(data).filter(Boolean) : []);
+    persistedRefs = refsOf(raw);
+    const list = await hydrateProducts(raw);
+    productsCache = list;
+    productsCacheAt = Date.now();
+    return list;
+  })();
+  if (!force) { productsInflight = run; run.finally(() => { if (productsInflight === run) productsInflight = null; }).catch(() => {}); }
+  return run;
 }
 
 // Mahsulotlar ro'yxatini ketma-ket o'zgartirish (admin panel va yordamchi bir vaqtda yozsa ham yo'qolmasin)
@@ -619,13 +674,32 @@ function mutateProducts(fn) {
   const run = productsWriteChain.then(async () => {
     const current = await getProducts(true);
     const { list, result } = await fn([...current]);
-    await firebasePut('products', list);
+    const stored = await dehydrateProducts(list);
+    await firebasePut('products', stored);
     productsCache = list;
     productsCacheAt = Date.now();
+    // Endi hech qaysi mahsulot ishlatmaydigan rasmlar bazadan o'chiriladi
+    const now = refsOf(stored), gone = [...persistedRefs].filter(h => !now.has(h));
+    persistedRefs = now;
+    for (const h of gone) {
+      imgPersisted.delete(h); imgStore.delete(h);
+      firebaseDelete(`productImages/${h}`).catch(e => console.warn(`🖼 Eski rasm (${h}) o'chirilmadi:`, e.message));
+    }
     return result;
   });
   productsWriteChain = run.catch(() => {});
   return run;
+}
+// Eski ma'lumot: rasmlar hali ro'yxat ichida bo'lsa — bir marta alohida tugunga ko'chiriladi
+async function migrateProductImages() {
+  try {
+    const data = await firebaseGet('products');
+    const raw = Array.isArray(data) ? data.filter(Boolean) : (data && typeof data === 'object' ? Object.values(data).filter(Boolean) : []);
+    const inline = raw.reduce((n, p) => n + productImgs(p).filter(s => typeof s === 'string' && s.startsWith('data:image/')).length, 0);
+    if (!inline) return;
+    await mutateProducts(list => ({ list }));
+    console.log(`🖼 ${inline} ta rasm mahsulotlar ro'yxatidan alohida tugunga ko'chirildi`);
+  } catch (e) { console.warn('🖼 Rasmlarni ko\'chirib bo\'lmadi (keyingi ishga tushishda qayta uriniladi):', e.message); }
 }
 
 // To'lov tasdiqlanganda: ombordagi soni kamayadi, sotilganlar soni oshadi ("Ko'p sotilganlar" uchun)
@@ -3418,6 +3492,8 @@ async function addProduct(data) {
 }
 
 async function updateProduct(id, data) {
+  // Faqat "images" berilsa, asosiy rasm ham shu ro'yxatning birinchisi (eski asosiy rasm qolib ketmasin)
+  if (data && Array.isArray(data.images) && data.image === undefined) data = { ...data, image: data.images.find(s => typeof s === 'string' && s.trim()) || null };
   let before = null;
   const result = await mutateProducts(list => {
     const idx = list.findIndex(p => String(p.id) === String(id));
@@ -5038,6 +5114,7 @@ app.listen(PORT, IS_TENANT ? '127.0.0.1' : undefined, async () => {
   // Database sync on startup
   await prepareStorage();
   await loadSettingsFromDb();
+  await migrateProductImages();
   await loadPendingPayments();
   initializeTelegramBot();
   if (hasFeature('assistant')) await assistant.init();
