@@ -51,6 +51,8 @@ const isLocalReq = (req) => !IS_PROD && (req.hostname === 'localhost' || req.hos
 // ===== SERVER CRASH BO'LMASIN =====
 // Kutilmagan xatodan keyin jarayon noaniq holatda qolmasin: logga yozib chiqamiz — Railway (yoki platforma)
 // serverni qayta ishga tushiradi. Promise xatolari (unhandledRejection) faqat logga yoziladi.
+// Muhim, lekin so'rovni to'xtatmaydigan amal xatosi — jim yutilmasin, logda iz qolsin
+const logFail = ctx => e => console.warn(`⚠️ ${ctx}:`, (e && e.message) || e);
 process.on('uncaughtException', (err) => {
   console.error('❌ uncaughtException — server qayta ishga tushiriladi:', err && err.stack || err);
   setTimeout(() => process.exit(1), 300).unref();
@@ -1106,13 +1108,13 @@ async function refreshBts(orderId, { notify = true } = {}) {
     const next = { status: st.status, place: st.place, at: st.at, events: st.events, checkedAt: Date.now(), error: null,
       changedAt: st.status && st.status !== prev.status ? Date.now() : (prev.changedAt || Date.now()) };
     await firebasePatch(`orders/${orderId}/fulfillment`, { bts: next, btsRaw: st.raw });
-    onMaybeArrived(orderId).catch(() => {});
+    onMaybeArrived(orderId).catch(logFail(`Buyurtma ${orderId}: yetib kelganini tekshirish`));
     // Holat o'zgarsa xaridorga qisqa xabar (birinchi tekshiruvda emas — u "jo'natildi" xabari bilan birga keladi)
     if (notify && prev.status && st.status && st.status !== prev.status && order.status === 'shipped') {
       const o = orderLines(order, orderId);
       const text = `📍 ${o.num} buyurtmangiz holati (BTS): ${st.status}${st.place ? ' — ' + st.place : ''}\n\nBatafsil: Profil → Buyurtmalarim`;
       const html = `📍 <b>${escStored(o.num)}</b> buyurtmangiz holati (BTS):\n<b>${escHtml(st.status)}</b>${st.place ? ' — ' + escHtml(st.place) : ''}\n\nBatafsil: Profil → Buyurtmalarim`;
-      messageCustomer(order, { text, html }).catch(() => {});
+      messageCustomer(order, { text, html }).catch(logFail(`Buyurtma ${order.orderNum || ''}: xaridorga xabar`));
     }
     return next;
   } finally {
@@ -1149,7 +1151,7 @@ async function onMaybeArrived(orderId) {
   const order = await firebaseGet(`orders/${orderId}`);
   if (!order || order.status !== 'shipped' || order.fulfillment?.arrivedAt || !isArrived(order)) return;
   await firebasePatch(`orders/${orderId}/fulfillment`, { arrivedAt: Date.now() });
-  botFeatures.sendArrivedPrompt(order, orderId).catch(() => {});
+  botFeatures.sendArrivedPrompt(order, orderId).catch(logFail(`Buyurtma ${orderId}: "yetib keldi" so'rovi`));
 }
 
 function publicBts(o) {
@@ -3105,7 +3107,7 @@ app.get('/api/admin/bts-settings', apiRateLimiter, verifyAdmin, async (req, res)
 app.post('/api/admin/bts-settings', apiRateLimiter, verifyAdmin, async (req, res) => {
   const b = req.body || {};
   if (b.clear === true) {
-    await firebasePut('settings/bts', null).catch(() => {});
+    await firebasePut('settings/bts', null).catch(logFail('BTS sozlamasini o\'chirish'));
     bts.setCredentials(null);
     return res.json({ ok: true, configured: bts.configured() });
   }
@@ -3147,7 +3149,7 @@ app.post('/api/admin/orders/:orderId/bts-status', apiRateLimiter, verifyAdmin, a
       const o = orderLines(order, req.params.orderId);
       const text = `📍 ${o.num} buyurtmangiz holati: ${status}${place ? ' — ' + place : ''}\n\nBatafsil: Profil → Buyurtmalarim`;
       const html = `📍 <b>${escStored(o.num)}</b> buyurtmangiz holati:\n<b>${escHtml(status)}</b>${place ? ' — ' + escHtml(place) : ''}\n\nBatafsil: Profil → Buyurtmalarim`;
-      messageCustomer(order, { text, html }).catch(() => {});
+      messageCustomer(order, { text, html }).catch(logFail(`Buyurtma ${order.orderNum || ''}: xaridorga xabar`));
     }
     res.json({ ok: true, bts: publicBts({ fulfillment: { ...(order.fulfillment || {}), bts: next } }) });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -4723,7 +4725,7 @@ function initializeTelegramBot() {
       if (!ADMIN_IDS.includes(String(msg.from?.id || ''))) return;
       const chat = msg.chat.id, text = msg.text || '';
       if (/^\/emoji\s+tozalash/i.test(text)) {
-        premiumEmoji = {}; await firebasePut('settings/premiumEmoji', null).catch(() => {});
+        premiumEmoji = {}; await firebasePut('settings/premiumEmoji', null).catch(logFail('Premium emojilarni o\'chirish'));
         return bot.sendMessage(chat, '🧹 Premium emojilar o\'chirildi — xabarlar oddiy emoji bilan yuboriladi.').catch(() => {});
       }
       const found = (msg.entities || []).filter(e => e.type === 'custom_emoji' && e.custom_emoji_id);
@@ -4747,7 +4749,7 @@ function initializeTelegramBot() {
         premiumEmoji[key] = e.custom_emoji_id;
         added.push(pair ? `${key} → <tg-emoji emoji-id="${e.custom_emoji_id}">${ch}</tg-emoji>` : `<tg-emoji emoji-id="${e.custom_emoji_id}">${ch}</tg-emoji>`);
       }
-      await firebasePut('settings/premiumEmoji', { map: premiumEmoji, updatedAt: Date.now() }).catch(() => {});
+      await firebasePut('settings/premiumEmoji', { map: premiumEmoji, updatedAt: Date.now() }).catch(logFail('Premium emojilarni saqlash'));
       premiumOffUntil = 0;
       try {
         await bot.sendMessage(chat, `✅ ${added.length} ta premium emoji saqlandi:\n${added.join('\n')}\n\nSinov: agar yuqoridagi emojilar animatsiyali ko'rinsa — hammasi ishlayapti.`, { parse_mode: 'HTML' });
@@ -5031,7 +5033,7 @@ async function matchPaymentTextNow(text, source) {
   for (const m of matched) {
     console.log(`🎯 TO'LOV MOS KELDI (${source}): ${m.order.total} so'm → ${m.order.orderNum}`);
     await setOrderStatus(m.id, 'confirmed').catch(e => console.error("Buyurtma holatini yangilab bo'lmadi:", e.message));
-    await firebasePatch(`orders/${m.id}`, { paidVia: source, paidAt: now }).catch(() => {});
+    await firebasePatch(`orders/${m.id}`, { paidVia: source, paidAt: now }).catch(logFail(`Buyurtma ${m.id}: to'lov belgisini yozish`));
   }
   return matched.map(m => ({ id: m.id, orderNum: m.order.orderNum, total: m.order.total, userName: m.order.userName }));
 }
@@ -5125,7 +5127,7 @@ app.listen(PORT, IS_TENANT ? '127.0.0.1' : undefined, async () => {
   if (hasFeature('cutout')) setTimeout(prewarmCutouts, 30000);
   model3d.start();
   setTimeout(() => restoreAllGlb().catch(e => console.warn('🧊 3D zaxirani tiklash xatosi:', e.message)), 3000);
-  setInterval(() => restoreExpiredDiscounts().catch(() => {}), 60000);
+  setInterval(() => restoreExpiredDiscounts().catch(logFail('Muddati o\'tgan chegirmani tiklash')), 60000);
   botFeatures.startSchedulers();
   
   console.log(`👑 Admin IDs: ${ADMIN_IDS.join(', ') || 'belgilanmagan'}`);
