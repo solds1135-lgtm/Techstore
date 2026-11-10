@@ -4252,7 +4252,7 @@ body.in-tg .pd-topbar-title { padding-left: 4px; }
 #detailActionsFixed { background: rgb(var(--d-10-12-48) / 0.92); grid-template-columns: auto 1fr; align-items: center; gap: 14px; padding: 10px 10px 10px 18px; }
 .pd-bar-price { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
 .pd-bar-price small { font-size: 11px; color: var(--text3); text-decoration: line-through; min-height: 13px; white-space: nowrap; }
-.pd-bar-price b { font-size: 17px; font-weight: 900; white-space: nowrap; }
+.pd-bar-price b { font-size: clamp(17px, 5.6vw, 24px); font-weight: 900; white-space: nowrap; letter-spacing: -0.3px; }
 #pdAddBtn { transition: background .3s ease, box-shadow .3s ease, transform .2s ease; }
 #pdAddBtn.in-cart { background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 6px 20px rgba(16,185,129,0.35); }
 #pdAddBtn.bump { animation: pdBump .45s cubic-bezier(0.34,1.56,0.64,1); }
@@ -8668,7 +8668,7 @@ function flyToCart(card, p, onLand) {
   fly.style.width = fly.style.height = size + 'px';
   fly.style.left = (from.left + from.width / 2 - size / 2) + 'px';
   fly.style.top = (from.top + from.height / 2 - size / 2) + 'px';
-  const imgEl = imgBox.querySelector('img');
+  const imgEl = imgBox.querySelector('img:not(.si)');   // "N ta qoldi" belgisidagi olov ikonkasi emas, mahsulot rasmi
   if (imgEl && imgEl.src) fly.innerHTML = `<img src="${imgEl.src}" alt="">`;
   else { fly.textContent = p.emoji || '📦'; fly.style.fontSize = (size * 0.45) + 'px'; }
   document.body.appendChild(fly);
