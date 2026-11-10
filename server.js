@@ -2971,7 +2971,9 @@ async function uniqueSuffixFor(base) {
   const orders = await ordersReadonly();
   // To'lanmagan buyurtmalar va so'nggi 7 kunda tasdiqlanganlar summasi band (kech kelgan SMS boshqasini tasdiqlamasin)
   const now = Date.now();
-  const used = new Set(Object.values(orders).filter(o => o && (o.status === 'pending' || (o.confirmedAt && now - o.confirmedAt < 7 * 86400e3))).map(o => Number(o.total)));
+  // Vaqti o'tib bekor bo'lgan buyurtma summasi yana SUFFIX_HOLD_MS band turadi: kechikkan to'lov boshqa xaridorning buyurtmasini tasdiqlab yubormasin
+  const used = new Set(Object.values(orders).filter(o => o && (o.status === 'pending' || (o.confirmedAt && now - o.confirmedAt < 7 * 86400e3)
+    || (o.cancelledBy === 'auto' && o.cancelledAt && now - o.cancelledAt < SUFFIX_HOLD_MS))).map(o => Number(o.total)));
   pendingPayments.forEach(p => used.add(Number(p.amount)));
   reservedTotals.forEach(t => used.add(t));
   for (let tries = 0; tries < 2000; tries++) {
@@ -2995,6 +2997,13 @@ function itemPriceAndStock(prod, variantId) {
 }
 
 const MAX_PENDING_PER_USER = 10;
+// Mini App buyurtmasi PAY_WINDOW_MS ichida to'lanmasa bekor bo'ladi va noyob summa bo'shaydi.
+// Sahifa xaridorda aynan PAY_WINDOW_MS da yopiladi; server yana PAY_GRACE_MS kutadi (oxirgi soniyada to'langan pulning bank xabari kechikishi mumkin).
+const PAY_WINDOW_MS = Math.max(60e3, Number(process.env.PAY_WINDOW_SEC || 300) * 1000);
+const PAY_GRACE_MS = Math.max(0, Number(process.env.PAY_GRACE_SEC ?? 60) * 1000);
+const SUFFIX_HOLD_MS = 30 * 60e3;
+const ASSISTANT_PAY_WINDOW_MS = 24 * 3600e3;   // yordamchi (chat) orqali berilgan buyurtmada to'lov sahifasi yo'q — eski muddat
+const payDeadline = o => Number(o.createdAt || 0) + ((o.source || 'miniapp') === 'miniapp' ? PAY_WINDOW_MS + PAY_GRACE_MS : ASSISTANT_PAY_WINDOW_MS);
 async function createOrder({ items, userId, userName, phone, addr, chekImg = null, suffix, amount, basePrice, source = 'miniapp' }) {
   if (!userId || !Array.isArray(items) || !items.length || items.length > 50) return { error: "Noto'g'ri buyurtma ma'lumotlari" };
   // Bir xaridorda bir vaqtda ko'pi bilan MAX_PENDING_PER_USER ta to'lanmagan buyurtma (24 soatda o'zi bekor bo'ladi)
@@ -3047,6 +3056,7 @@ async function createOrder({ items, userId, userName, phone, addr, chekImg = nul
   const orderNum = order.orderNum;
   firebaseDelete(`carts/${String(userId)}`).catch(() => {});
   await registerPendingPaymentInDb({ amount: total, userId: String(userId), userName: order.userName, orderNum, phone: order.phone, addr: order.addr, ts: Date.now() });
+  scheduleOrderExpiry(String(num), order);
   return { orderNum, id: String(num), amount: total, base, suffix: sfx, order };
 }
 
@@ -3068,7 +3078,7 @@ app.post('/api/orders', apiRateLimiter, async (req, res) => {
       if (r.tampered) console.warn(`⚠️ Security: summa mos kelmadi (user ${userId})`);
       return res.status(400).json({ error: r.error });
     }
-    res.json({ success: true, id: r.id, orderNum: r.orderNum, amount: r.amount });
+    res.json({ success: true, id: r.id, orderNum: r.orderNum, amount: r.amount, payWindowSec: Math.round(PAY_WINDOW_MS / 1000) });
   } catch (e) {
     console.error("Order processing error:", e);
     res.status(500).json({ error: "Buyurtmani qayta ishlashda xatolik yuz berdi, qayta urinib ko'ring" });
@@ -4343,28 +4353,46 @@ app.post('/api/me/orders/:id/check-payment', apiRateLimiter, async (req, res) =>
   } catch (e) { logRes500(res, e); }
 });
 
-// To'lanmagan buyurtma 24 soatdan keyin bekor bo'ladi (to'lov sahifasini ochib, to'lamay ketganlar ro'yxatni to'ldirmasin).
+// To'lanmagan buyurtma muddati o'tgach bekor bo'ladi: Mini App'da 5 daqiqa (PAY_WINDOW_MS), yordamchi orqali berilganida 24 soat.
 // Kech kelgan to'lov haqida admin baribir xabar oladi (reportUnmatchedPayment).
+async function expireOrderIfUnpaid(id) {
+  const now = Date.now();
+  // Shu payt to'lov tasdiqlanayotgan bo'lishi mumkin — qulf ichida qayta tekshiramiz
+  const done = await withOrderLock(id, async () => {
+    const cur = await firebaseGet(`orders/${id}`);
+    if (!cur || cur.status !== 'pending' || !cur.createdAt || now < payDeadline(cur)) return false;
+    const mini = (cur.source || 'miniapp') === 'miniapp';
+    await firebasePatch(`orders/${id}`, { status: 'cancelled', cancelReason: mini ? `to'lanmadi (${Math.round(PAY_WINDOW_MS / 60e3)} daqiqa)` : "to'lanmadi (24 soat)", cancelledAt: now, cancelledBy: 'auto' });
+    return true;
+  });
+  if (!done) return false;
+  const pp = pendingPayments.find(p => String(p.orderNum || '').replace('#', '') === String(id));
+  if (pp) await deletePendingPaymentFromDb(pp);
+  return true;
+}
+const expiryTimers = new Map();
+function scheduleOrderExpiry(id, o) {
+  if (expiryTimers.has(id)) return;
+  const delay = payDeadline(o) - Date.now() + 500;
+  if (delay > 2 ** 31 - 1) return;
+  const t = setTimeout(() => { expiryTimers.delete(id); expireOrderIfUnpaid(id).catch(logFail(`Buyurtma ${id}: muddati o'tganini bekor qilish`)); }, Math.max(0, delay));
+  t.unref();
+  expiryTimers.set(id, t);
+}
+// Zaxira tekshiruv (server qayta ishga tushganda taymerlar yo'qoladi): muddati o'tganlarni bekor qiladi, qolganlariga taymer qo'yadi
 async function expireUnpaidOrders() {
   try {
     const all = (await firebaseGet('orders')) || {};
     const now = Date.now();
     for (const [id, o] of Object.entries(all)) {
-      if (!o || o.status !== 'pending' || !o.createdAt || now - o.createdAt < 24 * 3600e3) continue;
-      // Shu payt to'lov tasdiqlanayotgan bo'lishi mumkin — qulf ichida qayta tekshiramiz
-      const done = await withOrderLock(id, async () => {
-        const cur = await firebaseGet(`orders/${id}`);
-        if (!cur || cur.status !== 'pending') return false;
-        await firebasePatch(`orders/${id}`, { status: 'cancelled', cancelReason: "to'lanmadi (24 soat)", cancelledAt: now, cancelledBy: 'auto' });
-        return true;
-      });
-      if (!done) continue;
-      const pp = pendingPayments.find(p => String(p.orderNum || '').replace('#', '') === id);
-      if (pp) await deletePendingPaymentFromDb(pp);
+      if (!o || o.status !== 'pending' || !o.createdAt) continue;
+      if (now >= payDeadline(o)) await expireOrderIfUnpaid(id);
+      else scheduleOrderExpiry(id, o);
     }
   } catch (e) { console.warn("To'lanmagan buyurtmalarni tekshirishda xato:", e.message); }
 }
 setInterval(expireUnpaidOrders, 30 * 60e3).unref();
+setTimeout(expireUnpaidOrders, 15000).unref();
 
 // Xaridor buyurtmani ochganda BTS holatini yangilaydi (1 daqiqada ko'pi bilan bir marta)
 app.post('/api/me/orders/:id/track', apiRateLimiter, async (req, res) => {

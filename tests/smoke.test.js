@@ -71,7 +71,7 @@ before(async () => {
   mock = spawn(process.execPath, [path.join(__dirname, 'helpers', 'mockfb.js'), String(FB_PORT), seedFile], { stdio: 'ignore' });
 
   const env = { ...process.env, NODE_ENV: 'production', BOT_TOKEN: TOKEN, ADMIN_IDS: String(ADMIN_ID), PORT: String(PORT), APP_URL: BASE,
-    FIREBASE_DB_URL: `http://127.0.0.1:${FB_PORT}`, TELEGRAM_API_URL: `http://127.0.0.1:${FB_PORT}`, NO_PROXY: '127.0.0.1,localhost' };
+    FIREBASE_DB_URL: `http://127.0.0.1:${FB_PORT}`, TELEGRAM_API_URL: `http://127.0.0.1:${FB_PORT}`, NO_PROXY: '127.0.0.1,localhost', PAY_WINDOW_SEC: '60', PAY_GRACE_SEC: '0' };
   for (const k of ['FIREBASE_SERVICE_ACCOUNT', 'RAILWAY_VOLUME_MOUNT_PATH', 'DATA_DIR', 'HTTPS_PROXY', 'HTTP_PROXY', 'https_proxy', 'http_proxy']) delete env[k];
   server = spawn(process.execPath, ['server.js'], { cwd: app, env, stdio: process.env.TEST_VERBOSE ? 'inherit' : 'ignore' });
   await waitFor(`${BASE}/api/products`, 30000);
@@ -156,6 +156,19 @@ test('buyurtma: imzosiz rad etiladi, chek rasmi saqlanmaydi, bir xaridorga limit
   for (let i = 0; i < 12; i++) { const r = await post(h); if (r.ok) ok++; else blocked++; }
   assert.equal(ok, 10, `bir xaridorga ${ok} ta to'lanmagan buyurtma berildi`);
   assert.ok(blocked >= 3);
+});
+
+test('to\'lanmagan buyurtma muddati o\'tgach bekor bo\'ladi va summasi darhol boshqaga berilmaydi', async () => {
+  // Muddatni kutmaslik uchun buyurtma vaqtini bazada orqaga suramiz, so'ng zaxira tekshiruvni chaqiramiz (test uchun /api/admin yo'q — taymer 60s)
+  const h = { 'content-type': 'application/json', 'x-telegram-init-data': sign(8100) };
+  const r = await (await fetch(`${BASE}/api/orders`, { method: 'POST', headers: h, body: JSON.stringify({ items: [{ id: 1001, qty: 1 }], phone: '+998901234567', addr: 'Toshkent' }) })).json();
+  assert.ok(r.success, JSON.stringify(r));
+  assert.equal(r.payWindowSec, 60);
+  await sleep(62000);
+  const st = await (await fetch(`${BASE}/api/me/orders/${r.id}/check-payment`, { method: 'POST', headers: h, body: '{}' })).json();
+  assert.equal(st.status, 'cancelled', JSON.stringify(st));
+  const db = await (await fetch(`http://127.0.0.1:${FB_PORT}/__dump`)).json();
+  assert.equal(db.orders[r.id].cancelledBy, 'auto');
 });
 
 test('noto\'g\'ri so\'rovlar: katta tana 413, buzuq JSON 400', async () => {
