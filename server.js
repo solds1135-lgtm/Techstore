@@ -2994,8 +2994,12 @@ function itemPriceAndStock(prod, variantId) {
   return { price: prod.price, stock: (prod.stock === null || prod.stock === undefined || prod.stock === '') ? null : Number(prod.stock), label: plainText(prod.name) };
 }
 
+const MAX_PENDING_PER_USER = 10;
 async function createOrder({ items, userId, userName, phone, addr, chekImg = null, suffix, amount, basePrice, source = 'miniapp' }) {
-  if (!userId || !Array.isArray(items) || !items.length) return { error: "Noto'g'ri buyurtma ma'lumotlari" };
+  if (!userId || !Array.isArray(items) || !items.length || items.length > 50) return { error: "Noto'g'ri buyurtma ma'lumotlari" };
+  // Bir xaridorda bir vaqtda ko'pi bilan MAX_PENDING_PER_USER ta to'lanmagan buyurtma (24 soatda o'zi bekor bo'ladi)
+  const mine = Object.values(await ordersReadonly()).filter(o => o && o.status === 'pending' && String(o.userId) === String(userId)).length;
+  if (mine >= MAX_PENDING_PER_USER) return { error: "Sizda to'lanmagan buyurtmalar juda ko'p. Avval ularni to'lang yoki 24 soatdan keyin urinib ko'ring." };
   const dbProducts = await getProducts();
   let base = 0;
   const clean = [];
@@ -3047,16 +3051,19 @@ async function createOrder({ items, userId, userName, phone, addr, chekImg = nul
 }
 
 app.post('/api/orders', apiRateLimiter, async (req, res) => {
-  const { amount, userName, phone, addr, items, suffix, chekImg } = req.body || {};
+  const { amount, userName, phone, addr, items, suffix } = req.body || {};
   // Telegram ichida foydalanuvchi ID'si imzolangan initData'dan olinadi
   const tgUser = userFromInitData(req);
-  // Imzosiz so'rovda boshqa odamning ID'sini qo'yib bo'lmaydi — faqat "anon" ID qabul qilinadi
+  // Productionda buyurtma faqat Telegram imzosi bilan qabul qilinadi: aks holda istalgan odam imzosiz
+  // minglab soxta buyurtma berib, noyob to'lov summalarini band qilishi va bazani to'ldirishi mumkin edi.
+  if (!tgUser && IS_PROD) return res.status(401).json({ error: "Buyurtma berish uchun do'konni Telegram ichida oching" });
   const bodyId = String(req.body?.userId || '');
   const userId = tgUser ? String(tgUser.id) : (/^anon[\w-]{0,40}$/.test(bodyId) ? bodyId : 'anon');
-  // Chek rasmi Mini App'da ishlatilmaydi — katta matn bazani to'ldirmasin
-  const chek = typeof chekImg === 'string' && chekImg.length < 1.5e6 ? chekImg : null;
+  if (!/^998\d{9}$/.test(String(phone || '').replace(/\D/g, ''))) return res.status(400).json({ error: "Telefon raqamini to'liq kiriting (+998 ...)" });
+  if (String(addr || '').length > 300) return res.status(400).json({ error: "Manzil juda uzun" });
   try {
-    const r = await createOrder({ items, userId, userName, phone, addr, chekImg: chek, suffix, amount });
+    // Chek rasmi Mini App'da ishlatilmaydi — so'rovdan qabul qilinmaydi (bazani to'ldirmasin)
+    const r = await createOrder({ items, userId, userName, phone, addr, suffix, amount });
     if (r.error) {
       if (r.tampered) console.warn(`⚠️ Security: summa mos kelmadi (user ${userId})`);
       return res.status(400).json({ error: r.error });
@@ -5121,7 +5128,7 @@ app.listen(PORT, IS_TENANT ? '127.0.0.1' : undefined, async () => {
   if (hasFeature('btsTracking')) await loadBtsCredentials();
   if (hasFeature('autoPayment')) paywatch.init().catch(e => console.error('Karta kuzatuvini ishga tushirishda xato:', e.message));
   setTimeout(sweepConfirmedOrders, 20000);
-  setInterval(sweepConfirmedOrders, 60000);
+  setInterval(sweepConfirmedOrders, 10 * 60e3);   // shart o'zi 10 daqiqalik: har daqiqada butun ro'yxatni o'qish ortiqcha edi
   setTimeout(sweepBts, 45000);
   setInterval(sweepBts, 10 * 60e3);
   if (hasFeature('cutout')) setTimeout(prewarmCutouts, 30000);

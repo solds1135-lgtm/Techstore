@@ -142,6 +142,22 @@ test('buyurtma: soxta summa rad etiladi, parallel buyurtmalar noyob', async () =
   assert.equal(new Set(rs.map(r => r.amount)).size, 20, 'to\'lov summalari takrorlandi');
 });
 
+test('buyurtma: imzosiz rad etiladi, chek rasmi saqlanmaydi, bir xaridorga limit', async () => {
+  const post = (headers, extra = {}) => fetch(`${BASE}/api/orders`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({ items: [{ id: 1002, qty: 1 }], phone: '+998 (90) 123-45-67', addr: 'Toshkent', ...extra }) });
+  assert.equal((await post({})).status, 401, 'imzosiz buyurtma qabul qilindi');
+  const h = { 'x-telegram-init-data': sign(8001) };
+  assert.equal((await post(h, { phone: 'x' })).status, 400, 'noto\'g\'ri telefon qabul qilindi');
+  const first = await (await post(h, { chekImg: 'A'.repeat(200000) })).json();
+  assert.ok(first.success, JSON.stringify(first));
+  const db = await (await fetch(`http://127.0.0.1:${FB_PORT}/__dump`)).json();
+  assert.ok(!db.orders[first.id].chekImg, 'chek rasmi bazaga yozildi');
+  let ok = 1, blocked = 0;
+  for (let i = 0; i < 12; i++) { const r = await post(h); if (r.ok) ok++; else blocked++; }
+  assert.equal(ok, 10, `bir xaridorga ${ok} ta to'lanmagan buyurtma berildi`);
+  assert.ok(blocked >= 3);
+});
+
 test('noto\'g\'ri so\'rovlar: katta tana 413, buzuq JSON 400', async () => {
   const big = await fetch(`${BASE}/api/orders`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ x: 'A'.repeat(11 * 1024 * 1024) }) });
   assert.equal(big.status, 413);
