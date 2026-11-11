@@ -185,6 +185,17 @@ async function fbUrl(pth) {
 // ===== MUTABLE SYSTEM SETTINGS =====
 let BOT_TOKEN = process.env.BOT_TOKEN || "";
 let ADMIN_IDS = (process.env.ADMIN_IDS || '').split(',').map(id => id.trim()).filter(Boolean);
+// Click orqali to'lash havolasi (admin paneldan kiritiladi). Faqat click.uz manzillari qabul qilinadi.
+let CLICK_URL = '';
+function cleanClickUrl(v) {
+  const raw = String(v || '').trim();
+  if (!raw) return '';
+  if (raw.length > 500) return null;
+  let u;
+  try { u = new URL(raw.replace(/\{amount\}/gi, '0')); } catch (_) { return null; }
+  if (u.protocol !== 'https:' || !(u.hostname === 'click.uz' || u.hostname.endsWith('.click.uz'))) return null;
+  return raw;
+}
 let CARD_NUMBER = process.env.CARD_NUMBER || (IS_TENANT ? '' : "9860 3501 4074 7741");
 let CARD_OWNER = process.env.CARD_OWNER || (IS_TENANT ? '' : "Tojiboyev Jahongir");
 let SHOP_CHANNEL = (process.env.SHOP_CHANNEL || '').replace(/^@/, '');
@@ -1518,6 +1529,7 @@ async function loadSettingsFromDb() {
       if (typeof settings.shop?.intro === 'boolean') SHOP_INTRO = settings.shop.intro;
       if (Array.isArray(settings.shop?.categories)) applyCategories(settings.shop.categories);
       if (settings.shop?.theme) SHOP_THEME = cleanTheme(settings.shop.theme) || SHOP_THEME;
+      if (typeof settings.payment?.clickUrl === 'string') CLICK_URL = cleanClickUrl(settings.payment.clickUrl) || '';
       if (settings.payment && typeof settings.payment.channelId === 'string') PAYMENT_CHANNEL = { id: settings.payment.channelId, title: settings.payment.channelTitle || '' };
       console.log("⚙️ Settings loaded from Firebase");
     }
@@ -1653,6 +1665,7 @@ app.get('/api/public-settings', apiRateLimiter, (req, res) => {
       number: CARD_NUMBER,
       owner: CARD_OWNER
     },
+    clickUrl: CLICK_URL,
     assistant: assistant.publicContact(),
     botUsername,
     channel: SHOP_CHANNEL,
@@ -3327,7 +3340,7 @@ app.get('/api/admin/settings', apiRateLimiter, verifyAdmin, (req, res) => {
 
 // Admin sozlamalarini yangilash
 app.post('/api/admin/settings', apiRateLimiter, verifyAdmin, async (req, res) => {
-  const { card, bot, admin, shop } = req.body;
+  const { card, bot, admin, shop, payment } = req.body;
   
   try {
     const updates = {};
@@ -3376,6 +3389,13 @@ app.post('/api/admin/settings', apiRateLimiter, verifyAdmin, async (req, res) =>
       if (missing.length) return res.status(400).json({ error: `Bu kategoriyalarda mahsulot bor, avval mahsulotlarni boshqa kategoriyaga o'tkazing: ${missing.join(', ')}` });
       applyCategories(next);
       updates['settings/shop/categories'] = SHOP_CATEGORIES;
+    }
+
+    if (payment && typeof payment.clickUrl === 'string') {
+      const cu = cleanClickUrl(payment.clickUrl);
+      if (cu === null) return res.status(400).json({ error: "Click havolasi noto'g'ri: u https://...click.uz/ bilan boshlanishi kerak" });
+      CLICK_URL = cu;
+      updates['settings/payment/clickUrl'] = cu;
     }
 
     await firebasePatch('', updates);

@@ -171,6 +171,17 @@ test('to\'lanmagan buyurtma muddati o\'tgach bekor bo\'ladi va summasi darhol bo
   assert.equal(db.orders[r.id].cancelledBy, 'auto');
 });
 
+test('Click havolasi: faqat click.uz qabul qilinadi va ochiq sozlamalarda chiqadi', async () => {
+  const save = clickUrl => fetch(`${BASE}/api/admin/settings`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': sign(ADMIN_ID) }, body: JSON.stringify({ payment: { clickUrl } }) });
+  assert.equal((await save('https://evil.example.com/pay')).status, 400);
+  assert.equal((await save('http://my.click.uz/pay')).status, 400);
+  assert.equal((await save('https://click.uz.evil.com/x')).status, 400);
+  assert.equal((await save('https://my.click.uz/services/pay?amount={amount}')).status, 200);
+  assert.equal((await (await fetch(`${BASE}/api/public-settings`)).json()).clickUrl, 'https://my.click.uz/services/pay?amount={amount}');
+  assert.equal((await save('')).status, 200);
+  assert.equal((await (await fetch(`${BASE}/api/public-settings`)).json()).clickUrl, '');
+});
+
 test('noto\'g\'ri so\'rovlar: katta tana 413, buzuq JSON 400', async () => {
   const big = await fetch(`${BASE}/api/orders`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ x: 'A'.repeat(11 * 1024 * 1024) }) });
   assert.equal(big.status, 413);
