@@ -2184,7 +2184,7 @@ button:active, .tab-btn:active, .cat-chip:active, .filter-btn:active, .back-btn:
 
 .click-pay-btn { height: 56px; border-radius: 18px; width: 100%; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 10px;
   background: #fff; color: #0b1030; border: 1px solid rgb(var(--fg-rgb) / 0.14); font-size: 15px; font-weight: 800; box-shadow: 0 6px 22px rgba(0,0,0,0.22); }
-.click-pay-btn img { height: 30px; width: auto; max-width: 120px; object-fit: contain; }
+.click-pay-btn img { height: 40px; width: 40px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(37,99,235,0.35)); }
 .click-pay-btn:active { transform: scale(0.98); }
 .send-pay-btn {
   height: 56px;
@@ -5516,7 +5516,7 @@ html.tenant .pay-guide-btn { display: none; }
       </div>
       <div class="pay-check-msg" id="payCheckMsg" style="display:none"></div>
       <button class="click-pay-btn" id="clickPayBtn" style="display:none" onclick="payWithClick()">
-        <img src="icons/click.webp?v=1" alt="Click" onerror="this.style.display='none'"><span>Click orqali to'lash</span>
+        <img src="icons/click.webp?v=2" alt="Click" onerror="this.style.display='none'"><span>Click orqali to'lash</span>
       </button>
       <button class="send-pay-btn" id="sendPayBtn" onclick="checkPayment()">
         <i class="ti ti-search" style="font-size:18px"></i> To'lovni tekshirish
