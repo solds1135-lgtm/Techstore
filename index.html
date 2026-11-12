@@ -4851,6 +4851,8 @@ html.has-shop-logo .home-header .logo-mark { display: inline-block !important; }
 /* Kompyuter: "Rasmiylashtirish" paneli o'ng ustunda, xulosa kartasi ostida va uning kengligida turadi (avval siljib, bo'shliqda osilib qolardi) */
 @media (min-width: 1024px) {
   html[data-theme] #cart .cart-checkout-bar { position: static; max-width: none; width: 100%; margin: 0; bottom: auto; box-sizing: border-box; }
+  /* yuqoridagi umumiy qoida ichki bo'shliqni 0 qilib, "Jami" summasini chap chetga yopishtirib qo'yardi */
+  html[data-theme] #cart #cartContent > .cart-checkout-bar { padding: 10px 10px 10px 24px !important; }
   #cart .cart-checkout-bar .ccb-btn { flex: 1; justify-content: center; }
   #cartContent:has(.cart-checkout-bar) { padding-bottom: 24px; }
 }
