@@ -2424,6 +2424,10 @@ button:active, .tab-btn:active, .cat-chip:active, .filter-btn:active, .back-btn:
   background: rgb(var(--ac2-rgb) / 0.2);
   box-shadow: 0 0 12px rgb(var(--ac2-rgb) / 0.3);
 }
+/* Barcha bo'limlar bir qarashda ko'rinsin: gorizontal aylantirish o'rniga to'r (telefonda 4 ustun, kengda bitta qator) */
+.admin-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; overflow: visible; margin-bottom: 16px; }
+.admin-tab { width: auto; min-width: 0; padding: 7px 4px 6px; gap: 3px; border-radius: 15px; font-size: 10.5px; line-height: 1.15; }
+.admin-tab .tab-icon, .admin-tab .tab-icon.has-3d, .admin-tab.active .tab-icon.has-3d, .admin-tab .at-ic { width: 28px; height: 28px; }
 /* 3D iconka (profil menyusidagi kabi): plitkaning o'zi rasm, alohida fon kerak emas */
 .admin-tab .tab-icon.has-3d, .admin-tab.active .tab-icon.has-3d { width: 40px; height: 40px; background: none !important; box-shadow: none !important; border: 0 !important; }
 .admin-tab .at-ic { width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 4, 24, 0.35)); transition: transform .25s cubic-bezier(0.34, 1.56, 0.64, 1); }
@@ -2945,6 +2949,13 @@ input[type="datetime-local"].form-input::-webkit-datetime-edit { padding: 0; }
 .pay-log-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 .pay-log-top span { color: var(--text3); font-size: 11px; white-space: nowrap; }
 .pay-log-text { font-size: 11px; color: var(--text2); margin-top: 4px; white-space: pre-wrap; word-break: break-word; max-height: 48px; overflow: hidden; }
+.sett-stack > .settings-section { margin: 0 0 14px !important; scroll-margin-top: 16px; }
+.sett-nav { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px 14px; padding: 2px 20px 4px; }
+.sett-nav::-webkit-scrollbar { display: none; }
+.sett-nav button { flex: 0 0 auto; height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid rgb(var(--fg-rgb) / 0.1); background: rgb(var(--fg-rgb) / 0.05); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background .2s, transform .15s; }
+.sett-nav button:active { transform: scale(.95); background: rgb(var(--ac-rgb) / 0.18); }
+.sett-flash { animation: settFlash 1.2s ease; }
+@keyframes settFlash { 0%, 100% { box-shadow: none; } 25% { box-shadow: 0 0 0 2px rgb(var(--ac-rgb) / 0.7), 0 0 24px rgb(var(--ac-rgb) / 0.35); } }
 .ap-tools { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
 .ap-search { flex: 1; display: flex; align-items: center; gap: 8px; background: rgb(var(--fg-rgb) / 0.05); border: 1px solid rgb(var(--fg-rgb) / 0.09); border-radius: 14px; padding: 0 12px; height: 42px; transition: border-color .2s, background .2s; }
 .ap-search:focus-within { border-color: rgb(var(--ac-rgb) / 0.55); background: rgb(var(--fg-rgb) / 0.07); }
@@ -4042,6 +4053,28 @@ details.ap-sec[open] > :not(summary) { animation: apOpen .28s ease both; }
 .as-test-result.err { background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.3); color:var(--t-fca5a5); }
 .btn-loading { pointer-events:none; opacity:.75; }
 .btn-loading .ti { animation: spin .8s linear infinite; }
+
+/* ===== SAHIFAGA KIRISH ANIMATSIYALARI ===== */
+/* Ichki sahifalar (mahsulot, manzil, to'lov, buyurtmalar, sevimlilar) o'ngdan surilib ochiladi */
+:is(#detail, #address, #payment, #ordersHistory, #favorites).screen.active { animation-name: screenSlideIn; }
+@keyframes screenSlideIn { 0% { opacity: 0; transform: translateX(28px); } 100% { opacity: 1; transform: translateX(0); } }
+/* Ro'yxat qatorlari sahifa/bo'lim ochilganda ketma-ket paydo bo'ladi (keyingi yangilanishlarda qayta o'ynamaydi) */
+.entering :is(.cart-item, .hist-card, .profile-menu-item, .user-row, .admin-prod-row, .m3-row, .sett-stack > .settings-section, .admin-card, .st-card) {
+  animation: rowIn .42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.entering :is(.cart-item, .hist-card, .profile-menu-item, .user-row, .admin-prod-row, .m3-row, .sett-stack > .settings-section, .admin-card, .st-card):nth-child(2) { animation-delay: .04s; }
+.entering :is(.cart-item, .hist-card, .profile-menu-item, .user-row, .admin-prod-row, .m3-row, .sett-stack > .settings-section, .admin-card, .st-card):nth-child(3) { animation-delay: .08s; }
+.entering :is(.cart-item, .hist-card, .profile-menu-item, .user-row, .admin-prod-row, .m3-row, .sett-stack > .settings-section, .admin-card, .st-card):nth-child(4) { animation-delay: .12s; }
+.entering :is(.cart-item, .hist-card, .profile-menu-item, .user-row, .admin-prod-row, .m3-row, .sett-stack > .settings-section, .admin-card, .st-card):nth-child(5) { animation-delay: .16s; }
+.entering :is(.cart-item, .hist-card, .profile-menu-item, .user-row, .admin-prod-row, .m3-row, .sett-stack > .settings-section, .admin-card, .st-card):nth-child(6) { animation-delay: .2s; }
+.entering :is(.cart-item, .hist-card, .profile-menu-item, .user-row, .admin-prod-row, .m3-row, .sett-stack > .settings-section, .admin-card, .st-card):nth-child(n+7) { animation-delay: .24s; }
+@keyframes rowIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+/* Admin bo'limi tugmasi bosilganda iconka "sakraydi" */
+.admin-tab.active .at-ic { animation: tabIconBounce .45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes tabIconBounce { 0% { transform: scale(.8); } 60% { transform: scale(1.12); } 100% { transform: scale(1.08); } }
+/* Statistika raqamlari yangilanganda yumshoq paydo bo'ladi */
+.count-up { display: inline-block; animation: countPop .5s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes countPop { from { opacity: .2; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* ===== ANIMATSIYA VA TEZLIK YAXSHILANISHLARI ===== */
 /* Mahsulot kartalari: kirish animatsiyasi CSS orqali (JS faqat kechikishni beradi) */
@@ -5584,16 +5617,15 @@ html.tenant .pay-guide-btn { display: none; }
       </div>
       <div class="admin-lock-icon"><img class="i3 i3-lock" src="icons/lock.webp" alt=""></div>
       <div class="admin-lock-title">Admin Panel</div>
-      <div class="admin-lock-sub">Kirish uchun parolni kiriting</div>
-      <input class="admin-lock-input" type="password" id="adminPassInput" placeholder="••••••" maxlength="20" onkeydown="if(event.key==='Enter')checkAdminPass()">
+      <div class="admin-lock-sub">Kirish Telegram hisobingiz orqali tekshiriladi — parol kerak emas</div>
       <div class="admin-lock-err" id="adminLockErr"></div>
-      <button class="admin-lock-btn" onclick="checkAdminPass()">Kirish</button>
+      <button class="admin-lock-btn" id="adminLockBtn" onclick="checkAdminPass()">Kirish</button>
     </div>
     <div class="screen-header">
       <div class="screen-title">Admin Panel</div>
       <span style="font-size:10px;color:var(--green);background:rgba(34,216,126,0.1);padding:4px 10px;border-radius:20px;border:1px solid rgba(34,216,126,0.2)">● Admin</span>
     </div>
-    <div class="admin-tabs" style="position:sticky;top:56px;z-index:50;background:transparent;padding:12px 20px 0;">
+    <div class="admin-tabs" style="padding:12px 20px 0;">
       <button class="admin-tab active" onclick="switchAdminTab(this,'adminOrders')">
         <div class="tab-icon" data-ic="orders"><i class="ti ti-receipt" style="font-size:18px"></i></div>Buyurtmalar
       </button>
@@ -5601,7 +5633,7 @@ html.tenant .pay-guide-btn { display: none; }
         <div class="tab-icon" data-ic="box"><i class="ti ti-package" style="font-size:18px"></i></div>Mahsulotlar
       </button>
       <button class="admin-tab" onclick="switchAdminTab(this,'adminUsers')">
-        <div class="tab-icon" data-ic="users"><i class="ti ti-users" style="font-size:18px"></i></div>Foydalanu...
+        <div class="tab-icon" data-ic="users"><i class="ti ti-users" style="font-size:18px"></i></div>Mijozlar
       </button>
       <button class="admin-tab" onclick="switchAdminTab(this,'adminStats')">
         <div class="tab-icon" data-ic="stats"><i class="ti ti-chart-bar" style="font-size:18px"></i></div>Statistika
@@ -5932,13 +5964,68 @@ html.tenant .pay-guide-btn { display: none; }
         <div id="ppShops"><div class="st-empty">Yuklanmoqda...</div></div>
       </div>
 
-      <div id="adminSettings" style="display:none">
-        <div class="settings-section card-cyan" data-tenant-only style="margin-bottom:14px">
+      <div id="adminSettings" class="sett-stack" style="display:none">
+        <div class="sett-nav" id="settNav">
+          <button onclick="settJump('ssCard')">💳 To'lov</button>
+          <button data-feat="btsTracking" onclick="settJump('ssBts')">🚚 BTS</button>
+          <button onclick="settJump('ssChannel')">📢 Kanal</button>
+          <button data-feat="main" onclick="settJump('ssAdmins')">👑 Adminlar</button>
+          <button onclick="settJump('ssCats')">🗂 Kategoriyalar</button>
+          <button onclick="settJump('ssTheme')">🎨 Dizayn</button>
+        </div>
+        <div class="settings-section card-cyan" data-tenant-only>
           <div class="settings-section-title">📦 TARIF VA KO'RINISH</div>
           <div class="as-hint" style="margin-top:0" id="tnPlanInfo"></div>
           <label class="ap-toggle"><input type="checkbox" id="settIntro" checked onchange="saveIntroSetting(this.checked)"><span class="ap-sw"></span><span><b>Kirish introsi</b><small>Do'kon ochilganda nomingiz bilan qisqa animatsiya</small></span></label>
         </div>
-        <div class="settings-section card-cyan" style="margin-bottom:14px">
+        <div id="ssCard" class="settings-section card-cyan" style="margin-bottom:0">
+          <div class="settings-section-title">💳 KARTA MA'LUMOTLARI</div>
+          <div class="form-group"><label class="form-label">Karta raqami</label><input class="form-input" id="settCardNumber" placeholder="0000 0000 0000 0000" maxlength="19"></div>
+          <div class="form-group"><label class="form-label">Karta egasi</label><input class="form-input" id="settCardOwner" placeholder="Ism Familiya"></div>
+          <div class="form-group" style="margin-bottom:0"><label class="form-label">Click havolasi (ixtiyoriy)</label><input class="form-input" id="settClickUrl" placeholder="https://my.click.uz/..." maxlength="500" inputmode="url" autocapitalize="off" autocomplete="off">
+            <div class="as-hint">Kiritilsa, to'lov sahifasida "Click orqali to'lash" tugmasi chiqadi: bosilganda summa nusxalanib, shu havola ochiladi. Bo'sh qoldirsangiz tugma ko'rinmaydi.</div></div>
+          <button class="settings-save-btn btn-cyan" onclick="saveCardSettings()"><i class="ti ti-device-floppy"></i> Ma'lumotlarni saqlash</button>
+        </div>
+        <div id="ssAuto" class="settings-section card-green pay-auto" data-feat="autoPayment" style="margin-top:14px;margin-bottom:0">
+          <div class="settings-section-title">💳 KARTA XABARLARINI ULASH</div>
+          <div class="pay-intro">Kartangiz ulangan Telegram akkauntni ulang. Mijoz to'lov qilganda <b>@HUMOcardbot</b> yoki <b>@CardXabarBot</b> "kartaga pul tushdi" xabarini yuboradi — summa buyurtma summasiga mos kelsa, buyurtma <b>o'zi tasdiqlanadi</b>.</div>
+          <div id="pwBox"><div class="st-empty">Yuklanmoqda...</div></div>
+          <div class="pay-note">🔒 Tizim bu akkauntda faqat @HUMOcardbot va @CardXabarBot xabarlarini o'qiydi — boshqa chatlaringiz o'qilmaydi. Ulanish serverda shifrlangan holda saqlanadi; Telegram → Sozlamalar → Qurilmalar bo'limida "Shop Payments" sifatida ko'rinadi va istalgan payt uzish mumkin. Xaridorlar botga summa yozib o'zini tasdiqlay olmaydi.</div>
+          <div class="fs-label" style="margin-top:14px">Oxirgi tekshirilgan xabarlar</div>
+          <div id="payLog" class="pay-log"><div class="st-empty">Hali xabar kelmadi</div></div>
+        </div>
+        <div id="ssBts" class="settings-section card-cyan" data-feat="btsTracking" style="margin-top:14px;margin-bottom:0">
+          <div class="settings-section-title">🚚 BTS POCHTA — AVTOMATIK KUZATUV</div>
+          <div class="as-hint" style="margin-top:0">BTS biznes kabinetingiz login va parolini kiriting — jo'natilgan buyurtmalar qayerdaligi har 10 daqiqada BTS'dan olinib, xaridorga ko'rsatiladi. Kiritmasangiz, holatni buyurtma oynasida <b>qo'lda</b> yangilab turasiz.</div>
+          <div id="btsSetStatus" class="as-hint"></div>
+          <div class="form-group"><label class="form-label">BTS login</label><input class="form-input" id="btsSetUser" autocomplete="off" autocapitalize="off" placeholder="login"></div>
+          <div class="form-group"><label class="form-label">BTS parol</label><input class="form-input" id="btsSetPass" type="password" autocomplete="new-password" placeholder="••••••"></div>
+          <div class="form-group" style="margin-bottom:0"><label class="form-label">INN (ixtiyoriy)</label><input class="form-input" id="btsSetInn" inputmode="numeric" maxlength="14" placeholder="123456789"></div>
+          <button class="settings-save-btn btn-cyan" id="btsSetBtn" onclick="saveBtsSettings()"><i class="ti ti-plug-connected"></i> Tekshirish va saqlash</button>
+          <button class="ot-btn" id="btsClearBtn" style="width:100%;margin-top:8px;display:none" onclick="clearBtsSettings()">O'chirish</button>
+        </div>
+        <div id="ssChannel" class="settings-section card-purple" style="margin-top:14px;margin-bottom:0">
+          <div class="settings-section-title">📢 TELEGRAM KANAL</div>
+          <div class="form-group" style="margin-bottom:0"><label class="form-label">Kanal username (ixtiyoriy)</label><input class="form-input" id="settChannel" placeholder="@techstore_uz" maxlength="70"></div>
+          <div class="as-hint">Bot /start xabarida "Kanalimizga obuna bo'ling" tugmasi chiqadi. Bo'sh qoldirsangiz tugma ko'rinmaydi.</div>
+          <label class="ap-toggle" data-feat="autopost"><input type="checkbox" id="settAutoPost" checked><span class="ap-sw"></span><span><b>Yangi mahsulotlar kanalga avtomatik chiqsin</b><small>Mahsulot qo'shilgach ~1 daqiqada rasm, narx va "Sotib olish" tugmasi bilan e'lon joylanadi. Matnni AI mahsulot ma'lumotlaridan yozadi. Bot kanalda admin bo'lishi kerak.</small></span></label>
+          <button class="settings-save-btn btn-purple" onclick="saveChannelSettings()"><i class="ti ti-device-floppy"></i> Saqlash</button>
+        </div>
+        <div id="ssAdmins" class="settings-section card-purple" data-feat="main">
+          <div class="settings-section-title">👑 ADMINLAR</div>
+          <div class="as-hint" style="margin-top:0">Admin panelga kira oladigan Telegram ID'lar — vergul bilan. Yangi admin o'z ID'sini @userinfobot dan bilib oladi. O'zingizni ro'yxatdan olib tashlay olmaysiz (panelga kira olmay qolmaslik uchun).</div>
+          <div class="as-hint" id="myAdminId"></div>
+          <div class="form-group" style="margin-bottom:0"><label class="form-label">Admin ID'lari</label><input class="form-input" id="settAdminTelegramIds" inputmode="numeric" autocomplete="off" placeholder="123456789, 987654321"></div>
+          <button class="settings-save-btn btn-purple" id="adminIdsSaveBtn" onclick="saveAdminIds()"><i class="ti ti-device-floppy"></i> Adminlarni saqlash</button>
+        </div>
+        <div id="ssCats" class="settings-section card-cyan">
+          <div class="settings-section-title">🗂 KATEGORIYALAR</div>
+          <div class="as-hint" style="margin-top:0">Do'koningizdagi kategoriyalar — har qatorga bittasi (30 tagacha). Bo'sh qoldirsangiz standart ro'yxat (Telefonlar, Kompyuterlar, ...) ishlaydi. Mahsuloti bor kategoriyani o'chirishdan oldin mahsulotlarni boshqasiga o'tkazing.</div>
+          <textarea class="form-input" id="settCategories" rows="5" style="height:auto;min-height:110px;resize:vertical" placeholder="Masalan:&#10;Ko'ylaklar&#10;Shimlar&#10;Poyabzallar"></textarea>
+          <button class="settings-save-btn btn-cyan" id="catSaveBtn" onclick="saveCategorySettings(false)"><i class="ti ti-device-floppy"></i> Kategoriyalarni saqlash</button>
+          <button class="settings-save-btn" style="background:rgb(var(--fg-rgb) / 0.06);margin-top:8px" onclick="saveCategorySettings(true)"><i class="ti ti-refresh"></i> Standart ro'yxatga qaytarish</button>
+        </div>
+        <div id="ssTheme" class="settings-section card-cyan">
           <div class="settings-section-title">🎨 DIZAYN</div>
           <div class="as-hint" style="margin-top:0">Do'koningiz ko'rinishini tanlang: ranglar, ikonkalar, shriftlar va ba'zi matnlar o'zgaradi. Mahsulotlar va buyurtmalarga ta'sir qilmaydi, istalgan payt almashtirish mumkin. Admin panel o'zgarmaydi.</div>
           <div class="th-grid" id="themeGrid"></div>
@@ -5949,47 +6036,7 @@ html.tenant .pay-guide-btn { display: none; }
           </div>
           <button class="settings-save-btn btn-cyan" id="themeSaveBtn" onclick="saveTheme()"><i class="ti ti-device-floppy"></i> Dizaynni saqlash</button>
         </div>
-        <div class="settings-section card-cyan" style="margin-bottom:14px">
-          <div class="settings-section-title">🗂 KATEGORIYALAR</div>
-          <div class="as-hint" style="margin-top:0">Do'koningizdagi kategoriyalar — har qatorga bittasi (30 tagacha). Bo'sh qoldirsangiz standart ro'yxat (Telefonlar, Kompyuterlar, ...) ishlaydi. Mahsuloti bor kategoriyani o'chirishdan oldin mahsulotlarni boshqasiga o'tkazing.</div>
-          <textarea class="form-input" id="settCategories" rows="5" style="height:auto;min-height:110px;resize:vertical" placeholder="Masalan:&#10;Ko'ylaklar&#10;Shimlar&#10;Poyabzallar"></textarea>
-          <button class="settings-save-btn btn-cyan" id="catSaveBtn" onclick="saveCategorySettings(false)"><i class="ti ti-device-floppy"></i> Kategoriyalarni saqlash</button>
-          <button class="settings-save-btn" style="background:rgb(var(--fg-rgb) / 0.06);margin-top:8px" onclick="saveCategorySettings(true)"><i class="ti ti-refresh"></i> Standart ro'yxatga qaytarish</button>
-        </div>
-        <div class="settings-section card-cyan" style="margin-bottom:0">
-          <div class="settings-section-title">💳 KARTA MA'LUMOTLARI</div>
-          <div class="form-group"><label class="form-label">Karta raqami</label><input class="form-input" id="settCardNumber" placeholder="0000 0000 0000 0000" maxlength="19"></div>
-          <div class="form-group"><label class="form-label">Karta egasi</label><input class="form-input" id="settCardOwner" placeholder="Ism Familiya"></div>
-          <div class="form-group" style="margin-bottom:0"><label class="form-label">Click havolasi (ixtiyoriy)</label><input class="form-input" id="settClickUrl" placeholder="https://my.click.uz/..." maxlength="500" inputmode="url" autocapitalize="off" autocomplete="off">
-            <div class="as-hint">Kiritilsa, to'lov sahifasida "Click orqali to'lash" tugmasi chiqadi: bosilganda summa nusxalanib, shu havola ochiladi. Bo'sh qoldirsangiz tugma ko'rinmaydi.</div></div>
-          <button class="settings-save-btn btn-cyan" onclick="saveCardSettings()"><i class="ti ti-device-floppy"></i> Ma'lumotlarni saqlash</button>
-        </div>
-        <div class="settings-section card-green pay-auto" data-feat="autoPayment" style="margin-top:14px;margin-bottom:0">
-          <div class="settings-section-title">💳 KARTA XABARLARINI ULASH</div>
-          <div class="pay-intro">Kartangiz ulangan Telegram akkauntni ulang. Mijoz to'lov qilganda <b>@HUMOcardbot</b> yoki <b>@CardXabarBot</b> "kartaga pul tushdi" xabarini yuboradi — summa buyurtma summasiga mos kelsa, buyurtma <b>o'zi tasdiqlanadi</b>.</div>
-          <div id="pwBox"><div class="st-empty">Yuklanmoqda...</div></div>
-          <div class="pay-note">🔒 Tizim bu akkauntda faqat @HUMOcardbot va @CardXabarBot xabarlarini o'qiydi — boshqa chatlaringiz o'qilmaydi. Ulanish serverda shifrlangan holda saqlanadi; Telegram → Sozlamalar → Qurilmalar bo'limida "Shop Payments" sifatida ko'rinadi va istalgan payt uzish mumkin. Xaridorlar botga summa yozib o'zini tasdiqlay olmaydi.</div>
-          <div class="fs-label" style="margin-top:14px">Oxirgi tekshirilgan xabarlar</div>
-          <div id="payLog" class="pay-log"><div class="st-empty">Hali xabar kelmadi</div></div>
-        </div>
-        <div class="settings-section card-cyan" data-feat="btsTracking" style="margin-top:14px;margin-bottom:0">
-          <div class="settings-section-title">🚚 BTS POCHTA — AVTOMATIK KUZATUV</div>
-          <div class="as-hint" style="margin-top:0">BTS biznes kabinetingiz login va parolini kiriting — jo'natilgan buyurtmalar qayerdaligi har 10 daqiqada BTS'dan olinib, xaridorga ko'rsatiladi. Kiritmasangiz, holatni buyurtma oynasida <b>qo'lda</b> yangilab turasiz.</div>
-          <div id="btsSetStatus" class="as-hint"></div>
-          <div class="form-group"><label class="form-label">BTS login</label><input class="form-input" id="btsSetUser" autocomplete="off" autocapitalize="off" placeholder="login"></div>
-          <div class="form-group"><label class="form-label">BTS parol</label><input class="form-input" id="btsSetPass" type="password" autocomplete="new-password" placeholder="••••••"></div>
-          <div class="form-group" style="margin-bottom:0"><label class="form-label">INN (ixtiyoriy)</label><input class="form-input" id="btsSetInn" inputmode="numeric" maxlength="14" placeholder="123456789"></div>
-          <button class="settings-save-btn btn-cyan" id="btsSetBtn" onclick="saveBtsSettings()"><i class="ti ti-plug-connected"></i> Tekshirish va saqlash</button>
-          <button class="ot-btn" id="btsClearBtn" style="width:100%;margin-top:8px;display:none" onclick="clearBtsSettings()">O'chirish</button>
-        </div>
-        <div class="settings-section card-purple" style="margin-top:14px;margin-bottom:0">
-          <div class="settings-section-title">📢 TELEGRAM KANAL</div>
-          <div class="form-group" style="margin-bottom:0"><label class="form-label">Kanal username (ixtiyoriy)</label><input class="form-input" id="settChannel" placeholder="@techstore_uz" maxlength="70"></div>
-          <div class="as-hint">Bot /start xabarida "Kanalimizga obuna bo'ling" tugmasi chiqadi. Bo'sh qoldirsangiz tugma ko'rinmaydi.</div>
-          <label class="ap-toggle" data-feat="autopost"><input type="checkbox" id="settAutoPost" checked><span class="ap-sw"></span><span><b>Yangi mahsulotlar kanalga avtomatik chiqsin</b><small>Mahsulot qo'shilgach ~1 daqiqada rasm, narx va "Sotib olish" tugmasi bilan e'lon joylanadi. Matnni AI mahsulot ma'lumotlaridan yozadi. Bot kanalda admin bo'lishi kerak.</small></span></label>
-          <button class="settings-save-btn btn-purple" onclick="saveChannelSettings()"><i class="ti ti-device-floppy"></i> Saqlash</button>
-        </div>
-        <div class="settings-section card-purple" data-feat="main" style="margin-top:14px;margin-bottom:0">
+        <div id="ssStickers" class="settings-section card-purple" data-feat="main" style="margin-top:14px;margin-bottom:0">
           <div class="settings-section-title">🎨 DO'KON STIKERLARI</div>
           <div class="as-hint" style="margin-top:0">22 ta TechStore stikeri ("Assalomu alaykum", "Chekni yuboring", "To'lov qabul qilindi" va h.k.) Telegram to'plamiga aylantiriladi — mijozlar bilan yozishmada ishlatasiz. Bot ham o'zi yuboradi: /start — "Assalomu alaykum", to'lov tasdiqlansa — "To'lov qabul qilindi", jo'natilsa — "Buyurtmangiz yo'lda", yetib kelsa — "Yetkazib berildi".</div>
           <div id="stkStatus" class="as-hint"></div>
@@ -7305,7 +7352,6 @@ async function loadAdminSettingsFromServer() {
 
 
 // ===== SETTINGS =====
-let ADMIN_PASSWORD = 'admin2024';
 // Platformadagi do'konda karta faqat serverdan keladi (asosiy do'kon kartasi hech qachon ko'rinmasin)
 let CARD_NUMBER    = window.SHOP_INFO ? '' : '9860 3501 4074 7741';
 let CLICK_URL = '';   // Click orqali to'lash havolasi (admin sozlamasidan)
@@ -7418,6 +7464,26 @@ function savePasswordSettings() {
   showToast('Parol tizimi avtomatik Telegram auth-ga o\'tkazildi','✓','var(--green)');
 }
 
+function settJump(id) {
+  const el = document.getElementById(id); if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.classList.remove('sett-flash'); void el.offsetWidth; el.classList.add('sett-flash');
+}
+async function saveAdminIds() {
+  const inp = document.getElementById('settAdminTelegramIds'), btn = document.getElementById('adminIdsSaveBtn');
+  const ids = inp.value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+  if (!ids.length) { showToast("Kamida bitta admin ID kerak", '⚠️', 'var(--orange)'); return; }
+  if (ids.some(x => !/^\d{3,20}$/.test(x))) { showToast("ID faqat raqamlardan iborat bo'ladi", '⚠️', 'var(--orange)'); return; }
+  btn.classList.add('btn-loading');
+  try {
+    const res = await fetch('/api/admin/settings', { method: 'POST', headers: adminHeaders(true), body: JSON.stringify({ admin: { telegramIds: ids.join(',') } }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Saqlashda xatolik');
+    ADMIN_TELEGRAM_IDS = ids; inp.value = ids.join(', ');
+    showToast('Adminlar saqlandi', '✓', 'var(--green)');
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); }
+  finally { btn.classList.remove('btn-loading'); }
+}
 async function saveBotSettings() {
   const token   = document.getElementById('settBotToken').value.trim();
   const chatId  = document.getElementById('settAdminChatId').value.trim();
@@ -7598,7 +7664,8 @@ function loadSettingsUI() {
   if(document.getElementById('settBotToken')) document.getElementById('settBotToken').value = BOT_TOKEN;
   const savedChatId = localStorage.getItem('ts_admin_chat_id') || '';
   if(document.getElementById('settAdminChatId')) document.getElementById('settAdminChatId').value = savedChatId;
-  if(document.getElementById('settAdminTelegramIds')) document.getElementById('settAdminTelegramIds').value = ADMIN_TELEGRAM_IDS.join(', ');
+  if(document.getElementById('settAdminTelegramIds') && document.activeElement !== document.getElementById('settAdminTelegramIds')) document.getElementById('settAdminTelegramIds').value = ADMIN_TELEGRAM_IDS.join(', ');
+  { const me = window.Telegram?.WebApp?.initDataUnsafe?.user?.id, el = document.getElementById('myAdminId'); if (el) el.innerHTML = me ? `Sizning ID: <b>${escHtml(String(me))}</b>` : ''; }
 }
 
 // ===== /ADMIN BUYRUG'I ORQALI AUTO-UNLOCK =====
@@ -7678,6 +7745,28 @@ function updatePaymentCard() {
 
 // ===== DATA =====
 
+// Sahifa/bo'lim ochilganda qatorlar ketma-ket chiqadi; 0.9 s dan keyin klass olinadi —
+// keyingi qayta chizishlarda (soni o'zgarishi, qidiruv) animatsiya takrorlanmaydi
+// Statistika raqami 0 dan haqiqiy qiymatgacha sanaladi (bir xil qiymat qayta chizilsa — o'ynamaydi)
+function countUp(el, to) {
+  to = Math.round(Number(to) || 0);
+  if (el.dataset.val === String(to)) { el.textContent = numFmt(to); return; }
+  el.dataset.val = String(to);
+  const from = 0, dur = 700, t0 = performance.now();
+  cancelAnimationFrame(el._cuRaf);
+  const step = now => {
+    const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = numFmt(from + (to - from) * e);
+    if (k < 1) el._cuRaf = requestAnimationFrame(step);
+  };
+  el._cuRaf = requestAnimationFrame(step);
+}
+function markEntering(el) {
+  if (!el) return;
+  el.classList.add('entering');
+  clearTimeout(el._enterT);
+  el._enterT = setTimeout(() => el.classList.remove('entering'), 900);
+}
 function showTab(id) {
   if (id === 'admin') adminTabIcons();   // qaysi yo'l bilan ochilsa ham (profil, avtomatik kirish) 3D iconkalar
   if (typeof close3dView === 'function' && document.getElementById('v3d').classList.contains('open')) close3dView();
@@ -7687,7 +7776,7 @@ function showTab(id) {
   }
   tabs.forEach(t => {
     const el = document.getElementById(t);
-    if(el) el.classList.toggle('active', t===id);
+    if(el) { const was = el.classList.contains('active'); el.classList.toggle('active', t===id); if (t === id && !was) markEntering(el); }
   });
   document.querySelectorAll('.tab-btn').forEach((btn,i) => {
     const ids = ['home','cart','admin','profile'];
@@ -7729,18 +7818,17 @@ function adminTabIcons() {
     im.src = 'icons/' + box.dataset.ic + '.webp?v=2';
   });
 }
-function checkAdminPass() {
-  const val = document.getElementById('adminPassInput').value;
-  if(val === ADMIN_PASSWORD) {
-    adminUnlocked = true;
-    document.getElementById('adminLock').style.display = 'none';
-    document.getElementById('adminPassInput').value = '';
-    document.getElementById('adminLockErr').textContent = '';
-  } else {
-    document.getElementById('adminLockErr').textContent = '❌ Noto\'g\'ri parol';
-    document.getElementById('adminPassInput').value = '';
-    setTimeout(()=>document.getElementById('adminLockErr').textContent='', 2000);
-  }
+// Admin huquqi faqat serverda tekshiriladi (Telegram imzosi + ADMIN_IDS). Sahifada parol saqlanmaydi.
+async function checkAdminPass() {
+  const err = document.getElementById('adminLockErr'), btn = document.getElementById('adminLockBtn');
+  err.textContent = ''; btn && btn.classList.add('btn-loading');
+  try {
+    const r = await fetch('/api/admin/settings', { headers: { 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' } });
+    if (r.ok) { unlockAdminPanel(); return; }
+    const d = await r.json().catch(() => ({}));
+    err.textContent = '❌ ' + (r.status === 401 ? "Mini App'ni Telegram ichida oching" : (d.error || "Sizda admin huquqi yo'q"));
+  } catch (e) { err.textContent = "❌ Internet aloqasini tekshiring"; }
+  finally { btn && btn.classList.remove('btn-loading'); }
 }
 
 function showAdminTab() {
@@ -8550,6 +8638,8 @@ function catIconName(cat) {
 function catIconSrc(cat) { return window.themeIcon ? themeIcon(catIconName(cat)) : `icons/${catIconName(cat)}.webp`; }
 function prodIcon(p, cls = 'ph-ico') { return `<img class="${cls}" src="${catIconSrc(p && p.cat)}" alt="">`; }
 
+// Raqamlar hamma joyda bir xil: 15 000 000 (telefon tiliga qarab vergul/nuqta chiqib qolmasin)
+function numFmt(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0'); }
 function formatPrice(n) {
   const formatted = String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
   return formatted + ' so\'m';
@@ -8906,18 +8996,18 @@ function renderCart() {
       </div>
     </div>`;
   }).join('');
-  const sub = subtotal.toLocaleString('uz');
+  const sub = numFmt(subtotal);
   // Chegirmadan tejalgan summa (eski narx ma'lum bo'lsa)
   const saved = cart.reduce((t, c) => { const p = products.find(x => x.id === c.id); const old = p && !c.variant && p.discount > 0 ? (Number(p.regularPrice) > p.price ? Number(p.regularPrice) : Math.round(p.price / (1 - p.discount / 100))) : 0; return t + (old > c.price ? (old - c.price) * c.qty : 0); }, 0);
   el.innerHTML = `
     <div class="cart-items">${itemsHtml}</div>
     <div class="cart-summary">
-      <div class="summary-row"><span>Mahsulotlar (${cart.reduce((s,c)=>s+c.qty,0)})</span><span id="cartSubtotal">${(subtotal + saved).toLocaleString('uz')} so'm</span></div>
-      ${saved > 0 ? `<div class="summary-row"><span>Chegirma</span><span class="sum-save">−${saved.toLocaleString('uz')} so'm</span></div>` : ''}
+      <div class="summary-row"><span>Mahsulotlar (${cart.reduce((s,c)=>s+c.qty,0)})</span><span id="cartSubtotal">${numFmt(subtotal + saved)} so'm</span></div>
+      ${saved > 0 ? `<div class="summary-row"><span>Chegirma</span><span class="sum-save">−${numFmt(saved)} so'm</span></div>` : ''}
       <div class="summary-row"><span>Yetkazib berish <small class="sum-note">BTS</small></span><span style="color:var(--green)">Bepul</span></div>
       <hr class="summary-divider">
       <div class="summary-row summary-total"><span>Jami</span><span style="color:var(--accent)" id="cartTotal">${sub} so'm</span></div>
-      ${saved > 0 ? `<div class="sum-saved-pill">🎉 Siz ${saved.toLocaleString('uz')} so'm tejayapsiz</div>` : ''}
+      ${saved > 0 ? `<div class="sum-saved-pill">🎉 Siz ${numFmt(saved)} so'm tejayapsiz</div>` : ''}
     </div>
     <div class="cart-checkout-bar">
       <div class="ccb-total"><small>Jami</small><b>${sub} <small>so'm</small></b></div>
@@ -9030,10 +9120,10 @@ async function proceedToPayment() {
   }
   const po = window._pendingOrder;
   currentUniqueAmount = po.amount;
-  document.getElementById('paymentAmountDisplay').textContent = po.amount.toLocaleString('uz') + ' so\'m';
+  document.getElementById('paymentAmountDisplay').textContent = numFmt(po.amount) + ' so\'m';
   const uBox = document.getElementById('uniqueAmountBox');
   if(uBox) {
-    document.getElementById('uniqueAmountVal').textContent = po.amount.toLocaleString('uz') + ' so\'m';
+    document.getElementById('uniqueAmountVal').textContent = numFmt(po.amount) + ' so\'m';
   }
   const msg = document.getElementById('payCheckMsg'); if (msg) msg.style.display = 'none';
   showTab('payment');
@@ -9146,7 +9236,7 @@ function finishPaidOrder(d) {
     <div class="sorder-row"><span>Buyurtma raqami</span><span style="color:var(--accent);font-weight:700">${escText(po.orderNum)}</span></div>
     <div class="sorder-row"><span>Manzil</span><span style="font-size:11px">${escText(po.addr)}</span></div>
     ${rows}
-    <div class="sorder-row"><span>To'landi</span><span style="color:var(--green);font-weight:700">${po.amount.toLocaleString('uz')} so'm</span></div>`;
+    <div class="sorder-row"><span>To'landi</span><span style="color:var(--green);font-weight:700">${numFmt(po.amount)} so'm</span></div>`;
   document.querySelector('#success .success-title').textContent = "To'lov qabul qilindi!";
   document.querySelector('#success .success-sub').textContent = "Buyurtmangiz tasdiqlandi. Tez orada BTS orqali jo'natamiz — holatini Profil → Buyurtmalarim bo'limida kuzatasiz.";
   const st = document.querySelector('#success .success-wrap > div:nth-last-child(2) div:last-child');
@@ -9331,7 +9421,7 @@ function payWithClick() {
   if (!CLICK_URL) return;
   const amount = String(currentUniqueAmount || '');
   try { navigator.clipboard?.writeText(amount).catch(() => {}); } catch (e) {}
-  showToast(`Summa nusxalandi: ${Number(amount).toLocaleString('uz')} so'm`, '✓', 'var(--green)');
+  showToast(`Summa nusxalandi: ${numFmt(amount)} so'm`, '✓', 'var(--green)');
   tg?.HapticFeedback?.impactOccurred?.('light');
   const url = CLICK_URL.replace(/\{amount\}/gi, encodeURIComponent(amount));
   setTimeout(() => {
@@ -9680,7 +9770,7 @@ function showLocalOrdersHistory() {
           <span class="status-badge" style="background:rgba(34,216,126,0.1);color:${statusColor}">${o.status}</span>
         </div>
         <div class="hist-items">${itemsHtml}</div>
-        <div class="hist-total"><span>Jami</span><span>${o.total.toLocaleString('uz')} so'm</span></div>
+        <div class="hist-total"><span>Jami</span><span>${numFmt(o.total)} so'm</span></div>
       </div>`;
     }).join('');
   }
@@ -9755,16 +9845,15 @@ function switchAdminTab(btn, tabId) {
     const el = document.getElementById(id);
     if(!el) return;
     el.style.display = id===tabId?'block':'none';
-    if(id===tabId) { el.classList.remove('tab-anim'); void el.offsetWidth; el.classList.add('tab-anim'); }
+    if(id===tabId) { el.classList.remove('tab-anim'); void el.offsetWidth; el.classList.add('tab-anim'); markEntering(el); }
   });
-  btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   const wrap = document.querySelector('#admin .admin-wrap');
   if (wrap) wrap.scrollTop = 0;
   if(tabId==='adminOrders') loadAdminOrders();
   if(tabId==='adminProducts') { renderAdminProducts(); loadModels3d(); loadBanners(); }
   if(tabId==='adminShops') loadPlatformAdmin();
   if(tabId==='adminUsers') renderUsersList();
-  if(tabId==='adminSettings') { loadSettingsUI(); renderTenantPlanInfo(); }
+  if(tabId==='adminSettings') { loadSettingsUI(); renderTenantPlanInfo(); loadAdminSettingsFromServer(); }
   if(tabId==='adminStats') loadAdminStats();
   if(tabId==='adminAssistant') { loadAssistantStatus(); loadPaymentChannel(); } else stopAssistantPolling();
 }
@@ -10016,8 +10105,37 @@ function openAddModal() {
   selectCatOption('prodCatSelect', 'Telefonlar');
   const aft = document.getElementById('aiFillText'); if (aft) aft.value = ''; updateAiPhotoN(); clearGlb('add');
   openModal('addModal');
+  if (restoreProdDraft()) showToast("Oldingi qoralama tiklandi — rasmlarni qayta qo'shing", '📝', 'var(--accent)');
 }
-function closeAddModal(){closeModal('addModal')}
+// ===== YANGI MAHSULOT QORALAMASI =====
+// Oyna tasodifan yopilsa yoki ilova qayta ochilsa ham kiritilgan matnlar yo'qolmaydi (rasmlar hajmi katta — saqlanmaydi)
+const PROD_DRAFT_KEY = 'ts_prod_draft';
+const PROD_DRAFT_FIELDS = ['prodName','prodBrand','prodPrice','prodQty','prodDiscount','prodDesc','prodDiscUntil','prodVariants'];
+function saveProdDraft() {
+  if (editingProdId) return;
+  const d = {}; let any = false;
+  for (const id of PROD_DRAFT_FIELDS) { const v = document.getElementById(id)?.value || ''; if (v) { d[id] = v; any = true; } }
+  const cat = document.getElementById('prodCat')?.value; if (cat) d.cat = cat;
+  try { any ? localStorage.setItem(PROD_DRAFT_KEY, JSON.stringify({ ...d, at: Date.now() })) : localStorage.removeItem(PROD_DRAFT_KEY); } catch (_) {}
+}
+function clearProdDraft() { try { localStorage.removeItem(PROD_DRAFT_KEY); } catch (_) {} }
+function restoreProdDraft() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(PROD_DRAFT_KEY) || 'null'); } catch (_) {}
+  if (!d || !(Date.now() - d.at < 7 * 86400e3)) return false;
+  if (d.cat) selectCatOption('prodCatSelect', d.cat);
+  for (const id of PROD_DRAFT_FIELDS) if (d[id]) document.getElementById(id).value = d[id];
+  return true;
+}
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#addModal') && !editingProdId) { clearTimeout(saveProdDraft._t); saveProdDraft._t = setTimeout(saveProdDraft, 400); } });
+async function closeAddModal(){
+  const filled = !editingProdId && PROD_DRAFT_FIELDS.some(id => document.getElementById(id)?.value);
+  if (filled) {
+    saveProdDraft();
+    if (!(await confirmAsync("Kiritilgan ma'lumotlar qoralama sifatida saqlansinmi? Keyingi safar shu yerdan davom ettirasiz."))) clearProdDraft();
+  }
+  closeModal('addModal');
+}
 
 async function saveProduct() {
   const name = document.getElementById('prodName').value.trim() || 'Yangi mahsulot';
@@ -10058,7 +10176,8 @@ async function saveProduct() {
       products.unshift(saved || newProd);
       if (saved && saved.id) await uploadGlb(saved.id, 'add');
       newProdImages = [];
-      closeAddModal();
+      clearProdDraft();
+      closeModal('addModal');
       filterProducts();
       renderAdminProducts();
       buildSlides();
@@ -10320,7 +10439,7 @@ function openChek(name, prod, price, time, status, userId, chekImg, userUsername
     <div class="chek-row"><span>Mahsulot</span><span>${escHtml(decodeEntities(prod))}</span></div>
     ${extra?.phone ? `<div class="chek-row"><span>Telefon</span><span><a href="tel:${escHtml(decodeEntities(extra.phone).replace(/[^+\d]/g, ''))}" style="color:var(--accent)">${escHtml(decodeEntities(extra.phone))}</a></span></div>` : ''}
     ${extra?.addr ? `<div class="chek-row"><span>Manzil</span><span>${escHtml(decodeEntities(extra.addr))}</span></div>` : ''}
-    <div class="chek-row"><span>Summa</span><span style="color:var(--accent);font-weight:700">${typeof price==='number'?price.toLocaleString('uz'):price} so'm</span></div>
+    <div class="chek-row"><span>Summa</span><span style="color:var(--accent);font-weight:700">${typeof price==='number'?numFmt(price):price} so'm</span></div>
     <div class="chek-row"><span>Vaqt</span><span>${time}</span></div>
     <div class="chek-row"><span>Holat</span><span>${statusHtml}</span></div>
     ${adminOrderTimeline(extra?.order)}`;
@@ -10921,9 +11040,9 @@ async function loadAdminStats() {
     const startOfToday = new Date().setHours(0,0,0,0);
     const ordersToday = orderList.filter(o => o.createdAt && o.createdAt >= startOfToday).length;
 
-    if (totalOrdersEl) totalOrdersEl.textContent = totalOrders;
-    if (totalRevenueEl) totalRevenueEl.innerHTML = formatPriceHTML(totalRevenue);
-    if (totalUsersEl) totalUsersEl.textContent = totalUsers;
+    if (totalOrdersEl) countUp(totalOrdersEl, totalOrders);
+    if (totalRevenueEl) { totalRevenueEl.innerHTML = formatPriceHTML(totalRevenue); totalRevenueEl.classList.remove('count-up'); void totalRevenueEl.offsetWidth; totalRevenueEl.classList.add('count-up'); }
+    if (totalUsersEl) countUp(totalUsersEl, totalUsers);
     if (conversionEl) conversionEl.textContent = confirmationRate + '%';
     
     const todayEl = document.getElementById('statOrdersToday');
