@@ -193,3 +193,40 @@ test('xaridorga namunaviy mahsulot ko\'rsatilmaydi', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(!html.includes('DEFAULT_PRODUCTS'), 'index.html da namunaviy mahsulotlar zaxirasi qolgan');
 });
+
+test('sozlamalar: bo\'sh/yashirilgan bot tokeni va bo\'sh adminlar mavjud ma\'lumotni o\'chirmaydi', async () => {
+  const h = { 'content-type': 'application/json', 'x-telegram-init-data': sign(ADMIN_ID) };
+  const save = body => fetch(`${BASE}/api/admin/settings`, { method: 'POST', headers: h, body: JSON.stringify(body) });
+  const got = await (await fetch(`${BASE}/api/admin/settings`, { headers: h })).json();
+  assert.ok(!got.bot.token.includes('TEST_TOKEN'), 'bot tokeni ochiq qaytdi');
+  assert.equal((await save({ bot: { token: '' }, admin: { telegramIds: String(ADMIN_ID) } })).status, 200);
+  assert.equal((await save({ bot: { token: got.bot.token } })).status, 200);
+  assert.equal((await save({ bot: { token: 'buzuq' } })).status, 400);
+  assert.equal((await save({ admin: { telegramIds: '' } })).status, 400);
+  assert.equal((await save({ admin: { telegramIds: `${ADMIN_ID}, abc` } })).status, 400);
+  assert.equal((await save({ card: { number: '', owner: '' } })).status, 400);
+  // Imzo hali ham ishlaydi — token o'chmagan
+  assert.equal((await fetch(`${BASE}/api/admin/settings`, { headers: h })).status, 200);
+  // Host sarlavhasini "localhost" qilib admin bo'lib bo'lmaydi
+  assert.equal((await fetch(`${BASE}/api/admin/orders`, { headers: { host: 'localhost' } })).status, 401);
+});
+
+test('o\'chirilgan mahsulot savatga tushadi va rasmlari bilan tiklanadi', async () => {
+  const h = { 'x-telegram-init-data': sign(ADMIN_ID) };
+  assert.equal((await fetch(`${BASE}/api/admin/products/1002`, { method: 'DELETE', headers: h })).status, 200);
+  let list = await (await fetch(`${BASE}/api/products`)).json();
+  assert.ok(!list.some(p => p.id === 1002));
+  const trash = await (await fetch(`${BASE}/api/admin/products-trash`, { headers: h })).json();
+  const item = trash.items.find(i => i.id === 1002);
+  assert.ok(item, 'savatda yo\'q');
+  assert.ok(item.thumb && item.thumb.startsWith('data:image/'), 'kichik rasm yo\'q');
+  let db = await (await fetch(`http://127.0.0.1:${FB_PORT}/__dump`)).json();
+  const ref = String(db.products_trash[item.key].product.image).replace('fbimg:', '');
+  assert.ok(db.productImages[ref], 'savatdagi mahsulot rasmi bazadan o\'chib ketgan');
+  const r = await fetch(`${BASE}/api/admin/products-trash/${item.key}/restore`, { method: 'POST', headers: h });
+  assert.equal(r.status, 200);
+  list = await (await fetch(`${BASE}/api/products`)).json();
+  assert.ok(list.some(p => p.id === 1002 && p.image), 'tiklanmadi');
+  db = await (await fetch(`http://127.0.0.1:${FB_PORT}/__dump`)).json();
+  assert.ok(!db.products_trash || !db.products_trash[item.key]);
+});

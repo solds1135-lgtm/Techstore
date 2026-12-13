@@ -46,7 +46,10 @@ function switchToLocalStorage(reason) {
 
 // Railway'da (production) "localhost" imtiyozlari hech qachon ishlamasin — Host sarlavhasi soxtalashtirilishi mumkin
 const IS_PROD = !!(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID || process.env.NODE_ENV === 'production');
-const isLocalReq = (req) => !IS_PROD && (req.hostname === 'localhost' || req.hostname === '127.0.0.1');
+// Host sarlavhasini mijoz o'zi yozadi — shuning uchun ulanishning o'zi ham shu kompyuterdan (loopback) bo'lishi shart
+const isLoopback = (a) => { a = String(a || ''); return a === '::1' || a === '127.0.0.1' || a === '::ffff:127.0.0.1'; };
+const isLocalReq = (req) => !IS_PROD && (req.hostname === 'localhost' || req.hostname === '127.0.0.1')
+  && isLoopback(req.socket && req.socket.remoteAddress) && !req.headers['x-forwarded-for'];
 
 // ===== SERVER CRASH BO'LMASIN =====
 // Kutilmagan xatodan keyin jarayon noaniq holatda qolmasin: logga yozib chiqamiz — Railway (yoki platforma)
@@ -693,7 +696,8 @@ function mutateProducts(fn) {
     productsCache = list;
     productsCacheAt = Date.now();
     // Endi hech qaysi mahsulot ishlatmaydigan rasmlar bazadan o'chiriladi
-    const now = refsOf(stored), gone = [...persistedRefs].filter(h => !now.has(h));
+    const now = refsOf(stored), inTrash = trashRefs(await getTrash().catch(() => ({})));
+    const gone = [...persistedRefs].filter(h => !now.has(h) && !inTrash.has(h));
     persistedRefs = now;
     for (const h of gone) {
       imgPersisted.delete(h); imgStore.delete(h);
@@ -1412,7 +1416,7 @@ setInterval(() => {
 function apiRateLimiter(req, res, next) {
   // req.ip — "trust proxy" orqali Railway qo'ygan haqiqiy IP (X-Forwarded-For'ning birinchi qiymatini mijoz soxtalashtira oladi)
   const ip = String(req.ip || req.socket.remoteAddress || '');
-  const isLocal = !IS_PROD && (isLocalReq(req) || ip === '::1' || ip === '127.0.0.1' || ip.endsWith('127.0.0.1'));
+  const isLocal = isLocalReq(req);
 
   if (isLocal) {
     return next();
@@ -3330,39 +3334,54 @@ app.post('/api/admin/orders/:orderId/refunded', apiRateLimiter, verifyAdmin, asy
 });
 
 // Admin sozlamalarini olish
+const maskToken = t => (t ? `${String(t).split(':')[0]}:••••••••${String(t).slice(-4)}` : '');
+const BOT_TOKEN_RE = /^\d{5,16}:[A-Za-z0-9_-]{30,64}$/;
 app.get('/api/admin/settings', apiRateLimiter, verifyAdmin, (req, res) => {
   res.json({
     card: { number: CARD_NUMBER, owner: CARD_OWNER },
-    bot: { token: BOT_TOKEN },
+    // Bot tokeni to'liq qaytarilmaydi (sahifadan o'g'irlab bo'lmasin) — faqat oxirgi 4 belgisi
+    bot: { token: maskToken(BOT_TOKEN), masked: true },
     admin: { telegramIds: ADMIN_IDS.join(',') }
   });
 });
 
 // Admin sozlamalarini yangilash
 app.post('/api/admin/settings', apiRateLimiter, verifyAdmin, async (req, res) => {
-  const { card, bot, admin, shop, payment } = req.body;
+  const { card, bot, admin, shop, payment } = req.body || {};
   
   try {
     const updates = {};
+    // Avval hammasi tekshiriladi, keyin saqlanadi: xato bo'lsa hech narsa yarim-yorti o'zgarmaydi,
+    // bo'sh maydon yuborilsa mavjud ma'lumot (karta, bot tokeni, adminlar) o'chib ketmaydi
+    let nextCard = null, nextToken = null, nextAdmins = null;
     if (card) {
-      CARD_NUMBER = card.number;
-      CARD_OWNER = card.owner;
-      updates['settings/card'] = { number: CARD_NUMBER, owner: CARD_OWNER };
+      const number = String(card.number || '').replace(/\s+/g, ' ').trim();
+      const owner = String(card.owner || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      const digits = number.replace(/\D/g, '');
+      if (!number || !owner) return res.status(400).json({ error: "Karta raqami va egasining ismini kiriting" });
+      if (digits.length < 16 || digits.length > 19 || /[^\d ]/.test(number)) return res.status(400).json({ error: "Karta raqami noto'g'ri (16 ta raqam bo'lishi kerak)" });
+      nextCard = { number, owner };
     }
     // Platformadagi do'konda bot tokeni platforma orqali boshqariladi
-    if (bot && IS_TENANT) return res.status(400).json({ error: "Bot tokenini bu yerdan o'zgartirib bo'lmaydi" });
-    if (bot) {
-      BOT_TOKEN = bot.token;
-      updates['settings/bot'] = { token: BOT_TOKEN };
+    if (bot && IS_TENANT && bot.token && !String(bot.token).includes('•')) return res.status(400).json({ error: "Bot tokenini bu yerdan o'zgartirib bo'lmaydi" });
+    if (bot && !IS_TENANT) {
+      const t = String(bot.token || '').trim();
+      // Bo'sh yoki yashirilgan (••••) token — o'zgartirilmagan degani
+      if (t && !t.includes('•') && t !== BOT_TOKEN) {
+        if (!BOT_TOKEN_RE.test(t)) return res.status(400).json({ error: "Bot tokeni noto'g'ri. @BotFather bergan tokenni to'liq nusxalang" });
+        nextToken = t;
+      }
     }
     if (admin) {
-      const ids = String(admin.telegramIds || '').split(',').map(id => id.trim()).filter(Boolean);
+      const ids = [...new Set(String(admin.telegramIds || '').split(',').map(id => id.trim()).filter(Boolean))];
+      if (!ids.length) return res.status(400).json({ error: "Kamida bitta admin Telegram ID'si bo'lishi kerak" });
+      const bad = ids.find(id => !/^\d{3,20}$/.test(id));
+      if (bad) return res.status(400).json({ error: `Telegram ID faqat raqamlardan iborat bo'ladi: "${bad.slice(0, 30)}"` });
       // O'zini adminlikdan chiqarib qo'yib, panelga kira olmay qolmasin
       if (req.adminUser?.id && !String(req.adminUser.id).startsWith('mock') && !ids.includes(String(req.adminUser.id))) {
         return res.status(400).json({ error: "O'zingizning Telegram ID'ingizni admin ro'yxatidan olib tashlab bo'lmaydi" });
       }
-      ADMIN_IDS = ids;
-      updates['settings/admin'] = { telegramIds: admin.telegramIds };
+      nextAdmins = ids;
     }
     if (shop && typeof shop.channel === 'string') {
       // https://t.me/kanal, @kanal yoki kanal — hammasi "kanal" ko'rinishiga keltiriladi
@@ -3398,9 +3417,22 @@ app.post('/api/admin/settings', apiRateLimiter, verifyAdmin, async (req, res) =>
       updates['settings/payment/clickUrl'] = cu;
     }
 
-    await firebasePatch('', updates);
+    if (nextCard) {
+      CARD_NUMBER = nextCard.number;
+      CARD_OWNER = nextCard.owner;
+      updates['settings/card'] = nextCard;
+    }
+    if (nextToken) {
+      BOT_TOKEN = nextToken;
+      updates['settings/bot'] = { token: BOT_TOKEN };
+    }
+    if (nextAdmins) {
+      ADMIN_IDS = nextAdmins;
+      updates['settings/admin'] = { telegramIds: nextAdmins.join(',') };
+    }
+    if (Object.keys(updates).length) await firebasePatch('', updates);
     
-    if (bot && bot.token) {
+    if (nextToken) {
       initializeTelegramBot();
     }
     
@@ -3551,8 +3583,71 @@ async function updateProduct(id, data) {
   return result;
 }
 
-async function deleteProduct(id) {
-  return mutateProducts(list => ({ list: list.filter(p => String(p.id) !== String(id)), result: { success: true } }));
+// ===== O'CHIRILGAN MAHSULOTLAR SAVATI =====
+// Mahsulot o'chirilganda butunlay yo'qolmaydi: 30 kun "products_trash" da turadi va admin panelidan tiklanadi.
+// Rasmlari ham shu muddat bazada qoladi (savatdagi mahsulot ishlatayotgan rasm o'chirilmaydi).
+const TRASH_DAYS = 30;
+const trashKey = id => String(id).replace(/[.#$\[\]\/?%\\\x00-\x1f]/g, '_').slice(0, 120) || '_';
+let trashCache = null;
+async function getTrash() {
+  if (trashCache) return trashCache;
+  const d = await firebaseGet('products_trash');
+  trashCache = d && typeof d === 'object' ? d : {};
+  return trashCache;
+}
+// Xotiradagi (to'liq rasmli) mahsulotni bazadagi havola ko'rinishiga keltirish — rasmlar allaqachon saqlangan
+function refifyProduct(p) {
+  const toRef = s => {
+    if (typeof s !== 'string' || !s.startsWith('data:image/')) return s;
+    const h = imgHash(s);
+    return imgPersisted.has(h) ? IMG_REF + h : s;
+  };
+  return { ...p, image: toRef(p.image), ...(Array.isArray(p.images) ? { images: p.images.map(toRef) } : {}) };
+}
+const trashRefs = trash => refsOf(Object.values(trash || {}).map(e => e && e.product).filter(Boolean));
+
+async function deleteProduct(id, by) {
+  return mutateProducts(async list => {
+    const victim = list.find(p => String(p.id) === String(id));
+    if (victim) {
+      const entry = { product: refifyProduct(victim), deletedAt: Date.now(), by: by ? String(by).slice(0, 64) : null };
+      await firebasePut(`products_trash/${trashKey(victim.id)}`, entry);   // avval savatga, keyin ro'yxatdan o'chadi
+      (await getTrash())[trashKey(victim.id)] = entry;
+    }
+    return { list: list.filter(p => String(p.id) !== String(id)), result: { success: true, trashed: !!victim } };
+  });
+}
+async function restoreProduct(key) {
+  key = trashKey(key);
+  const trash = await getTrash();
+  const entry = trash[key];
+  if (!entry || !entry.product) return { error: "Savatda bunday mahsulot yo'q" };
+  const result = await mutateProducts(async list => {
+    const [p] = await hydrateProducts([entry.product]);
+    if (list.some(x => String(x.id) === String(p.id))) return { list, result: { error: "Bu ID bilan mahsulot allaqachon bor" } };
+    return { list: [p, ...list], result: { product: p } };
+  });
+  if (result && result.product) {
+    await firebaseDelete(`products_trash/${key}`);
+    delete trash[key];
+  }
+  return result;
+}
+async function purgeTrash(onlyKey) {
+  const trash = await getTrash();
+  const cutoff = Date.now() - TRASH_DAYS * 86400e3;
+  const keys = onlyKey ? [trashKey(onlyKey)].filter(k => trash[k]) : Object.keys(trash).filter(k => !trash[k] || !(trash[k].deletedAt > cutoff));
+  if (!keys.length) return 0;
+  const dropped = keys.map(k => trash[k]);
+  for (const k of keys) { await firebaseDelete(`products_trash/${k}`); delete trash[k]; }
+  // Endi hech kim ishlatmaydigan rasmlar ham o'chiriladi
+  const keep = new Set([...persistedRefs, ...trashRefs(trash)]);
+  for (const h of trashRefs(Object.fromEntries(dropped.map((e, i) => [i, e])))) {
+    if (keep.has(h)) continue;
+    imgPersisted.delete(h); imgStore.delete(h);
+    firebaseDelete(`productImages/${h}`).catch(logFail('Savat rasmi o\'chirilmadi'));
+  }
+  return keys.length;
 }
 
 // Mahsulot qo'shish
@@ -3598,11 +3693,43 @@ app.put('/api/admin/products/:id', apiRateLimiter, verifyAdmin, async (req, res)
 
 app.delete('/api/admin/products/:id', apiRateLimiter, verifyAdmin, async (req, res) => {
   try {
-    await deleteProduct(req.params.id);
-    res.json({ success: true });
+    const r = await deleteProduct(req.params.id, req.adminUser && req.adminUser.id);
+    res.json({ success: true, trashed: !!(r && r.trashed), trashDays: TRASH_DAYS });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
+});
+
+// O'chirilgan mahsulotlar savati (30 kun ichida tiklash mumkin)
+app.get('/api/admin/products-trash', apiRateLimiter, verifyAdmin, async (req, res) => {
+  try {
+    await purgeTrash();
+    const trash = await getTrash();
+    const items = await Promise.all(Object.entries(trash).filter(([, e]) => e && e.product).map(async ([key, e]) => {
+      // Kichik rasm (96 px) javobning o'zida — <img> admin sarlavhasini yubora olmaydi
+      let thumb = null;
+      try {
+        const [p] = await hydrateProducts([{ image: e.product.image || (Array.isArray(e.product.images) && e.product.images[0]) || null }]);
+        const m = /^data:image\/[a-z+.-]+;base64,(.+)$/i.exec(p.image || '');
+        if (m) thumb = 'data:image/webp;base64,' + (await resizeImage(Buffer.from(m[1], 'base64'), 96)).toString('base64');
+        else if (/^https:\/\//.test(p.image || '')) thumb = p.image;
+      } catch (_) {}
+      return { key, id: e.product.id, name: e.product.name || '', brand: e.product.brand || '', price: e.product.price || 0,
+        cat: e.product.cat || '', deletedAt: e.deletedAt, expiresAt: e.deletedAt + TRASH_DAYS * 86400e3, thumb };
+    }));
+    items.sort((a, b) => b.deletedAt - a.deletedAt);
+    res.json({ items, days: TRASH_DAYS });
+  } catch (e) { logRes500(res, e); }
+});
+app.post('/api/admin/products-trash/:key/restore', apiRateLimiter, verifyAdmin, async (req, res) => {
+  try {
+    const r = await restoreProduct(req.params.key);
+    if (r.error) return res.status(400).json(r);
+    res.json({ success: true, product: publicProduct(r.product, Date.now(), await getRealRatings()) });
+  } catch (e) { logRes500(res, e); }
+});
+app.delete('/api/admin/products-trash/:key', apiRateLimiter, verifyAdmin, async (req, res) => {
+  try { res.json({ success: true, removed: await purgeTrash(req.params.key) }); } catch (e) { logRes500(res, e); }
 });
 
 // Foydalanuvchini ro'yxatdan o'tkazish/yangilash (WebApp ochilganda)
