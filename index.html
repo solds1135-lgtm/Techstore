@@ -2956,6 +2956,9 @@ input[type="datetime-local"].form-input::-webkit-datetime-edit { padding: 0; }
 .sett-nav button:active { transform: scale(.95); background: rgb(var(--ac-rgb) / 0.18); }
 .sett-flash { animation: settFlash 1.2s ease; }
 @keyframes settFlash { 0%, 100% { box-shadow: none; } 25% { box-shadow: 0 0 0 2px rgb(var(--ac-rgb) / 0.7), 0 0 24px rgb(var(--ac-rgb) / 0.35); } }
+.storage-warn { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; margin: 0 0 16px; border-radius: 18px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.45); color: var(--text); font-size: 13px; line-height: 1.45; }
+.storage-warn b { color: var(--red); font-size: 14px; }
+.storage-warn small { color: var(--text2); font-size: 11.5px; }
 .ap-tools { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
 .ap-search { flex: 1; display: flex; align-items: center; gap: 8px; background: rgb(var(--fg-rgb) / 0.05); border: 1px solid rgb(var(--fg-rgb) / 0.09); border-radius: 14px; padding: 0 12px; height: 42px; transition: border-color .2s, background .2s; }
 .ap-search:focus-within { border-color: rgb(var(--ac-rgb) / 0.55); background: rgb(var(--fg-rgb) / 0.07); }
@@ -7723,6 +7726,19 @@ function checkAdminAccessFromUrl() {
 })();
 
 
+// Server ma'lumotlarni vaqtinchalik faylga yozayotgan bo'lsa — admin panel tepasida qizil ogohlantirish
+async function checkStorageWarning() {
+  try {
+    const r = await fetch('/api/admin/settings', { headers: adminHeaders() });
+    if (!r.ok) return;
+    const st = (await r.json()).storage;
+    const wrap = document.querySelector('#admin .admin-wrap'); if (!wrap) return;
+    let el = document.getElementById('storageWarn');
+    if (!st || st.persistent) { el && el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'storageWarn'; el.className = 'storage-warn'; wrap.prepend(el); }
+    el.innerHTML = `<b>⚠️ Ma'lumotlar vaqtinchalik saqlanmoqda</b><span>Buyurtmalar, mijozlar va ulangan akkauntlar keyingi yangilanishda (deploy) o'chib ketadi.</span><small>${escHtml(st.help || '').replace(/\n/g, '<br>')}</small>`;
+  } catch (_) {}
+}
 function unlockAdminPanel() {
   adminUnlocked = true;
   const lockEl = document.getElementById('adminLock');
@@ -7784,7 +7800,7 @@ function showTab(id) {
   });
   if (id === 'profile') refreshProfileStats();
   // Admin panel ochilganda joriy bo'lim ma'lumotlarini yuklaymiz (aks holda "Yuklanmoqda..." da qolib ketadi)
-  if (id === 'admin' && adminUnlocked) refreshAdminTab();
+  if (id === 'admin' && adminUnlocked) { refreshAdminTab(); checkStorageWarning(); }
   // detail actions fixed
   const actionsFixed = document.getElementById('detailActionsFixed');
   if(actionsFixed) actionsFixed.classList.toggle('visible', id==='detail');

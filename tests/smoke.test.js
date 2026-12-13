@@ -230,3 +230,9 @@ test('o\'chirilgan mahsulot savatga tushadi va rasmlari bilan tiklanadi', async 
   db = await (await fetch(`http://127.0.0.1:${FB_PORT}/__dump`)).json();
   assert.ok(!db.products_trash || !db.products_trash[item.key]);
 });
+
+test('saqlash joyi admin sozlamalarida ko\'rinadi (Firebase ishlayapti — doimiy)', async () => {
+  const got = await (await fetch(`${BASE}/api/admin/settings`, { headers: { 'x-telegram-init-data': sign(ADMIN_ID) } })).json();
+  assert.equal(got.storage.mode, 'firebase');
+  assert.equal(got.storage.persistent, true);
+});

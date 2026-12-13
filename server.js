@@ -454,6 +454,20 @@ function initializeDbFile() {
   }
 }
 
+// Ma'lumotlar vaqtinchalik faylga yozilayotgan bo'lsa — adminlarga darhol xabar (aks holda buni keyingi
+// deploy'da buyurtmalar va mijozlar yo'qolgandagina bilib qolishadi)
+function ephemeralHelpText() {
+  return `Sabab: ${storageError || "noma'lum"}\n\n` +
+    `Tuzatish (bittasi yetarli):\n` +
+    `1) Railway → servis → Settings → Volumes → "Add Volume", Mount path: /data. Server o'zi shu diskni ishlatadi va ma'lumotlar deploy'da o'chmaydi (eng ishonchli).\n` +
+    `2) Yoki Firebase'ni tuzating: Railway Variables'ga FIREBASE_SERVICE_ACCOUNT (Firebase Console → Project settings → Service accounts → Generate new private key) qo'shing.`;
+}
+function alertEphemeralStorage() {
+  if (storageMode !== 'ephemeral' || !botInstance) return;
+  const text = `⚠️ <b>Diqqat: ma'lumotlar vaqtinchalik saqlanmoqda!</b>\n\nServer bazaga (Firebase) yoza olmadi. Hozirgi buyurtmalar, mijozlar va ulangan akkauntlar keyingi yangilanishda (deploy) <b>o'chib ketadi</b>.\n\n${escHtml(ephemeralHelpText())}`;
+  for (const id of ADMIN_IDS) botInstance.sendMessage(id, text, { parse_mode: 'HTML' }).catch(logFail('Saqlash ogohlantirishi'));
+}
+
 // Server ishga tushganda: saqlash joyini aniqlash
 async function prepareStorage() {
   if (VOLUME_DIR) {
@@ -473,24 +487,36 @@ async function prepareStorage() {
     }
     console.log(`💾 Saqlash: Railway Volume (${VOLUME_DIR}) — deploy'da o'chmaydi`);
   } else {
-    // Firebase'ga yozish ishlayaptimi — sinab ko'ramiz
-    try {
-      const res = await fetch(await fbUrl('_health'), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ts: Date.now() }),
-        signal: AbortSignal.timeout(15000)
-      });
-      if (!res.ok) {
-        const body = (await res.text().catch(() => '')).slice(0, 120);
-        throw new Error(`HTTP ${res.status} ${body}`);
+    // Firebase'ga yozish ishlayaptimi — sinab ko'ramiz. Tarmoq uzilishi yoki Firebase'ning vaqtinchalik xatosida
+    // darhol vaqtinchalik faylga o'tib ketilmaydi (aks holda keyingi deploy'da buyurtmalar, mijozlar va
+    // ulangan akkauntlar o'chib ketadi) — 5 marta, ~40 soniya davomida qayta uriniladi.
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      try {
+        const res = await fetch(await fbUrl('_health'), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ts: Date.now() }),
+          signal: AbortSignal.timeout(15000)
+        });
+        if (!res.ok) {
+          const body = (await res.text().catch(() => '')).slice(0, 120);
+          throw Object.assign(new Error(`HTTP ${res.status} ${body}`), { status: res.status });
+        }
+        lastErr = null;
+        console.log(fbServiceAccount()
+          ? '💾 Saqlash: Firebase (ishlayapti, kalit bilan himoyalangan)'
+          : "💾 Saqlash: Firebase (ishlayapti) — ⚠️ KALITSIZ: bazani hamma o'qiy/yoza oladi. Railway'ga FIREBASE_SERVICE_ACCOUNT qo'shing va qoidalarni yoping.");
+        break;
+      } catch (e) {
+        lastErr = e;
+        // Ruxsat yo'q (qoidalar yopiq / kalit noto'g'ri) — qayta urinish foyda bermaydi
+        if ([400, 401, 403, 404].includes(e.status) || fbAuthError) break;
+        console.warn(`⚠️ Firebase'ga yozib bo'lmadi (${attempt}/5): ${e.message}`);
+        if (attempt < 5) await new Promise(r => setTimeout(r, attempt * 2500));
       }
-      console.log(fbServiceAccount()
-        ? '💾 Saqlash: Firebase (ishlayapti, kalit bilan himoyalangan)'
-        : "💾 Saqlash: Firebase (ishlayapti) — ⚠️ KALITSIZ: bazani hamma o'qiy/yoza oladi. Railway'ga FIREBASE_SERVICE_ACCOUNT qo'shing va qoidalarni yoping.");
-    } catch (e) {
-      switchToLocalStorage(e.message);
     }
+    if (lastErr) switchToLocalStorage(fbAuthError || lastErr.message);
   }
   initializeDbFile();
 }
@@ -3341,7 +3367,8 @@ app.get('/api/admin/settings', apiRateLimiter, verifyAdmin, (req, res) => {
     card: { number: CARD_NUMBER, owner: CARD_OWNER },
     // Bot tokeni to'liq qaytarilmaydi (sahifadan o'g'irlab bo'lmasin) — faqat oxirgi 4 belgisi
     bot: { token: maskToken(BOT_TOKEN), masked: true },
-    admin: { telegramIds: ADMIN_IDS.join(',') }
+    admin: { telegramIds: ADMIN_IDS.join(',') },
+    storage: { mode: storageMode, persistent: storageMode !== 'ephemeral', help: storageMode === 'ephemeral' ? ephemeralHelpText() : '' },
   });
 });
 
@@ -5298,6 +5325,7 @@ app.listen(PORT, IS_TENANT ? '127.0.0.1' : undefined, async () => {
   await migrateProductImages();
   await loadPendingPayments();
   initializeTelegramBot();
+  if (storageMode === 'ephemeral') setTimeout(alertEphemeralStorage, 8000);
   if (hasFeature('assistant')) await assistant.init();
   if (platform) await platform.init().catch(e => console.error('Platformani ishga tushirishda xato:', e.message));
   if (hasFeature('btsTracking')) await loadBtsCredentials();
