@@ -2945,6 +2945,23 @@ input[type="datetime-local"].form-input::-webkit-datetime-edit { padding: 0; }
 .pay-log-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 .pay-log-top span { color: var(--text3); font-size: 11px; white-space: nowrap; }
 .pay-log-text { font-size: 11px; color: var(--text2); margin-top: 4px; white-space: pre-wrap; word-break: break-word; max-height: 48px; overflow: hidden; }
+.ap-tools { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.ap-search { flex: 1; display: flex; align-items: center; gap: 8px; background: rgb(var(--fg-rgb) / 0.05); border: 1px solid rgb(var(--fg-rgb) / 0.09); border-radius: 14px; padding: 0 12px; height: 42px; transition: border-color .2s, background .2s; }
+.ap-search:focus-within { border-color: rgb(var(--ac-rgb) / 0.55); background: rgb(var(--fg-rgb) / 0.07); }
+.ap-search i { color: var(--text3); font-size: 16px; }
+.ap-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 14px; }
+.ap-count { font-size: 12px; color: var(--text3); white-space: nowrap; }
+.ap-group-title { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); margin: 22px 2px 10px; }
+details.ap-sec { padding: 0; overflow: hidden; }
+details.ap-sec > summary { list-style: none; cursor: pointer; padding: 14px 16px; margin: 0; gap: 10px; user-select: none; -webkit-tap-highlight-color: transparent; }
+details.ap-sec > summary::-webkit-details-marker { display: none; }
+details.ap-sec > summary .st-title { flex: 1; }
+details.ap-sec > :not(summary) { margin-left: 16px; margin-right: 16px; }
+details.ap-sec[open] > :last-child { margin-bottom: 16px; }
+details.ap-sec .ap-chev { color: var(--text3); font-size: 18px; transition: transform .25s ease; }
+details.ap-sec[open] .ap-chev { transform: rotate(180deg); }
+details.ap-sec[open] > :not(summary) { animation: apOpen .28s ease both; }
+@keyframes apOpen { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .st-card { background: rgb(var(--fg-rgb) / 0.04); border: 1px solid rgb(var(--fg-rgb) / 0.07); border-radius: 20px; padding: 16px; margin-bottom: 14px; }
 .st-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .st-title { font-size: 14px; font-weight: 700; }
@@ -5624,18 +5641,28 @@ html.tenant .pay-guide-btn { display: none; }
       <!-- PRODUCTS TAB -->
       <div id="adminProducts" style="display:none">
         <button class="add-prod-btn" onclick="openAddModal()"><i class="ti ti-plus" style="font-size:18px"></i> Yangi mahsulot qo'shish</button>
-        <div class="st-card m3-card" data-feat="model3d">
-          <div class="st-head"><div class="st-title">🧊 3D modellar</div><div class="st-sub" id="m3Summary"></div></div>
+        <div class="ap-tools">
+          <div class="ap-search"><i class="ti ti-search"></i><input id="adminProdSearch" type="search" placeholder="Mahsulot qidirish…" oninput="renderAdminProducts()" autocomplete="off"></div>
+          <div class="ap-count" id="adminProdCount"></div>
+        </div>
+        <div class="admin-prod-list" id="adminProdList"></div>
+        <div class="ap-group-title">Qo'shimcha</div>
+        <details class="st-card m3-card ap-sec" data-feat="model3d">
+          <summary class="st-head"><div class="st-title">🧊 3D modellar</div><div class="st-sub" id="m3Summary"></div><i class="ti ti-chevron-down ap-chev"></i></summary>
           <div class="m3-note" id="m3Note">3D modelni o'zingiz yuklaysiz: mahsulotni tahrirlash → "🧊 3D model (.glb)".</div>
           <div id="m3List" class="m3-list"></div>
-        </div>
-        <div class="st-card m3-card">
-          <div class="st-head"><div class="st-title">🖼 Banner rasmlari</div><div class="st-sub" id="bnSummary"></div></div>
+        </details>
+        <details class="st-card m3-card ap-sec">
+          <summary class="st-head"><div class="st-title">🖼 Banner rasmlari</div><div class="st-sub" id="bnSummary"></div><i class="ti ti-chevron-down ap-chev"></i></summary>
           <div class="m3-note">Bosh sahifa bannerida ko'rinadigan fonsiz rasmlar. Yomon qirqilganini yashiring yoki o'zingizning <b>shaffof PNG</b> rasmingizni yuklang — u qirqilmasdan ishlatiladi.</div>
           <div id="bnList" class="m3-list"></div>
           <input type="file" id="bnFile" accept="image/png,image/webp,image/jpeg" style="display:none" onchange="bannerUpload(this)">
-        </div>
-        <div class="admin-prod-list" id="adminProdList"></div>
+        </details>
+        <details class="st-card m3-card ap-sec" id="trashSec" ontoggle="if(this.open)loadProductTrash()">
+          <summary class="st-head"><div class="st-title">🗑 O'chirilgan mahsulotlar</div><div class="st-sub" id="trashSummary"></div><i class="ti ti-chevron-down ap-chev"></i></summary>
+          <div class="m3-note">O'chirilgan mahsulot 30 kun shu yerda saqlanadi — rasmlari, narxi va tavsifi bilan birga tiklash mumkin.</div>
+          <div id="trashList" class="m3-list"></div>
+        </details>
       </div>
 
       <!-- STATS TAB -->
@@ -9645,11 +9672,11 @@ function showLocalOrdersHistory() {
     el.innerHTML = orders.slice().reverse().map(o=>{
       const d = new Date(o.date);
       const dateStr = d.toLocaleDateString('uz-UZ');
-      const itemsHtml = o.items.map(it=>`<div class="hist-item-row"><span>${it.emoji} ${it.name} x${it.qty}</span><span>${(it.price*it.qty/1000000).toFixed(1)}M</span></div>`).join('');
+      const itemsHtml = o.items.map(it=>`<div class="hist-item-row"><span>${escHtml(it.emoji || "")} ${escStoredText(it.name)} x${it.qty}</span><span>${(it.price*it.qty/1000000).toFixed(1)}M</span></div>`).join('');
       const statusColor = o.status==='Tasdiqlandi'?'var(--green)':o.status==='Rad etildi'?'var(--red)':'var(--orange)';
       return `<div class="hist-card">
         <div class="hist-header">
-          <div><div class="hist-order-num">${o.num}</div><div class="hist-date">${dateStr} · ${o.addr}</div></div>
+          <div><div class="hist-order-num">${o.num}</div><div class="hist-date">${dateStr} · ${escHtml(o.addr || "")}</div></div>
           <span class="status-badge" style="background:rgba(34,216,126,0.1);color:${statusColor}">${o.status}</span>
         </div>
         <div class="hist-items">${itemsHtml}</div>
@@ -9754,15 +9781,19 @@ function refreshAdminTab() {
 
 function renderAdminProducts() {
   const list = document.getElementById('adminProdList');
-  if(products.length===0) {
-    list.innerHTML=`<div style="text-align:center;padding:30px;color:var(--text2);font-size:13px">Mahsulotlar yo'q</div>`;return;
+  const q = (document.getElementById('adminProdSearch')?.value || '').trim().toLowerCase();
+  const shown = q ? products.filter(p => [p.name, p.brand, p.cat, p.id].some(v => String(v ?? '').toLowerCase().includes(q))) : products;
+  const cnt = document.getElementById('adminProdCount');
+  if (cnt) cnt.textContent = q ? `${shown.length} / ${products.length}` : `${products.length} ta`;
+  if(shown.length===0) {
+    list.innerHTML=`<div class="st-empty" style="padding:26px 0">${q ? 'Hech narsa topilmadi' : "Mahsulotlar yo'q"}</div>`;return;
   }
-  list.innerHTML = products.map(p=>`
+  list.innerHTML = shown.map(p=>`
     <div class="admin-prod-row">
       <div class="admin-prod-emoji">${p.image?`<img src="${p.image}" alt="">`:p.emoji}</div>
       <div class="admin-prod-info">
         <div class="admin-prod-name">${escStoredText(p.name)}</div>
-        <div class="admin-prod-meta">${escStoredText(p.brand)} · ${(p.price/1000000).toFixed(1)}M · ${p.cat}${(p.stock !== null && p.stock !== undefined && p.stock !== '') ? ` · <span style="color:${Number(p.stock) <= 0 ? 'var(--red)' : Number(p.stock) <= 5 ? 'var(--orange)' : 'var(--green)'}">📦 ${p.stock}</span>` : ''}${p.sold ? ` · 🛒 ${p.sold} sotildi` : ''}</div>
+        <div class="admin-prod-meta">${escStoredText(p.brand)} · ${(p.price/1000000).toFixed(1)}M · ${escStoredText(p.cat)}${(p.stock !== null && p.stock !== undefined && p.stock !== '') ? ` · <span style="color:${Number(p.stock) <= 0 ? 'var(--red)' : Number(p.stock) <= 5 ? 'var(--orange)' : 'var(--green)'}">📦 ${p.stock}</span>` : ''}${p.sold ? ` · 🛒 ${p.sold} sotildi` : ''}</div>
       </div>
       <div class="admin-prod-actions">
         <div class="admin-edit-btn ch-post-btn${p.channelPostedAt ? ' done' : ''}" title="${p.channelPostedAt ? 'Kanalga joylangan — yana joylash' : 'Kanalga joylash'}" onclick="postToChannel(${p.id}, this)"><i class="ti ti-send"></i></div>
@@ -10142,7 +10173,8 @@ function openConfirmDelete(id) {
         closeConfirm();
         filterProducts();
         renderAdminProducts();
-        showToast('Mahsulot o\'chirildi','🗑️','var(--red)');
+        showToast("O'chirildi — 30 kun ichida «O'chirilgan mahsulotlar»dan tiklash mumkin",'🗑️','var(--red)');
+        const ts = document.getElementById('trashSec'); if (ts && ts.open) loadProductTrash();
       } else {
         const err = await res.json();
         showToast(err.error || 'O\'chirishda xatolik', '✗', 'var(--red)');
@@ -10682,6 +10714,48 @@ const BN_STATUS = { ok: ['m3-ok', 'Bannerda'], fail: ['m3-bad', "Bannerga chiqma
 const BN_SRC = { upload: 'Siz yuklagan rasm', link: 'Banner havolasi', default: 'Ishlab chiqaruvchi rasmi', photo: 'Mahsulot suratidan' };
 let bannerUploadPid = null;
 function adminHeaders(json) { const h = { 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' }; if (json) h['Content-Type'] = 'application/json'; return h; }
+// ===== O'CHIRILGAN MAHSULOTLAR (30 kun ichida tiklash) =====
+async function loadProductTrash() {
+  const el = document.getElementById('trashList'); if (!el) return;
+  el.innerHTML = `<div class="st-empty"><i class="ti ti-loader" style="animation:spin 1s linear infinite"></i> Yuklanmoqda…</div>`;
+  try {
+    const res = await fetch('/api/admin/products-trash', { headers: adminHeaders() });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || '');
+    const items = d.items || [];
+    document.getElementById('trashSummary').textContent = items.length ? `${items.length} ta` : '';
+    const q = v => JSON.stringify(String(v)).replace(/"/g, '&quot;');
+    el.innerHTML = items.map(i => {
+      const left = Math.max(0, Math.ceil((i.expiresAt - Date.now()) / 86400e3));
+      const when = new Date(i.deletedAt).toLocaleDateString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      return `<div class="m3-row"><div class="bn-thumb">${i.thumb ? `<img src="${escHtml(i.thumb)}" loading="lazy" alt="">` : '📦'}</div>
+        <div class="m3-info"><div class="m3-name">${escStoredText(i.name || 'Nomsiz')}</div>
+        <div class="m3-st">${escStoredText(i.brand)}${i.brand ? ' · ' : ''}${formatPrice(i.price)} · ${when} · <span style="color:${left <= 3 ? 'var(--red)' : 'var(--text3)'}">${left} kun qoldi</span></div></div>
+        <div class="m3-btns"><div class="m3-btn" title="Tiklash" onclick="restoreTrashed(${q(i.key)}, this)"><i class="ti ti-arrow-back-up"></i></div>
+        <div class="m3-btn" title="Butunlay o'chirish" onclick="purgeTrashed(${q(i.key)})"><i class="ti ti-trash-x"></i></div></div></div>`;
+    }).join('') || `<div class="st-empty">Savat bo'sh</div>`;
+  } catch (e) { el.innerHTML = `<div class="st-empty">Ro'yxatni yuklab bo'lmadi${e.message ? ': ' + escHtml(e.message) : ''}</div>`; }
+}
+async function restoreTrashed(key, btn) {
+  btn && btn.classList.add('btn-loading');
+  try {
+    const res = await fetch(`/api/admin/products-trash/${encodeURIComponent(key)}/restore`, { method: 'POST', headers: adminHeaders() });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Tiklab bo\'lmadi');
+    if (d.product && !products.some(p => String(p.id) === String(d.product.id))) products.unshift(d.product);
+    filterProducts(); renderAdminProducts(); loadProductTrash();
+    showToast('Mahsulot tiklandi', '↩️', 'var(--green)');
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); }
+  finally { btn && btn.classList.remove('btn-loading'); }
+}
+async function purgeTrashed(key) {
+  if (!(await confirmAsync("Mahsulot butunlay o'chirilsinmi? Uni endi tiklab bo'lmaydi."))) return;
+  try {
+    const res = await fetch(`/api/admin/products-trash/${encodeURIComponent(key)}`, { method: 'DELETE', headers: adminHeaders() });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Xatolik');
+    loadProductTrash();
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); }
+}
 async function loadBanners() {
   const el = document.getElementById('bnList'); if (!el) return;
   try {
