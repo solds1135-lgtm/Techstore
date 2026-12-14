@@ -4355,6 +4355,36 @@ body.in-tg .pd-topbar-title { padding-left: 4px; }
 #pdAddBtn.bump { animation: pdBump .45s cubic-bezier(0.34,1.56,0.64,1); }
 @keyframes pdBump { 0% { transform: scale(1); } 40% { transform: scale(0.94); } 100% { transform: scale(1); } }
 
+/* ===== Mahsulot sahifasi: tartibli joylashuv (v3) ===== */
+/* Pastki panel — narx chapda ixcham, tugma matni bitta qatorda */
+#detailActionsFixed { grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 12px; padding: 9px 9px 9px 18px; }
+.pd-bar-price small { font-size: 12px; font-weight: 600; margin-bottom: 1px; }
+.pd-bar-price b { font-size: clamp(16px, 4.7vw, 20px); }
+#pdAddBtn { white-space: nowrap; min-width: 0; padding: 0 12px; font-size: 14.5px; }
+.pd-bar-price b { display: flex; align-items: baseline; white-space: nowrap; }
+.pd-bar-price b i { flex-shrink: 0; font-style: normal; font-size: 12px; font-weight: 700; color: var(--text2); margin-left: 3px; letter-spacing: 0; }
+#pdAddBtn span { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) {
+  #detailActionsFixed { gap: 8px; padding-left: 14px; }
+  #pdAddBtn { font-size: 13.5px; padding: 0 10px; gap: 6px; }
+  #pdAddBtn .ti { font-size: 16px !important; }
+}
+/* Xususiyatlar — har biri bitta qator: belgi + nom chapda, qiymat o'ngda */
+.pd-specs { grid-template-columns: 1fr; gap: 8px; }
+.pd-spec { padding: 9px 14px 9px 9px; gap: 12px; }
+.pd-spec.wide { grid-column: auto; }
+.pd-spec > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pd-spec small { margin: 0; font-size: 12.5px; flex-shrink: 0; }
+.pd-spec b { text-align: right; font-size: 13.5px; }
+.pd-spec-ic { width: 34px; height: 34px; border-radius: 11px; }
+.pd-spec-ic svg { width: 18px; height: 18px; }
+/* Solishtirish tugmasi — ulashish tugmasi ostida, oddiy chiziqli */
+.pd-cmp-btn { height: 48px; border-style: solid; border-color: rgb(var(--fg-rgb) / 0.12); background: rgb(var(--fg-rgb) / 0.04); color: var(--text); margin: -12px 0 26px; border-radius: 18px; }
+.pd-cmp-btn.on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+/* O'xshash mahsulotlar — narx kesilmasin */
+.pd-sim { width: 148px; }
+.pd-sim-price { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+
 /* ===== Mahsulot rasmi: gradient ramka (v2) ===== */
 @property --pd-ang { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 .pd-hero {
@@ -8486,7 +8516,7 @@ function fillDetailInfo(p, allImgs) {
   // Narx
   const priceNum = String(Math.round(p.price)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
   document.getElementById('detailPrice').innerHTML = `${priceNum}<small>so'm</small>`;
-  document.getElementById('pdBarPrice').textContent = formatPrice(p.price);
+  setBarPrice(p.price);
   const discEl = document.getElementById('detailDiscBadge');
   const heroBadge = document.getElementById('pdHeroBadge');
   const sub = document.getElementById('pdPriceSub');
@@ -8532,16 +8562,8 @@ function fillDetailInfo(p, allImgs) {
   // Xususiyatlar — plitkalar
   const specsEl = document.getElementById('detailSpecs');
   const specs = Array.isArray(p.specs) ? p.specs.filter(x => x && x[0]) : [];
-  // Uzun qiymat — butun qator; qatorda yolg'iz qolgan plitka ham butun qatorga cho'ziladi
-  const wides = specs.map(([, v]) => String(v).length > 13);
-  for (let i = 0, col = 0; i < specs.length; i++) {
-    if (wides[i]) { col = 0; continue; }
-    if (col === 0 && (i === specs.length - 1 || wides[i + 1])) { wides[i] = true; continue; }
-    col = col ? 0 : 1;
-  }
-  specsEl.innerHTML = specs.map(([k, v], i) => {
-    const wide = wides[i];
-    return `<div class="pd-spec${wide ? ' wide' : ''}">${specIcon(k)}<div><small>${escText(k)}</small><b>${escText(v)}</b></div></div>`;
+  specsEl.innerHTML = specs.map(([k, v]) => {
+    return `<div class="pd-spec">${specIcon(k)}<div><small>${escText(k)}</small><b>${escText(v)}</b></div></div>`;
   }).join('');
   document.getElementById('pdSpecsSection').style.display = specs.length ? '' : 'none';
 
@@ -8672,7 +8694,7 @@ function applyVariantPrice(p) {
   const price = Number(v.price);
   const priceNum = String(Math.round(price)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
   document.getElementById('detailPrice').innerHTML = `${priceNum}<small>so'm</small>`;
-  document.getElementById('pdBarPrice').textContent = formatPrice(price);
+  setBarPrice(price);
   if (p.discount > 0 && p.discount < 100) {
     const old = Math.round(price / (1 - p.discount / 100));
     document.getElementById('detailOldPrice').textContent = formatPrice(old);
@@ -8760,6 +8782,12 @@ function numFmt(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d
 function formatPrice(n) {
   const formatted = String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
   return formatted + ' so\'m';
+}
+
+// Pastki paneldagi narx: raqam katta, "so'm" kichik — tugmaga joy qolsin
+function setBarPrice(n) {
+  const el = document.getElementById('pdBarPrice');
+  el.innerHTML = `${String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0')}<i>so'm</i>`;
 }
 
 function formatPriceHTML(n) {
