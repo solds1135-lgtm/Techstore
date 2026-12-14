@@ -2057,6 +2057,37 @@ button:active, .tab-btn:active, .cat-chip:active, .filter-btn:active, .back-btn:
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
+/* ===== To'lov kartasi: haqiqiy karta nisbati, turi raqamdan aniqlanadi ===== */
+#payment .card-visual { width: 100%; max-width: 440px; margin-left: auto; margin-right: auto; box-sizing: border-box; height: auto; aspect-ratio: 1.586; padding: 20px 22px; justify-content: space-between; -webkit-tap-highlight-color: transparent; transition: transform .2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow .2s; }
+#payment .card-visual:active { transform: scale(.975) rotateX(4deg); }
+#payment .card-visual > * { position: relative; z-index: 1; }
+.card-top { display: flex; align-items: center; gap: 10px; }
+.card-nfc { width: 22px; height: 22px; color: rgba(255,255,255,0.75); }
+.card-copy-hint { margin-left: auto; white-space: nowrap; display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 20px; font-size: 10.5px; font-weight: 700; color: #fff; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.22); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.card-copy-hint i { font-size: 13px; }
+#payment .card-number { margin: 0; font-size: clamp(17px, 5.4vw, 22px); letter-spacing: 1.5px; font-variant-numeric: tabular-nums; }
+#payment .card-bank { color: rgba(255,255,255,0.6); }
+#payment .card-owner { color: #fff; font-size: 13px; }
+.card-holder { min-width: 0; }
+.card-holder .card-owner { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-net { flex: 0 0 auto; font: 900 italic 22px var(--font-head); color: #fff; letter-spacing: .5px; text-shadow: 0 1px 3px rgba(0,0,0,0.3); display: flex; align-items: center; }
+.card-net .mc { position: relative; width: 46px; height: 28px; }
+.card-net .mc::before, .card-net .mc::after { content: ''; position: absolute; top: 0; width: 28px; height: 28px; border-radius: 50%; }
+.card-net .mc::before { left: 0; background: #EB001B; }
+.card-net .mc::after { right: 0; background: #F79E1B; mix-blend-mode: screen; opacity: .9; }
+/* Har bir karta turi o'z rangida (raqamning boshidan aniqlanadi) */
+#payment .card-visual[data-net] { border: 1px solid rgba(255,255,255,0.18); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 22px 40px -18px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255,255,255,0.25); }
+#payment .card-visual[data-net="humo"] { background: radial-gradient(120% 90% at 100% 0%, rgba(0, 210, 170, 0.45), transparent 55%), linear-gradient(135deg, #0E3B46 0%, #08202B 100%); }
+#payment .card-visual[data-net="uzcard"] { background: radial-gradient(120% 90% at 100% 0%, rgba(80, 170, 255, 0.5), transparent 55%), linear-gradient(135deg, #0F4FA8 0%, #082A63 100%); }
+#payment .card-visual[data-net="visa"] { background: radial-gradient(120% 90% at 100% 0%, rgba(255, 200, 60, 0.35), transparent 55%), linear-gradient(135deg, #1A1F71 0%, #0B0E3C 100%); }
+#payment .card-visual[data-net="mastercard"] { background: radial-gradient(120% 90% at 100% 0%, rgba(255, 140, 40, 0.35), transparent 55%), linear-gradient(135deg, #2B2B33 0%, #111116 100%); }
+#payment .card-visual[data-net="other"] { background: radial-gradient(120% 90% at 100% 0%, rgb(var(--ac2-rgb) / 0.5), transparent 55%), linear-gradient(135deg, #2A2F5A 0%, #12152E 100%); }
+/* Yaltiroq chiziq — sahifa ochilganda bir marta, keyin vaqti-vaqti bilan */
+.card-shine { position: absolute !important; inset: 0; z-index: 2 !important; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.card-shine::before { content: ''; position: absolute; top: -20%; bottom: -20%; left: -70%; width: 45%; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.22), transparent); transform: skewX(-20deg); animation: cardShine 6s ease-in-out .5s infinite; }
+@keyframes cardShine { 0% { left: -70%; } 22%, 100% { left: 140%; } }
+#payment .card-visual.copied .card-copy-hint { background: rgba(34, 216, 126, 0.85); border-color: transparent; }
+
 @keyframes borderPulse {
   0% { border-color: rgba(239, 68, 68, 0.4); box-shadow: 0 4px 15px rgba(239, 68, 68, 0.05); }
   100% { border-color: rgba(239, 68, 68, 1); box-shadow: 0 4px 25px rgba(239, 68, 68, 0.25); }
@@ -2182,9 +2213,17 @@ button:active, .tab-btn:active, .cat-chip:active, .filter-btn:active, .back-btn:
   border: 1px solid rgb(var(--fg-rgb) / 0.1);
 }
 
-.click-pay-btn { height: 56px; border-radius: 18px; width: 100%; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 10px;
-  background: #fff; color: #0b1030; border: 1px solid rgb(var(--fg-rgb) / 0.14); font-size: 15px; font-weight: 800; box-shadow: 0 6px 22px rgba(0,0,0,0.22); }
-.click-pay-btn img { height: 40px; width: 40px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(37,99,235,0.35)); }
+/* Click tugmasi: ko'k, ichida summa — bosilsa summa nusxalanib Click ochiladi */
+.click-pay-btn { position: relative; overflow: hidden; height: 60px; border-radius: 18px; width: 100%; margin-bottom: 10px; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 10px; text-align: left;
+  background: linear-gradient(135deg, #1F6BFF 0%, #0A3FD6 100%); color: #fff; border: 1px solid rgba(255,255,255,0.18);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 10px 26px -10px rgba(20, 80, 255, 0.8); transition: transform .15s ease, box-shadow .2s ease; }
+.click-pay-btn::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.28), transparent); transform: skewX(-18deg); animation: cpbShine 4.5s ease-in-out 1.2s infinite; pointer-events: none; }
+@keyframes cpbShine { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+.click-pay-btn img { flex: 0 0 auto; height: 42px; width: 42px; border-radius: 12px; object-fit: cover; box-shadow: 0 4px 10px rgba(0, 20, 90, 0.35); }
+.click-pay-btn .cpb-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.click-pay-btn .cpb-text b { font: 800 15px var(--font-head); color: #fff; }
+.click-pay-btn .cpb-text small { font-size: 11.5px; font-weight: 600; color: rgba(255,255,255,0.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.click-pay-btn .cpb-arrow { flex: 0 0 auto; width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; background: rgba(255,255,255,0.16); }
 .click-pay-btn:active { transform: scale(0.98); }
 .send-pay-btn {
   height: 56px;
@@ -5580,13 +5619,18 @@ html.tenant .pay-guide-btn { display: none; }
       </div>
       <div class="pay-card">
         <div class="pay-card-title"><img class="i3 i3-head" src="icons/card.webp" alt="">Karta ma'lumotlari</div>
-        <div class="card-visual" onclick="copyCard()" title="Karta raqamini nusxalash">
-          <div class="card-chip"></div>
+        <div class="card-visual" id="payCardVisual" onclick="copyCard()" title="Karta raqamini nusxalash">
+          <div class="card-top">
+            <div class="card-chip"></div>
+            <svg class="card-nfc" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7.5a6.5 6.5 0 0 1 0 9M12 5a10 10 0 0 1 0 14M15.5 2.5a13.5 13.5 0 0 1 0 19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <div class="card-copy-hint"><i class="ti ti-copy"></i><span>Bosib nusxalang</span></div>
+          </div>
           <div class="card-number" id="payCardNumber"><span>••••</span><span>••••</span><span>••••</span><span>••••</span></div>
           <div class="card-bottom">
-            <div><div class="card-bank">Humo Card</div><div class="card-owner" id="payCardOwner"></div></div>
-            <div class="visa-logo">HUMO</div>
+            <div class="card-holder"><div class="card-bank" id="payCardBank">Karta egasi</div><div class="card-owner" id="payCardOwner"></div></div>
+            <div class="card-net" id="payCardNet"></div>
           </div>
+          <div class="card-shine"></div>
         </div>
         <!-- To'lov 3 qadamda: tinch, tushunarli yo'riqnoma -->
         <div class="pay-steps">
@@ -5624,7 +5668,9 @@ html.tenant .pay-guide-btn { display: none; }
       <div class="pay-check-msg" id="payCheckMsg" style="display:none"></div>
       <div class="pay-actions">
         <button class="click-pay-btn" id="clickPayBtn" style="display:none" onclick="payWithClick()">
-          <img src="icons/click.webp?v=2" alt="Click" onerror="this.style.display='none'"><span>Click orqali to'lash</span>
+          <img src="icons/click.webp?v=2" alt="" data-keep-src onerror="this.style.display='none'">
+          <span class="cpb-text"><b>Click orqali to'lash</b><small id="clickPayAmt">Summa avtomatik nusxalanadi</small></span>
+          <i class="ti ti-arrow-up-right cpb-arrow"></i>
         </button>
         <button class="send-pay-btn" id="sendPayBtn" onclick="checkPayment()">
           <i class="ti ti-search" style="font-size:18px"></i> To'lovni tekshirish
@@ -7790,12 +7836,24 @@ function unlockAdminPanel() {
   showToast('Admin panelga xush kelibsiz! 👑','✓','var(--green)');
 }
 
+function cardNetwork(d) {
+  if (/^9860/.test(d)) return 'humo';
+  if (/^(8600|5614|6262)/.test(d)) return 'uzcard';
+  if (/^4/.test(d)) return 'visa';
+  if (/^(5[1-5]|2[2-7])/.test(d)) return 'mastercard';
+  return 'other';
+}
 function updatePaymentCard() {
   const parts = CARD_NUMBER.replace(/\s/g,'').match(/.{1,4}/g) || ['••••','••••','••••','••••'];
   const cardNumEl = document.getElementById('payCardNumber');
   if(cardNumEl) cardNumEl.innerHTML = parts.map(p=>`<span>${p}</span>`).join('');
   const cardOwnerEl = document.getElementById('payCardOwner');
   if(cardOwnerEl) cardOwnerEl.textContent = CARD_OWNER;
+  // Karta turi raqamning boshidan: 9860 — HUMO, 8600/5614 — Uzcard, 4 — Visa, 51-55/22-27 — Mastercard
+  const digits = CARD_NUMBER.replace(/\D/g, ''), net = cardNetwork(digits);
+  const vis = document.getElementById('payCardVisual'), netEl = document.getElementById('payCardNet');
+  if (vis) { if (digits.length >= 4) vis.dataset.net = net; else delete vis.dataset.net; }
+  if (netEl) netEl.innerHTML = { humo: 'HUMO', uzcard: 'UZCARD', visa: 'VISA', mastercard: '<span class="mc"></span>', other: '' }[net] || '';
   const dispNum = document.getElementById('payDisplayCardNum');
   if(dispNum) dispNum.textContent = CARD_NUMBER;
   const dispOwner = document.getElementById('payDisplayCardOwner');
@@ -9190,6 +9248,7 @@ async function proceedToPayment() {
       : `${escHtml(txt)} so'm`;
   }
   renderPaySummary(po);
+  { const ca = document.getElementById('clickPayAmt'); if (ca) ca.textContent = `${numFmt(po.amount)} so'm · summa avtomatik nusxalanadi`; }
   const msg = document.getElementById('payCheckMsg'); if (msg) msg.style.display = 'none';
   showTab('payment');
   // Muddat sarlavha ostida yopishib turadi — sarlavha balandligi mavzuga qarab har xil
@@ -9519,23 +9578,26 @@ function closePayGuide() {
   setTimeout(() => box.classList.remove('open'), 220);
 }
 // Click tugmasi: to'lov summasi nusxalanadi va admin kiritgan Click havolasi ochiladi
-function payWithClick() {
+async function payWithClick() {
   if (!CLICK_URL) return;
   const amount = String(currentUniqueAmount || '');
-  try { navigator.clipboard?.writeText(amount).catch(() => {}); } catch (e) {}
-  showToast(`Summa nusxalandi: ${numFmt(amount)} so'm`, '✓', 'var(--green)');
+  const ok = await copyText(amount);
+  showToast(ok ? `Summa nusxalandi: ${numFmt(amount)} so'm — Click'da shu summani kiriting` : `Click'da aynan ${numFmt(amount)} so'm kiriting`, ok ? '✓' : '⚠️', ok ? 'var(--green)' : 'var(--orange)');
   tg?.HapticFeedback?.impactOccurred?.('light');
   const url = CLICK_URL.replace(/\{amount\}/gi, encodeURIComponent(amount));
   setTimeout(() => {
     try { if (tg && tg.openLink) tg.openLink(url); else window.open(url, '_blank', 'noopener'); }
     catch (e) { window.open(url, '_blank', 'noopener'); }
-  }, 350);
+  }, 450);
 }
 async function copyAmount() {
   flashCopied(document.getElementById('copyAmountBtn'), await copyText(String(currentUniqueAmount || '')), 'summa');
 }
 async function copyCard() {
-  flashCopied(document.getElementById('copyCardBtn'), await copyText(CARD_NUMBER.replace(/\s/g, '')), 'karta raqami');
+  const ok = await copyText(CARD_NUMBER.replace(/\s/g, ''));
+  flashCopied(document.getElementById('copyCardBtn'), ok, 'karta raqami');
+  const vis = document.getElementById('payCardVisual'), hint = vis && vis.querySelector('.card-copy-hint span');
+  if (ok && vis && hint) { vis.classList.add('copied'); hint.textContent = 'Nusxalandi'; clearTimeout(vis._t); vis._t = setTimeout(() => { vis.classList.remove('copied'); hint.textContent = 'Bosib nusxalang'; }, 2000); }
 }
 
 
