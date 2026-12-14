@@ -4753,11 +4753,41 @@ html[data-theme="neon"] .pd-hero .detail-gallery-slide.is-stage img { top: 14%; 
 .pay-amount { font: 900 21px var(--font-head); letter-spacing: -0.02em; color: var(--text); white-space: nowrap; }
 .pay-step-hint { display: flex; gap: 7px; margin-top: 9px; font-size: 11.5px; line-height: 1.45; color: var(--text2); }
 .pay-step-hint i { font-size: 15px; color: var(--accent); flex: 0 0 auto; margin-top: 1px; }
-.pay-timer { display: flex; align-items: center; gap: 7px; margin-top: 10px; padding: 8px 11px; border-radius: 10px; font-size: 12.5px; color: var(--text2); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.pay-timer i { font-size: 16px; color: var(--accent); }
-.pay-timer b { color: var(--text); font-variant-numeric: tabular-nums; }
-.pay-timer.low { background: color-mix(in srgb, var(--red) 13%, transparent); }
+/* Muddat — sahifa tepasida, kamayib boruvchi chiziq bilan */
+.pay-timer { position: sticky; top: var(--pay-head, 64px); z-index: 50; overflow: hidden; display: flex; align-items: center; gap: 8px; padding: 12px 14px 15px; border-radius: 18px; font-size: 13px; color: var(--text2); background: linear-gradient(color-mix(in srgb, var(--accent) 12%, transparent), color-mix(in srgb, var(--accent) 12%, transparent)), rgb(var(--bg-rgb) / 0.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+.pay-timer > span { flex: 1; }
+.pay-timer i { font-size: 18px; color: var(--accent); }
+.pay-timer b { font: 800 18px var(--font-head); color: var(--text); font-variant-numeric: tabular-nums; }
+.pay-timer-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pay-timer-bar span { display: block; height: 100%; width: 100%; background: var(--accent); border-radius: 0 3px 3px 0; transition: width 1s linear, background .3s; }
+.pay-timer.low { background: linear-gradient(color-mix(in srgb, var(--red) 16%, transparent), color-mix(in srgb, var(--red) 16%, transparent)), rgb(var(--bg-rgb) / 0.92); border-color: color-mix(in srgb, var(--red) 40%, transparent); animation: payLow 1.6s ease-in-out infinite; }
 .pay-timer.low i, .pay-timer.low b { color: var(--red); }
+.pay-timer.low .pay-timer-bar span { background: var(--red); }
+@keyframes payLow { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 18%, transparent); } }
+/* Nima uchun to'layapti: buyurtma raqami, mahsulotlar soni va summasi (bosilsa — ro'yxat) */
+.pay-sum { border-radius: 18px; padding: 12px 14px; background: var(--glass); border: 1px solid var(--glass-border); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pay-sum-head { display: flex; align-items: center; gap: 10px; }
+.pay-sum-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pay-sum-main b { font: 700 14px var(--font-head); color: var(--text); }
+.pay-sum-main small { font-size: 11.5px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pay-sum-total { font: 800 14px var(--font-head); color: var(--text); white-space: nowrap; }
+.pay-sum-chev { color: var(--text3); font-size: 18px; transition: transform .25s ease; }
+.pay-sum.open .pay-sum-chev { transform: rotate(180deg); }
+.pay-sum-body { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(var(--fg-rgb) / 0.08); font-size: 12.5px; color: var(--text2); }
+.pay-sum.open .pay-sum-body { display: flex; flex-direction: column; gap: 6px; animation: apOpen .25s ease both; }
+.pay-sum-body .r { display: flex; justify-content: space-between; gap: 10px; }
+.pay-sum-body .r span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.pay-sum-body .r span:last-child { white-space: nowrap; }
+.pay-sum-body .addr { display: flex; gap: 6px; margin-top: 4px; }
+/* Summaning noyob oxirgi raqamlari ajralib turadi */
+.pay-amount .sfx { color: var(--accent); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.card-visual { cursor: pointer; transition: transform .15s; }
+.card-visual:active { transform: scale(.98); }
+/* Tugmalar doim ko'rinadi (kichik ekranda ham pastga aylantirish shart emas) */
+.pay-actions { position: sticky; bottom: 0; z-index: 5; margin: 0 -20px -100px; padding: 14px 20px calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, rgb(var(--bg-rgb) / 0), rgb(var(--bg-rgb) / 0.55) 35%, rgb(var(--bg-rgb) / 0.75)); }
+.pay-actions .click-pay-btn:last-child, .pay-actions .send-pay-btn { margin-bottom: 0; }
+/* Tor ekranda (iPhone SE) sarlavha va tugmalar ustma-ust tushmasin */
+@media (max-width: 380px) { #payment .pay-head-right > span { display: none; } }
 
 /* ===== Profil: gradientli shaxsiy karta + guruhlangan menyu ===== */
 .pf-hero { position: relative; overflow: hidden; border-radius: 26px; padding: 18px; margin-bottom: 22px; background: var(--grad); color: #fff; box-shadow: 0 18px 36px -16px rgb(var(--ac-rgb) / 0.65); }
@@ -5536,9 +5566,21 @@ html.tenant .pay-guide-btn { display: none; }
       </div>
     </div>
     <div class="pay-wrap">
+      <div class="pay-timer" id="payTimer">
+        <i class="ti ti-clock"></i><span>To'lov uchun qolgan vaqt</span><b id="payTimerVal">5:00</b>
+        <div class="pay-timer-bar"><span id="payTimerBar"></span></div>
+      </div>
+      <div class="pay-sum" id="paySum" style="display:none" onclick="this.classList.toggle('open')">
+        <div class="pay-sum-head">
+          <div class="pay-sum-main"><b id="paySumNum"></b><small id="paySumMeta"></small></div>
+          <div class="pay-sum-total" id="paySumTotal"></div>
+          <i class="ti ti-chevron-down pay-sum-chev"></i>
+        </div>
+        <div class="pay-sum-body" id="paySumBody"></div>
+      </div>
       <div class="pay-card">
         <div class="pay-card-title"><img class="i3 i3-head" src="icons/card.webp" alt="">Karta ma'lumotlari</div>
-        <div class="card-visual">
+        <div class="card-visual" onclick="copyCard()" title="Karta raqamini nusxalash">
           <div class="card-chip"></div>
           <div class="card-number" id="payCardNumber"><span>••••</span><span>••••</span><span>••••</span><span>••••</span></div>
           <div class="card-bottom">
@@ -5567,7 +5609,6 @@ html.tenant .pay-guide-btn { display: none; }
                 <button class="copy-btn" id="copyAmountBtn" onclick="copyAmount()"><i class="ti ti-copy" style="font-size:14px"></i> Nusxa</button>
               </div>
               <div class="pay-step-hint"><i class="ti ti-info-circle"></i><span>Summa so'migacha aynan shunday bo'lsin — shunda to'lovingizni bot o'zi taniydi. Yaxlitlab yuborilsa, avtomatik tasdiqlanmaydi.</span></div>
-              <div class="pay-timer" id="payTimer"><i class="ti ti-clock"></i><span>To'lov uchun qolgan vaqt: <b id="payTimerVal">5:00</b></span></div>
               <div id="paymentAmountDisplay" style="display:none">0 so'm</div>
             </div>
           </div>
@@ -5581,12 +5622,14 @@ html.tenant .pay-guide-btn { display: none; }
         </div>
       </div>
       <div class="pay-check-msg" id="payCheckMsg" style="display:none"></div>
-      <button class="click-pay-btn" id="clickPayBtn" style="display:none" onclick="payWithClick()">
-        <img src="icons/click.webp?v=2" alt="Click" onerror="this.style.display='none'"><span>Click orqali to'lash</span>
-      </button>
-      <button class="send-pay-btn" id="sendPayBtn" onclick="checkPayment()">
-        <i class="ti ti-search" style="font-size:18px"></i> To'lovni tekshirish
-      </button>
+      <div class="pay-actions">
+        <button class="click-pay-btn" id="clickPayBtn" style="display:none" onclick="payWithClick()">
+          <img src="icons/click.webp?v=2" alt="Click" onerror="this.style.display='none'"><span>Click orqali to'lash</span>
+        </button>
+        <button class="send-pay-btn" id="sendPayBtn" onclick="checkPayment()">
+          <i class="ti ti-search" style="font-size:18px"></i> To'lovni tekshirish
+        </button>
+      </div>
     </div>
   </div>
 
@@ -9139,10 +9182,18 @@ async function proceedToPayment() {
   document.getElementById('paymentAmountDisplay').textContent = numFmt(po.amount) + ' so\'m';
   const uBox = document.getElementById('uniqueAmountBox');
   if(uBox) {
-    document.getElementById('uniqueAmountVal').textContent = numFmt(po.amount) + ' so\'m';
+    // Noyob qo'shimcha (oxirgi raqamlar) ajratib ko'rsatiladi — mijoz summani yaxlitlamasin
+    const txt = numFmt(po.amount), base = Number(currentBasePrice) || 0, sfx = po.amount - base;
+    const n = base > 0 && sfx > 0 && sfx < 1000 && base % 1000 === 0 ? 3 : 0;
+    document.getElementById('uniqueAmountVal').innerHTML = n
+      ? `${escHtml(txt.slice(0, -n))}<span class="sfx">${escHtml(txt.slice(-n))}</span> so'm`
+      : `${escHtml(txt)} so'm`;
   }
+  renderPaySummary(po);
   const msg = document.getElementById('payCheckMsg'); if (msg) msg.style.display = 'none';
   showTab('payment');
+  // Muddat sarlavha ostida yopishib turadi — sarlavha balandligi mavzuga qarab har xil
+  { const h = document.querySelector('#payment .screen-header'); if (h) document.getElementById('payment').style.setProperty('--pay-head', Math.max(48, h.getBoundingClientRect().height - 8) + 'px'); }
   startPayAutoCheck();
 }
 
@@ -9163,6 +9214,39 @@ function anonUserId() {
   return id;
 }
 
+// To'lov sahifasi tepasidagi buyurtma xulosasi
+function renderPaySummary(po) {
+  const box = document.getElementById('paySum'); if (!box || !po) return;
+  const items = po.items || [], qty = items.reduce((t, c) => t + (Number(c.qty) || 1), 0);
+  document.getElementById('paySumNum').textContent = po.orderNum ? `Buyurtma ${String(po.orderNum).startsWith('#') ? po.orderNum : '#' + po.orderNum}` : 'Buyurtma';
+  document.getElementById('paySumMeta').textContent = `${qty} ta mahsulot · ko'rish uchun bosing`;
+  document.getElementById('paySumTotal').textContent = formatPrice(po.amount);
+  document.getElementById('paySumBody').innerHTML = items.map(c =>
+    `<div class="r"><span>${escStoredText(c.name)}${c.qty > 1 ? ` × ${c.qty}` : ''}</span><span>${formatPrice(c.price * (c.qty || 1))}</span></div>`).join('') +
+    (po.addr ? `<div class="addr"><i class="ti ti-map-pin"></i><span>${escHtml(po.addr)}</span></div>` : '');
+  box.classList.remove('open');
+  box.style.display = '';
+}
+// Nusxalash: Telegram WebView'da navigator.clipboard ishlamasa — eski usul. Muvaffaqiyatsiz bo'lsa "Nusxalandi" deyilmaydi.
+async function copyText(text) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (_) {}
+  try {
+    const t = document.createElement('textarea');
+    t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy'); t.remove(); return ok;
+  } catch (_) { return false; }
+}
+function flashCopied(btn, ok, what) {
+  try { tg?.HapticFeedback?.notificationOccurred(ok ? 'success' : 'error'); } catch (_) {}
+  if (!ok) { showToast(`Nusxalab bo'lmadi — ${what}ni qo'lda yozing`, '⚠️', 'var(--orange)'); return; }
+  if (!btn) return;
+  btn.classList.add('copy-success');
+  btn.innerHTML = '<i class="ti ti-check" style="font-size:14px"></i> Nusxalandi';
+  clearTimeout(btn._t);
+  btn._t = setTimeout(() => { btn.classList.remove('copy-success'); btn.innerHTML = '<i class="ti ti-copy" style="font-size:14px"></i> Nusxa'; }, 2000);
+}
+
 // ===== TO'LOVNI TEKSHIRISH =====
 let payAutoTimer = null;
 function renderPayTimer() {
@@ -9171,6 +9255,8 @@ function renderPayTimer() {
   const left = Math.max(0, Math.ceil((po.expiresAt - Date.now()) / 1000));
   val.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
   box.classList.toggle('low', left <= 60);
+  const bar = document.getElementById('payTimerBar');
+  if (bar) { const total = Math.max(1, (po.expiresAt - (po.at || po.expiresAt - 300e3)) / 1000); bar.style.width = Math.min(100, left / total * 100).toFixed(2) + '%'; }
   return left;
 }
 // Muddat tugadi: oxirgi marta tekshiramiz; pul tushmagan bo'lsa sahifa yopiladi (serverda buyurtma bekor bo'lib, noyob summa bo'shaydi)
@@ -9445,19 +9531,11 @@ function payWithClick() {
     catch (e) { window.open(url, '_blank', 'noopener'); }
   }, 350);
 }
-function copyAmount() {
-  navigator.clipboard?.writeText(String(currentUniqueAmount || '')).catch(()=>{});
-  const btn = document.getElementById('copyAmountBtn');
-  btn.classList.add('copy-success');
-  btn.innerHTML = '<i class="ti ti-check" style="font-size:14px"></i> Nusxalandi';
-  setTimeout(()=>{btn.classList.remove('copy-success');btn.innerHTML='<i class="ti ti-copy" style="font-size:14px"></i> Nusxa'},2000);
+async function copyAmount() {
+  flashCopied(document.getElementById('copyAmountBtn'), await copyText(String(currentUniqueAmount || '')), 'summa');
 }
-function copyCard() {
-  navigator.clipboard?.writeText(CARD_NUMBER.replace(/\s/g,'')).catch(()=>{});
-  const btn = document.getElementById('copyCardBtn');
-  btn.classList.add('copy-success');
-  btn.innerHTML = '<i class="ti ti-check" style="font-size:14px"></i> Nusxalandi';
-  setTimeout(()=>{btn.classList.remove('copy-success');btn.innerHTML='<i class="ti ti-copy" style="font-size:14px"></i> Nusxa'},2000);
+async function copyCard() {
+  flashCopied(document.getElementById('copyCardBtn'), await copyText(CARD_NUMBER.replace(/\s/g, '')), 'karta raqami');
 }
 
 
