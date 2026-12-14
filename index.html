@@ -3003,6 +3003,8 @@ input[type="datetime-local"].form-input::-webkit-datetime-edit { padding: 0; }
 .bk-grid em.on { color: var(--green); font-weight: 700; }
 .bk-done { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 14px; background: rgba(16,185,129,0.12); color: var(--green); font-weight: 700; font-size: 13px; }
 .bk-done .ti { font-size: 20px; }
+.ap-wait { display: inline-flex; align-items: center; gap: 4px; margin: 3px 0 1px; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; color: var(--orange, #f59e0b); background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3); }
+.ap-wait .ti { font-size: 12px; }
 #backupBtn.bk-alt { background: transparent !important; box-shadow: none !important; border: 1px solid rgb(var(--fg-rgb) / 0.16); color: var(--text); }
 .sett-nav button { flex: 0 0 auto; height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid rgb(var(--fg-rgb) / 0.1); background: rgb(var(--fg-rgb) / 0.05); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background .2s, transform .15s; }
 .sett-nav button:active { transform: scale(.95); background: rgb(var(--ac-rgb) / 0.18); }
@@ -10128,7 +10130,20 @@ function refreshAdminTab() {
   else if(tabId==='adminAssistant') { loadAssistantStatus(); loadPaymentChannel(); }
 }
 
+// Tugagan mahsulotni "kelganda xabar bering" deb kutayotganlar soni
+let adminWaitCounts = null, adminWaitAt = 0;
+function refreshWaitCounts() {
+  if (Date.now() - adminWaitAt < 60000) return;
+  adminWaitAt = Date.now();
+  fetch('/api/admin/waitlist-counts', { headers: adminHeaders() }).then(r => r.ok ? r.json() : null).then(d => {
+    if (!d) return;
+    const changed = JSON.stringify(d) !== JSON.stringify(adminWaitCounts || {});
+    adminWaitCounts = d;
+    if (changed) renderAdminProducts();
+  }).catch(() => {});
+}
 function renderAdminProducts() {
+  refreshWaitCounts();
   const list = document.getElementById('adminProdList');
   const q = (document.getElementById('adminProdSearch')?.value || '').trim().toLowerCase();
   const shown = q ? products.filter(p => [p.name, p.brand, p.cat, p.id].some(v => String(v ?? '').toLowerCase().includes(q))) : products;
@@ -10142,6 +10157,7 @@ function renderAdminProducts() {
       <div class="admin-prod-emoji">${p.image?`<img src="${p.image}" alt="">`:p.emoji}</div>
       <div class="admin-prod-info">
         <div class="admin-prod-name">${escStoredText(p.name)}</div>
+        ${adminWaitCounts && adminWaitCounts[p.id] ? `<div class="ap-wait" title="Omborga kelganda bot ularga avtomatik xabar beradi"><i class="ti ti-bell-ringing"></i>${adminWaitCounts[p.id]} kishi kutmoqda</div>` : ''}
         <div class="admin-prod-meta">${escStoredText(p.brand)} · ${(p.price/1000000).toFixed(1)}M · ${escStoredText(p.cat)}${(p.stock !== null && p.stock !== undefined && p.stock !== '') ? ` · <span style="color:${Number(p.stock) <= 0 ? 'var(--red)' : Number(p.stock) <= 5 ? 'var(--orange)' : 'var(--green)'}">📦 ${p.stock}</span>` : ''}${p.sold ? ` · 🛒 ${p.sold} sotildi` : ''}</div>
       </div>
       <div class="admin-prod-actions">

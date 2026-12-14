@@ -270,3 +270,10 @@ test('zaxiradan tiklash: faqat yo\'q yozuvlar qo\'shiladi, mavjudlari o\'zgarmay
   const again = await (await fetch(`${BASE}/api/admin/backup/restore`, { method: 'POST', headers: h, body: gz })).json();
   assert.deepEqual(again.added, { products: 0, orders: 0, users: 0, reviews: 0 });
 });
+
+test('admin: mahsulotni kutayotganlar soni', async () => {
+  await fetch(`http://127.0.0.1:${FB_PORT}/waitlist/1001.json`, { method: 'PUT', body: JSON.stringify({ 55: { via: 'miniapp', at: 1 }, 56: { via: 'miniapp', at: 2 } }) });
+  assert.equal((await fetch(`${BASE}/api/admin/waitlist-counts`)).status, 401);
+  const d = await (await fetch(`${BASE}/api/admin/waitlist-counts`, { headers: { 'x-telegram-init-data': sign(ADMIN_ID) } })).json();
+  assert.equal(d['1001'], 2);
+});

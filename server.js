@@ -2716,6 +2716,15 @@ async function computeFunnel(days) {
   const totals = rows.reduce((t, r) => ({ views: t.views + r.views, carts: t.carts + r.carts, orders: t.orders + r.orders }), { views: 0, carts: 0, orders: 0 });
   return { days, since: firstDay || null, totals, rows };
 }
+// "Kelganda xabar bering": har mahsulotni nechta mijoz kutyapti (admin mahsulotlar ro'yxati uchun)
+app.get('/api/admin/waitlist-counts', apiRateLimiter, verifyAdmin, async (req, res) => {
+  try {
+    const all = (await firebaseGet('waitlist')) || {};
+    const out = {};
+    for (const [pid, users] of Object.entries(all)) { const n = users && typeof users === 'object' ? Object.keys(users).length : 0; if (n) out[pid] = n; }
+    res.json(out);
+  } catch (e) { logRes500(res, e); }
+});
 app.get('/api/admin/funnel', apiRateLimiter, verifyAdmin, async (req, res) => {
   try {
     res.json(await computeFunnel(Math.min(90, Math.max(1, parseInt(req.query.days) || 30))));
