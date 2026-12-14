@@ -5008,6 +5008,10 @@ html.has-shop-logo .home-header .logo-mark { display: inline-block !important; }
 .ccb-total b { display: block; font-size: clamp(15px, 4.3vw, 18px); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cart-checkout-bar .ccb-btn { width: auto; flex: none; height: 48px; margin: 0; padding: 0 16px; font-size: 14.5px; display: inline-flex; align-items: center; gap: 8px; border-radius: 16px; }
 #cartContent:has(.cart-checkout-bar) { padding-bottom: 0; }
+.ccb-total b small { display: inline; font-size: 12px; font-weight: 700; color: var(--text2); }
+.ccb-total b { overflow: visible; text-overflow: clip; }
+html[data-theme] .cart-checkout-bar .ccb-btn { letter-spacing: 0.01em; white-space: nowrap; }
+@media (max-width: 380px) { .cart-checkout-bar { gap: 8px; padding-left: 14px; } .cart-checkout-bar .ccb-btn { padding: 0 12px; font-size: 13.5px; } }
 /* Oxirida panel menyudan ~10px yuqorida to'xtasin (sahifaning 112px pastki bo'shlig'i menyudan biroz katta) */
 /* iPhone pastki tizim zonasi (safe-area) ham hisobga olinadi — aks holda panel 'Jami' blokini qoplab qoladi */
 @media (max-width: 1023px) { html[data-theme] #cart .cart-checkout-bar { margin-top: 14px; margin-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px)) - 24px); } }
