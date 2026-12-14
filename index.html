@@ -2991,6 +2991,19 @@ input[type="datetime-local"].form-input::-webkit-datetime-edit { padding: 0; }
 .sett-stack > .settings-section { margin: 0 0 14px !important; scroll-margin-top: 16px; }
 .sett-nav { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px 14px; padding: 2px 20px 4px; }
 .sett-nav::-webkit-scrollbar { display: none; }
+.bk-result { margin: 12px 0 4px; display: flex; flex-direction: column; gap: 10px; }
+.bk-file { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--text2); min-width: 0; }
+.bk-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-file .ti { font-size: 18px; color: var(--green); }
+.bk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bk-grid > div { padding: 10px 12px; border-radius: 14px; background: rgb(var(--fg-rgb) / 0.05); border: 1px solid rgb(var(--fg-rgb) / 0.08); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bk-grid small { font-size: 11px; color: var(--text3); }
+.bk-grid b { font-size: 17px; font-weight: 800; }
+.bk-grid em { font-style: normal; font-size: 11.5px; color: var(--text3); }
+.bk-grid em.on { color: var(--green); font-weight: 700; }
+.bk-done { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 14px; background: rgba(16,185,129,0.12); color: var(--green); font-weight: 700; font-size: 13px; }
+.bk-done .ti { font-size: 20px; }
+#backupBtn.bk-alt { background: transparent !important; box-shadow: none !important; border: 1px solid rgb(var(--fg-rgb) / 0.16); color: var(--text); }
 .sett-nav button { flex: 0 0 auto; height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid rgb(var(--fg-rgb) / 0.1); background: rgb(var(--fg-rgb) / 0.05); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background .2s, transform .15s; }
 .sett-nav button:active { transform: scale(.95); background: rgb(var(--ac-rgb) / 0.18); }
 .sett-flash { animation: settFlash 1.2s ease; }
@@ -6092,6 +6105,7 @@ html.tenant .pay-guide-btn { display: none; }
           <button data-feat="btsTracking" onclick="settJump('ssBts')">🚚 BTS</button>
           <button onclick="settJump('ssChannel')">📢 Kanal</button>
           <button data-feat="main" onclick="settJump('ssAdmins')">👑 Adminlar</button>
+          <button data-feat="main" onclick="settJump('ssBackup')">💾 Zaxira</button>
           <button onclick="settJump('ssCats')">🗂 Kategoriyalar</button>
           <button onclick="settJump('ssTheme')">🎨 Dizayn</button>
         </div>
@@ -6139,6 +6153,13 @@ html.tenant .pay-guide-btn { display: none; }
           <div class="as-hint" id="myAdminId"></div>
           <div class="form-group" style="margin-bottom:0"><label class="form-label">Admin ID'lari</label><input class="form-input" id="settAdminTelegramIds" inputmode="numeric" autocomplete="off" placeholder="123456789, 987654321"></div>
           <button class="settings-save-btn btn-purple" id="adminIdsSaveBtn" onclick="saveAdminIds()"><i class="ti ti-device-floppy"></i> Adminlarni saqlash</button>
+        </div>
+        <div id="ssBackup" class="settings-section card-green" data-feat="main">
+          <div class="settings-section-title">💾 ZAXIRADAN TIKLASH</div>
+          <div class="as-hint" style="margin-top:0">Bot har kuni soat 03:00 da Telegramga <b>techstore-backup-….json.gz</b> faylini yuboradi (yoki botga <b>/backup</b> yozing). Ma'lumot yo'qolsa, shu faylni bu yerga yuklang: faqat <b>yo'q</b> buyurtma, mijoz, sharh va mahsulotlar qo'shiladi. Mavjudlari va sozlamalar o'zgarmaydi.</div>
+          <input type="file" id="backupFile" accept=".gz,.json,application/gzip,application/json" hidden onchange="previewBackup(this)">
+          <div class="bk-result" id="backupResult" hidden></div>
+          <button class="settings-save-btn btn-green" id="backupBtn" onclick="document.getElementById('backupFile').click()"><i class="ti ti-upload"></i> Zaxira faylini tanlash</button>
         </div>
         <div id="ssCats" class="settings-section card-cyan">
           <div class="settings-section-title">🗂 KATEGORIYALAR</div>
@@ -7590,6 +7611,51 @@ function settJump(id) {
   const el = document.getElementById(id); if (!el) return;
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   el.classList.remove('sett-flash'); void el.offsetWidth; el.classList.add('sett-flash');
+}
+// ===== ZAXIRADAN TIKLASH =====
+let backupBlob = null;
+async function sendBackupFile(dry) {
+  const res = await fetch('/api/admin/backup/restore' + (dry ? '?dry=1' : ''), {
+    method: 'POST', headers: { ...adminHeaders(), 'Content-Type': 'application/octet-stream' }, body: backupBlob });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || 'Fayl qabul qilinmadi');
+  return d;
+}
+const BK_LABELS = [['orders', 'Buyurtmalar'], ['users', 'Mijozlar'], ['products', 'Mahsulotlar'], ['reviews', 'Sharhlar']];
+async function previewBackup(inp) {
+  const f = inp.files && inp.files[0]; inp.value = '';
+  if (!f) return;
+  const box = document.getElementById('backupResult'), btn = document.getElementById('backupBtn');
+  if (f.size > 60 * 1048576) { showToast('Fayl juda katta (60 MB dan oshmasin)', '⚠️', 'var(--orange)'); return; }
+  backupBlob = f;
+  btn.classList.add('btn-loading'); box.hidden = true;
+  try {
+    const d = await sendBackupFile(true);
+    const total = Object.values(d.add).reduce((a, b) => a + b, 0);
+    box.innerHTML = `<div class="bk-file"><i class="ti ti-file-zip"></i><span>${escText(f.name)}</span></div>
+      <div class="bk-grid">${BK_LABELS.map(([k, l]) => `<div><small>${l}</small><b>${numFmt(d.found[k] || 0)}</b><em class="${d.add[k] ? 'on' : ''}">${d.add[k] ? '+' + numFmt(d.add[k]) + ' yangi' : 'hammasi bor'}</em></div>`).join('')}</div>
+      ${total ? `<button class="settings-save-btn btn-green" id="backupApplyBtn" onclick="applyBackup()"><i class="ti ti-restore"></i> ${numFmt(total)} ta yozuvni tiklash</button>`
+              : `<div class="as-hint" style="margin:0">Bu fayldagi hamma narsa allaqachon bazada bor — tiklash shart emas.</div>`}`;
+    box.hidden = false;
+    btn.classList.add('bk-alt'); btn.innerHTML = '<i class="ti ti-file-search"></i> Boshqa fayl tanlash';
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); backupBlob = null; }
+  finally { btn.classList.remove('btn-loading'); }
+}
+async function applyBackup() {
+  if (!backupBlob) return;
+  if (!await confirmAsync("Zaxiradagi yo'q yozuvlar bazaga qo'shilsinmi? Oldin hozirgi holat Telegramga zaxira qilib yuboriladi.")) return;
+  const btn = document.getElementById('backupApplyBtn');
+  btn && btn.classList.add('btn-loading');
+  try {
+    const d = await sendBackupFile(false);
+    const a = d.added || {};
+    const parts = BK_LABELS.filter(([k]) => a[k]).map(([k, l]) => `${l.toLowerCase()}: ${numFmt(a[k])}`);
+    document.getElementById('backupResult').innerHTML = `<div class="bk-done"><i class="ti ti-circle-check"></i><span>Tiklandi${parts.length ? ' — ' + parts.join(', ') : ''}</span></div>`;
+    backupBlob = null;
+    showToast('Zaxiradan tiklandi', '✓', 'var(--green)');
+    if (a.products) loadProductsFromServer().catch(() => {});
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); }
+  finally { btn && btn.classList.remove('btn-loading'); }
 }
 async function saveAdminIds() {
   const inp = document.getElementById('settAdminTelegramIds'), btn = document.getElementById('adminIdsSaveBtn');
