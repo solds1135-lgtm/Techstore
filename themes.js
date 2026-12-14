@@ -33,7 +33,7 @@
   var ADMIN_SEL = '#admin, #adminLock, #addModal, #editModal, #chekModal, .admin-scope';
   // ?v= — ikonkalar 7 kun keshlanadi; rasmlar almashtirilganda versiyani oshiring (2 — iOS uslubidagi to'plam)
   var WEBP_V = '?v=2';
-  function neonSrc(name) { return WEBP.indexOf(' ' + name + ' ') >= 0 ? 'icons/' + name + '.webp' + WEBP_V : 'icons/t/glossy/' + name + '.svg'; }
+  function neonSrc(name) { return WEBP.indexOf(' ' + name + ' ') >= 0 || missing['glossy/' + name] ? 'icons/' + name + '.webp' + WEBP_V : 'icons/t/glossy/' + name + '.svg'; }
   function iconSrc(name) {
     var t = THEMES[cur];
     if (!t || t.icons === 'webp') return neonSrc(name);
@@ -44,7 +44,7 @@
     var src = img.getAttribute('src');
     if (!src) return;
     var m = ICON_RE.exec(src);
-    if (!m) return;
+    if (!m || img.hasAttribute('data-keep-src')) return;   // brend logotiplari (Click va h.k.) almashtirilmaydi
     // Admin panel har doim neon ko'rinishda — u yerda asl ikonkalar
     var want = img.closest && img.closest(ADMIN_SEL) ? neonSrc(m[2]) : iconSrc(m[2]);
     // Bir marta almashtiramiz; rasm ochilmay boshqa kod (xato bo'lsa) o'zgartirsa — qayta tegmaymiz
@@ -65,7 +65,10 @@
     var m = ICON_RE.exec(img.getAttribute('src') || '');
     if (!m || !/\.svg/.test(img.getAttribute('src'))) return;
     e.stopImmediatePropagation();
-    missing[THEMES[cur].icons + '/' + m[2]] = 1;
+    // Qaysi to'plamda yo'qligi so'ralgan manzildan olinadi (neon dizayn yaltiroq to'plamdan so'raydi) —
+    // aks holda rasm SVG <-> WEBP orasida cheksiz almashinib, serverga to'xtovsiz 404 so'rov ketardi
+    var set = /icons\/t\/([a-z]+)\//.exec(img.getAttribute('src') || '');
+    missing[(set ? set[1] : THEMES[cur].icons) + '/' + m[2]] = 1;
     img.__thSet = 'icons/' + m[2] + '.webp';
     img.setAttribute('src', img.__thSet);
   }, true);
