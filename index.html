@@ -3141,6 +3141,9 @@ details.ap-sec[open] > :not(summary) { animation: apOpen .28s ease both; }
 .oc-head-l { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .oc-ico { width: 42px; height: 42px; border-radius: 13px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 21px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); }
 .oc-num { white-space: nowrap; font-size: 16px; font-weight: 800; letter-spacing: -.2px; }
+.oc-head-l > div:last-child { min-width: 0; }
+.oc-num { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) { .oc-num-w { display: none; } .oc-status { padding: 0 9px; } }
 .oc-date { font-size: 12px; color: var(--text3); margin-top: 3px; font-weight: 600; }
 .oc-status { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 14px; font-size: 12px; font-weight: 800; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
 .oc-status i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
@@ -9842,7 +9845,9 @@ function renderServerOrders() {
   const fmtShort = ts => { if (!ts) return ''; const d = new Date(ts); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
   const STEP_LABELS = ['Berildi', 'Tasdiqlandi', "Yo'lda", 'Yetdi'];
   el.innerHTML = list.map(o => {
-    const ui = ORDER_STATUS_UI[o.status] || ORDER_STATUS_UI.pending;
+    let ui = ORDER_STATUS_UI[o.status] || ORDER_STATUS_UI.pending;
+    // Filialga yetib kelgan, lekin hali olinmagan — "Yo'lda" emas, aniq holat ko'rsatiladi
+    if (o.status === 'shipped' && o.bts && o.bts.arrived) ui = { ...ui, text: 'Filialda', color: 'var(--green)' };
     const items = Array.isArray(o.items) && o.items.length ? o.items : [{ name: o.products, qty: 1 }];
     const itemsHtml = items.map(it => {
       const p = products.find(x => String(x.id) === String(it.id)) || products.find(x => x.name === it.name);
@@ -9895,7 +9900,7 @@ function renderServerOrders() {
     const STATUS_ICO = { pending: 'ti-clock', confirmed: 'ti-package', paid: 'ti-package', shipped: 'ti-truck', delivered: 'ti-circle-check', rejected: 'ti-alert-circle' };
     return `<div class="oc oc-${o.status || 'pending'}" style="--c:${ui.color}">
       <div class="oc-head">
-        <div class="oc-head-l"><div class="oc-ico"><i class="ti ${STATUS_ICO[o.status] || 'ti-clock'}"></i></div><div><div class="oc-num">Buyurtma ${escText(o.orderNum)}</div><div class="oc-date">${fmtDate(o.createdAt)}</div></div></div>
+        <div class="oc-head-l"><div class="oc-ico"><i class="ti ${STATUS_ICO[o.status] || 'ti-clock'}"></i></div><div><div class="oc-num"><span class="oc-num-w">Buyurtma </span>${escText(o.orderNum)}</div><div class="oc-date">${fmtDate(o.createdAt)}</div></div></div>
         <span class="oc-status" style="--c:${ui.color}"><i></i>${ui.text}</span>
       </div>
       <div class="oc-items">${itemsHtml}</div>
