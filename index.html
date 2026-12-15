@@ -5028,6 +5028,8 @@ html[data-theme] #cart #cartContent > .cart-checkout-bar.ccb-sw { padding: 6px !
 @keyframes ccbChev { 0%, 100% { opacity: .15; } 40% { opacity: .9; } }
 html[data-theme] .cart-checkout-bar .ccb-knob { position: relative; z-index: 1; width: auto !important; height: 48px; margin: 0 !important; padding: 0 16px 0 20px !important; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 15px; font: 800 15px var(--font-head); letter-spacing: 0.01em; white-space: nowrap; transform: translateX(var(--x)); touch-action: none; cursor: grab; }
 .ccb-swipe.drag .ccb-knob { cursor: grabbing; }
+html[data-theme] .ccb-swipe:not(.anim) .ccb-knob { transition: none; }   /* barmoqdan orqada qolmasin */
+html[data-theme] .ccb-swipe:not(.anim) .ccb-fill { transition: none; }
 .ccb-knob svg { width: 20px; height: 20px; flex-shrink: 0; }
 .ccb-swipe.anim .ccb-knob, .ccb-swipe.anim .ccb-fill { transition: transform .32s cubic-bezier(0.34,1.4,0.64,1), width .32s cubic-bezier(0.34,1.4,0.64,1); }
 .ccb-swipe.anim .ccb-label { transition: opacity .25s ease; }
@@ -9271,7 +9273,7 @@ function initCheckoutSwipe(track) {
     track.style.setProperty('--x', x + 'px');
     track.style.setProperty('--p', max ? (x / max).toFixed(3) : 0);
   };
-  const measure = () => { const pad = parseFloat(getComputedStyle(track).paddingLeft) || 0; max = Math.max(0, track.clientWidth - knob.offsetWidth - pad * 2); };
+  const measure = () => { const pad = parseFloat(getComputedStyle(track).paddingLeft) || 0; max = Math.max(0, track.clientWidth - knob.offsetWidth - pad * 2); track.style.setProperty('--kw', knob.offsetWidth + 'px'); };
   knob.addEventListener('pointerdown', e => {
     if (done) return;
     measure(); dragging = true; moved = false; startX = e.clientX - x;
@@ -9303,6 +9305,9 @@ function initCheckoutSwipe(track) {
   knob.addEventListener('pointercancel', release);
   // Klaviatura (Enter/Space) — surib bo'lmaydigan foydalanuvchilar uchun
   knob.addEventListener('click', e => { if (e.detail === 0) goCheckout(); });
+  // Savat yashirin holatda chizilsa, tugma kengligi 0 bo'ladi — ko'rinishi bilan qayta o'lchanadi
+  if (window.ResizeObserver) new ResizeObserver(() => { if (!dragging) measure(); }).observe(knob);
+  else requestAnimationFrame(measure);
   set(0, false);
 }
 function goCheckout() {
