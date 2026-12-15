@@ -5015,6 +5015,30 @@ html.has-shop-logo .home-header .logo-mark { display: inline-block !important; }
 .ccb-total b { display: block; font-size: clamp(15px, 4.3vw, 18px); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cart-checkout-bar .ccb-btn { width: auto; flex: none; height: 48px; margin: 0; padding: 0 16px; font-size: 14.5px; display: inline-flex; align-items: center; gap: 8px; border-radius: 16px; }
 #cartContent:has(.cart-checkout-bar) { padding-bottom: 0; }
+/* Suriladigan "Rasmiylashtirish" */
+.cart-checkout-bar.ccb-sw { padding: 6px; }
+html[data-theme] #cart #cartContent > .cart-checkout-bar.ccb-sw { padding: 6px !important; }
+.ccb-swipe { --x: 0px; --p: 0; position: relative; flex: 1; min-width: 0; height: 56px; padding: 4px; box-sizing: border-box; border-radius: 19px; overflow: hidden; background: rgb(var(--ac-rgb) / 0.12); border: 1px solid rgb(var(--ac-rgb) / 0.22); user-select: none; -webkit-user-select: none; }
+.ccb-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--x) + 8px); border-radius: inherit; background: linear-gradient(90deg, rgb(var(--ac-rgb) / 0.10), rgb(var(--ac-rgb) / 0.38)); pointer-events: none; }
+.ccb-label { position: absolute; top: 0; bottom: 0; right: 14px; display: flex; align-items: center; gap: 0; color: var(--text); pointer-events: none; opacity: calc(1 - var(--p) * 1.8); }
+.ccb-label i { display: flex; margin-left: -6px; animation: ccbChev 1.5s ease-in-out infinite; opacity: .15; }
+.ccb-label i:nth-child(2) { animation-delay: .18s; }
+.ccb-label i:nth-child(3) { animation-delay: .36s; }
+.ccb-label svg { width: 20px; height: 20px; }
+@keyframes ccbChev { 0%, 100% { opacity: .15; } 40% { opacity: .9; } }
+html[data-theme] .cart-checkout-bar .ccb-knob { position: relative; z-index: 1; width: auto !important; height: 48px; margin: 0 !important; padding: 0 16px 0 20px !important; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 15px; font: 800 15px var(--font-head); letter-spacing: 0.01em; white-space: nowrap; transform: translateX(var(--x)); touch-action: none; cursor: grab; }
+.ccb-swipe.drag .ccb-knob { cursor: grabbing; }
+/* Savat sahifasining ochilish animatsiyasi tugagach ham transform qolib ketmasin ("forwards"): aks holda butun sahifa
+   "backdrop root" bo'lib, pastki shisha panel ortidagi kontentni xiralashtira olmaydi */
+#cart.screen.active { animation-fill-mode: backwards; }
+html[data-theme] .ccb-swipe:not(.anim) .ccb-knob { transition: none; }   /* barmoqdan orqada qolmasin */
+html[data-theme] .ccb-swipe:not(.anim) .ccb-fill { transition: none; }
+.ccb-knob svg { width: 20px; height: 20px; flex-shrink: 0; }
+.ccb-swipe.anim .ccb-knob, .ccb-swipe.anim .ccb-fill { transition: transform .32s cubic-bezier(0.34,1.4,0.64,1), width .32s cubic-bezier(0.34,1.4,0.64,1); }
+.ccb-swipe.anim .ccb-label { transition: opacity .25s ease; }
+.ccb-swipe.nudge .ccb-knob { animation: ccbNudge .6s ease; }
+@keyframes ccbNudge { 0%, 100% { translate: 0 0; } 30% { translate: 22px 0; } 55% { translate: -3px 0; } 75% { translate: 8px 0; } }
+@media (prefers-reduced-motion: reduce) { .ccb-label i { animation: none; opacity: .5; } }
 .ccb-total b small { display: inline; font-size: 12px; font-weight: 700; color: var(--text2); }
 .ccb-total b { overflow: visible; text-overflow: clip; }
 html[data-theme] .cart-checkout-bar .ccb-btn { letter-spacing: 0.01em; white-space: nowrap; }
@@ -5024,6 +5048,8 @@ html[data-theme] .cart-checkout-bar .ccb-btn { letter-spacing: 0.01em; white-spa
 @media (max-width: 1023px) { html[data-theme] #cart .cart-checkout-bar { margin-top: 14px; margin-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px)) - 24px); } }
 /* sticky "bottom" sahifa konteynerining pastki ichki bo'shlig'idan hisoblanadi — telefonda u 112px (themes.css) */
 @media (max-width: 1023px) { html[data-theme] #cart { --scr-pad: 112px; } }
+/* Suriladigan "Buyurtma" paneli ekranda suzib yurmaydi — sahifa oxirida, xulosa kartasi ostida turadi */
+html[data-theme] #cart .cart-checkout-bar.ccb-sw { position: relative; bottom: auto; margin-bottom: 0; }
 .ccb-total b small { display: inline; font-size: 12px; font-weight: 700; color: var(--text2); }
 /* Kompyuter: "Rasmiylashtirish" paneli o'ng ustunda, xulosa kartasi ostida va uning kengligida turadi (avval siljib, bo'shliqda osilib qolardi) */
 @media (min-width: 1024px) {
@@ -9231,12 +9257,64 @@ function renderCart() {
       <div class="summary-row summary-total"><span>Jami</span><span style="color:var(--accent)" id="cartTotal">${sub} so'm</span></div>
       ${saved > 0 ? `<div class="sum-saved-pill">🎉 Siz ${numFmt(saved)} so'm tejayapsiz</div>` : ''}
     </div>
-    <div class="cart-checkout-bar">
-      <div class="ccb-total"><small>Jami</small><b>${sub} <small>so'm</small></b></div>
-      <button class="checkout-btn ccb-btn" onclick="goCheckout()">Rasmiylashtirish <i class="ti ti-arrow-right" style="font-size:17px"></i></button>
+    <div class="cart-checkout-bar ccb-sw">
+      <div class="ccb-swipe" id="ccbSwipe">
+        <div class="ccb-fill"></div>
+        <div class="ccb-label" aria-hidden="true"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></i></div>
+        <button class="checkout-btn ccb-knob" aria-label="Buyurtma berish — o'ngga suring"><span>Buyurtma</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
     </div>`;
+  initCheckoutSwipe(document.getElementById('ccbSwipe'));
 }
 
+// "Rasmiylashtirish": tugmani o'ngga surib oxiriga yetkazilganda keyingi bosqichga o'tiladi
+function initCheckoutSwipe(track) {
+  if (!track) return;
+  const knob = track.querySelector('.ccb-knob');
+  let startX = 0, x = 0, max = 0, dragging = false, moved = false, done = false;
+  const set = (v, anim) => {
+    x = Math.max(0, Math.min(max, v));
+    track.classList.toggle('anim', !!anim);
+    track.style.setProperty('--x', x + 'px');
+    track.style.setProperty('--p', max ? (x / max).toFixed(3) : 0);
+  };
+  const measure = () => { const pad = parseFloat(getComputedStyle(track).paddingLeft) || 0; max = Math.max(0, track.clientWidth - knob.offsetWidth - pad * 2); track.style.setProperty('--kw', knob.offsetWidth + 'px'); };
+  knob.addEventListener('pointerdown', e => {
+    if (done) return;
+    measure(); dragging = true; moved = false; startX = e.clientX - x;
+    knob.setPointerCapture(e.pointerId);
+    track.classList.add('drag');
+  });
+  knob.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const v = e.clientX - startX;
+    if (Math.abs(v - x) > 2) moved = true;
+    set(v, false);
+  });
+  const release = () => {
+    if (!dragging) return;
+    dragging = false; track.classList.remove('drag');
+    if (max && x >= max * 0.85) {
+      done = true; set(max, true);
+      try { tg?.HapticFeedback?.notificationOccurred('success'); } catch (e) {}
+      setTimeout(() => { goCheckout(); setTimeout(() => { done = false; set(0, false); }, 600); }, 180);
+    } else {
+      set(0, true);
+      if (!moved) {   // shunchaki bosildi — surish kerakligini ko'rsatamiz
+        track.classList.remove('nudge'); void track.offsetWidth; track.classList.add('nudge');
+        try { tg?.HapticFeedback?.impactOccurred('light'); } catch (e) {}
+      }
+    }
+  };
+  knob.addEventListener('pointerup', release);
+  knob.addEventListener('pointercancel', release);
+  // Klaviatura (Enter/Space) — surib bo'lmaydigan foydalanuvchilar uchun
+  knob.addEventListener('click', e => { if (e.detail === 0) goCheckout(); });
+  // Savat yashirin holatda chizilsa, tugma kengligi 0 bo'ladi — ko'rinishi bilan qayta o'lchanadi
+  if (window.ResizeObserver) new ResizeObserver(() => { if (!dragging) measure(); }).observe(knob);
+  else requestAnimationFrame(measure);
+  set(0, false);
+}
 function goCheckout() {
   for (const c of cart) {
     const p = products.find(x => x.id === c.id);

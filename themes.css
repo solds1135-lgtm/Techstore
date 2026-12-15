@@ -1321,3 +1321,80 @@ html[data-theme="neon"] :is(#addImgGrid, #editImgGrid) > div {
   border: 1px solid var(--pg-field-border);
   box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.12);
 }
+
+/* ===== Savat: suriladigan "Buyurtma" tugmasi — Apple Liquid Glass (neon) =====
+   Material — rang emas: shaffof to'q-ko'k shisha kapsula, ichida biroz yorqinroq ko'k-kulrang shisha tugma.
+   Panel blur'i ::before qatlamida (panelning o'zi "backdrop root" bo'lmasin — aks holda tugma ortini ko'rmaydi). */
+
+/* 1. Asosiy kapsula */
+html[data-theme="neon"] .cart-checkout-bar.ccb-sw {
+  border-radius: 999px !important; padding: 5px !important;
+  background: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border: 1px solid rgba(214, 228, 255, 0.16) !important;      /* tashqi qirra */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),                    /* tepa ichki yorug' chiziq */
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 12px 22px -16px rgba(255, 255, 255, 0.20),          /* egilgan tepa yuzaga tushgan yorug'lik */
+    inset 0 -14px 20px -16px rgba(150, 180, 240, 0.16),         /* pastki qirrada sinib qaytgan nur */
+    0 22px 40px -18px rgba(0, 6, 28, 0.75),                     /* yumshoq tabiiy soya */
+    0 2px 6px rgba(0, 6, 28, 0.25) !important;
+}
+html[data-theme="neon"] .cart-checkout-bar.ccb-sw::before {      /* shisha tanasi: shaffof to'q-ko'k + haqiqiy blur */
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(30, 44, 88, 0.40) 0%, rgba(14, 22, 52, 0.46) 100%);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35); backdrop-filter: blur(24px) saturate(1.35);
+}
+html[data-theme="neon"] .cart-checkout-bar.ccb-sw::after {       /* qirradagi sinish: tepada va pastda yorug', yonlarda xira */
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.05) 30%, rgba(255, 255, 255, 0.02) 70%, rgba(190, 210, 255, 0.22) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+/* Ichki ikkinchi qirra (qatlamli shisha) — botiq ariqcha */
+html[data-theme="neon"] .ccb-swipe {
+  border-radius: 999px; background: rgba(8, 14, 36, 0.10); border: 1px solid rgba(214, 228, 255, 0.07);
+  box-shadow: inset 0 1px 2px rgba(0, 4, 20, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+/* Surilgan iz — rang emas, nozik oq yorug'lik */
+html[data-theme="neon"] .ccb-fill {
+  left: 4px; top: 4px; bottom: 4px; width: calc(var(--x) + var(--kw, 0px)); border-radius: 999px;
+  background: linear-gradient(90deg, rgba(200, 215, 245, 0) 0%, rgba(200, 215, 245, 0.09) 100%);
+}
+
+/* 3. O'ngdagi uchta belgi: kulrang-ko'k, surilgan sari yorqinlashadi */
+html[data-theme="neon"] .ccb-label { color: rgb(168, 186, 222); opacity: calc(0.55 + var(--p) * 0.45); right: 16px; }
+html[data-theme="neon"] .ccb-label i { opacity: calc(0.28 + var(--p) * 0.6); animation-name: ccbChevGlass; }
+html[data-theme="neon"] .ccb-label svg { width: 17px; height: 17px; }
+@keyframes ccbChevGlass { 0%, 100% { opacity: calc(0.28 + var(--p, 0) * 0.6); } 40% { opacity: 0.95; } }
+
+/* 2. Ichki "Buyurtma" shisha tugmasi — ko'k-kulrang, kapsuladan biroz yorqinroq */
+html[data-theme="neon"] .cart-checkout-bar .ccb-knob {
+  isolation: isolate; overflow: hidden; border: 0 !important; border-radius: 999px !important;
+  color: #fff; text-shadow: 0 1px 1.5px rgba(0, 8, 30, 0.4);
+  background: linear-gradient(180deg, rgba(196, 212, 240, 0.26) 0%, rgba(150, 172, 214, 0.13) 52%, rgba(170, 192, 230, 0.19) 100%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.2) brightness(1.12); backdrop-filter: blur(10px) saturate(1.2) brightness(1.12);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.65),           /* tepa qirra yaltirog'i */
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.16),
+    inset 0 10px 14px -12px rgba(255, 255, 255, 0.45),     /* ichki yorug'lik */
+    inset 0 -10px 14px -12px rgba(0, 10, 40, 0.35),        /* qalinlik */
+    0 6px 16px -6px rgba(0, 6, 28, 0.6),                   /* yumshoq soya */
+    0 1px 2px rgba(0, 6, 28, 0.3) !important;
+}
+html[data-theme="neon"] .cart-checkout-bar .ccb-knob::before {     /* tepadagi yuqori qirra aksi */
+  content: ''; position: absolute; z-index: -1; inset: 1px 6% auto 6%; height: 52%; pointer-events: none;
+  border-radius: 999px 999px 45% 45% / 999px 999px 60% 60%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0.05) 75%, rgba(255, 255, 255, 0) 100%);
+}
+html[data-theme="neon"] .cart-checkout-bar .ccb-knob::after {      /* ingichka nurli qirra: chap-tepa va o'ng-pastda yorqin */
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.80) 0%, rgba(255, 255, 255, 0.16) 28%, rgba(255, 255, 255, 0.04) 52%, rgba(255, 255, 255, 0.12) 76%, rgba(220, 232, 255, 0.50) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+html[data-theme="neon"] .cart-checkout-bar .ccb-knob > :not(.ripple-wave) { position: relative; z-index: 1; }
+html[data-theme="neon"] .cart-checkout-bar .ccb-knob .ripple-wave { background: rgba(255, 255, 255, 0.22); }
+html[data-theme="neon"] .ccb-swipe.drag .ccb-knob { transform: translateX(var(--x)) scale(1.035); }
+/* Android: blur o'chirilgan (tezlik uchun) — panel to'q, shisha "muz" bo'lib qoladi */
+html.android[data-theme="neon"] .cart-checkout-bar.ccb-sw::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(18, 28, 62, 0.96); }
