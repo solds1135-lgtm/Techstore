@@ -2716,6 +2716,15 @@ async function computeFunnel(days) {
   const totals = rows.reduce((t, r) => ({ views: t.views + r.views, carts: t.carts + r.carts, orders: t.orders + r.orders }), { views: 0, carts: 0, orders: 0 });
   return { days, since: firstDay || null, totals, rows };
 }
+// "Kelganda xabar bering": har mahsulotni nechta mijoz kutyapti (admin mahsulotlar ro'yxati uchun)
+app.get('/api/admin/waitlist-counts', apiRateLimiter, verifyAdmin, async (req, res) => {
+  try {
+    const all = (await firebaseGet('waitlist')) || {};
+    const out = {};
+    for (const [pid, users] of Object.entries(all)) { const n = users && typeof users === 'object' ? Object.keys(users).length : 0; if (n) out[pid] = n; }
+    res.json(out);
+  } catch (e) { logRes500(res, e); }
+});
 app.get('/api/admin/funnel', apiRateLimiter, verifyAdmin, async (req, res) => {
   try {
     res.json(await computeFunnel(Math.min(90, Math.max(1, parseInt(req.query.days) || 30))));
@@ -3759,6 +3768,88 @@ app.delete('/api/admin/products-trash/:key', apiRateLimiter, verifyAdmin, async 
   try { res.json({ success: true, removed: await purgeTrash(req.params.key) }); } catch (e) { logRes500(res, e); }
 });
 
+// ===== ZAXIRADAN TIKLASH =====
+// Bot har kuni yuboradigan "techstore-backup-*.json.gz" fayli admin paneldan yuklanadi.
+// Faqat YO'Q yozuvlar qo'shiladi (mavjud buyurtma, mijoz, sharh va mahsulot o'zgarmaydi),
+// sozlamalar (karta, bot tokeni, adminlar) umuman tegilmaydi. ?dry=1 — faqat nima qo'shilishini ko'rsatadi.
+const objOf = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+const listOf = v => Array.isArray(v) ? v.filter(Boolean) : Object.values(objOf(v)).filter(Boolean);
+function parseBackupFile(buf) {
+  if (!Buffer.isBuffer(buf) || !buf.length) throw Object.assign(new Error('Fayl bo\'sh'), { status: 400 });
+  let raw = buf;
+  try {
+    if (buf[0] === 0x1f && buf[1] === 0x8b) raw = require('zlib').gunzipSync(buf, { maxOutputLength: 300 * 1048576 });
+  } catch (_) { throw Object.assign(new Error('Faylni ochib bo\'lmadi (.json.gz buzilgan)'), { status: 400 }); }
+  let d;
+  try { d = JSON.parse(raw.toString('utf8')); } catch (_) { throw Object.assign(new Error('Bu zaxira fayli emas (JSON o\'qilmadi)'), { status: 400 }); }
+  if (!d || typeof d !== 'object' || Array.isArray(d) || !['products', 'orders', 'users', 'reviews'].some(k => k in d)) {
+    throw Object.assign(new Error('Bu zaxira fayli emas: mahsulot, buyurtma yoki mijozlar topilmadi'), { status: 400 });
+  }
+  return d;
+}
+const safeKey = k => { try { assertDbPath(String(k)); return !String(k).includes('/'); } catch (_) { return false; } };
+async function planRestore(d) {
+  const [curOrders, curUsers, curProducts] = await Promise.all([
+    firebaseGet('orders').then(objOf), firebaseGet('users').then(objOf), getProducts(true)]);
+  const orders = Object.entries(objOf(d.orders)).filter(([k, v]) => v && typeof v === 'object' && safeKey(k) && !(k in curOrders));
+  const users = Object.entries(objOf(d.users)).filter(([k, v]) => v && typeof v === 'object' && safeKey(k) && !(k in curUsers));
+  const have = new Set(curProducts.map(p => String(p.id)));
+  const products = listOf(d.products).filter(p => p && typeof p === 'object' && p.id != null && p.name && !have.has(String(p.id)));
+  const reviews = [];
+  for (const [pid, rs] of Object.entries(objOf(d.reviews))) {
+    if (!safeKey(pid)) continue;
+    const cur = objOf(await firebaseGet(`reviews/${pid}`));
+    for (const [rid, r] of Object.entries(objOf(rs))) if (r && typeof r === 'object' && safeKey(rid) && !(rid in cur)) reviews.push([pid, rid, r]);
+  }
+  const found = { products: listOf(d.products).length, orders: Object.keys(objOf(d.orders)).length,
+    users: Object.keys(objOf(d.users)).length, reviews: Object.values(objOf(d.reviews)).reduce((n, r) => n + Object.keys(objOf(r)).length, 0) };
+  return { found, orders, users, products, reviews };
+}
+async function patchInChunks(base, entries) {
+  for (let i = 0; i < entries.length; i += 200) await firebasePatch(base, Object.fromEntries(entries.slice(i, i + 200)));
+}
+async function applyRestore(d, plan) {
+  // Mahsulot rasmlari zaxirada "productImages" tugunida — havolalar to'liq rasmga aylantiriladi
+  const imgs = objOf(d.productImages);
+  const fix = v => (isImgRef(v) ? (typeof imgs[v.slice(IMG_REF.length)] === 'string' && imgs[v.slice(IMG_REF.length)].startsWith('data:image/') ? imgs[v.slice(IMG_REF.length)] : '') : v);
+  const prods = plan.products.map(p => ({ ...p, image: fix(p.image), ...(Array.isArray(p.images) ? { images: p.images.map(fix).filter(Boolean) } : {}) }));
+  let addedProducts = 0;
+  if (prods.length) {
+    addedProducts = await mutateProducts(list => {
+      const have = new Set(list.map(p => String(p.id)));
+      const add = prods.filter(p => !have.has(String(p.id)));
+      return { list: list.concat(add), result: add.length };
+    });
+  }
+  await patchInChunks('users', plan.users);
+  await patchInChunks('orders', plan.orders);
+  const byPid = new Map();
+  for (const [pid, rid, r] of plan.reviews) { if (!byPid.has(pid)) byPid.set(pid, []); byPid.get(pid).push([rid, r]); }
+  for (const [pid, rs] of byPid) await patchInChunks(`reviews/${pid}`, rs);
+  if (plan.reviews.length) invalidateRatings();
+  return { products: addedProducts, orders: plan.orders.length, users: plan.users.length, reviews: plan.reviews.length };
+}
+let restoreBusy = false;
+app.post('/api/admin/backup/restore', apiRateLimiter, verifyAdmin, express.raw({ type: () => true, limit: '60mb' }), async (req, res) => {
+  if (restoreBusy) return res.status(409).json({ error: 'Tiklash allaqachon ketmoqda, biroz kuting' });
+  restoreBusy = true;
+  try {
+    const d = parseBackupFile(req.body);
+    const plan = await planRestore(d);
+    const add = { products: plan.products.length, orders: plan.orders.length, users: plan.users.length, reviews: plan.reviews.length };
+    if (req.query.dry === '1') return res.json({ dry: true, found: plan.found, add });
+    if (!Object.values(add).some(Boolean)) return res.json({ success: true, added: add, note: 'Hammasi allaqachon bor — hech narsa qo\'shilmadi' });
+    // Tiklashdan oldin hozirgi holat adminlarga zaxira qilib yuboriladi (xato bo'lsa ham qaytish yo'li qolsin)
+    await botFeatures.sendBackup(ADMIN_IDS).catch(e => console.warn('Tiklash oldidan zaxira yuborilmadi:', e.message));
+    const added = await applyRestore(d, plan);
+    console.log(`💾 Zaxiradan tiklandi (${(req.adminUser && req.adminUser.id) || 'admin'}):`, JSON.stringify(added));
+    res.json({ success: true, added });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    logRes500(res, e);
+  } finally { restoreBusy = false; }
+});
+
 // Foydalanuvchini ro'yxatdan o'tkazish/yangilash (WebApp ochilganda)
 app.post('/api/users/register', apiRateLimiter, async (req, res) => {
   const initData = req.headers['x-telegram-init-data'];
@@ -4684,6 +4775,24 @@ async function ownOrder(req, res) {
   return { user, order };
 }
 
+// Mijoz to'lovi hali kelmagan buyurtmani o'zi bekor qiladi. Avval bank xabarlari qayta tekshiriladi:
+// pul o'tkazib bo'lingan bo'lsa, buyurtma bekor qilinmaydi (aks holda to'lov "egasiz" qolardi).
+app.post('/api/me/orders/:id/cancel', apiRateLimiter, async (req, res) => {
+  try {
+    const r = await ownOrder(req, res); if (!r) return;
+    if (r.order.status === 'pending') {
+      await paywatch.checkNow().catch(e => console.warn('Bekor qilishdan oldin tekshirishda xato:', e.message));
+      const now = await firebaseGet(`orders/${req.params.id}`);
+      if (now && ['confirmed', 'paid', 'shipped', 'delivered'].includes(now.status)) {
+        return res.status(409).json({ error: "To'lovingiz kelgan — buyurtma tasdiqlandi, uni bekor qilib bo'lmaydi. Savol bo'lsa, adminga yozing.", paid: true });
+      }
+    }
+    const reason = sanitizeInput(String(req.body?.reason || '')).slice(0, 200);
+    const result = await cancelOrderByCustomer(req.params.id, r.user.id, reason);
+    if (result && result.error) return res.status(400).json(result);
+    res.json({ success: true });
+  } catch (e) { logRes500(res, e); }
+});
 app.post('/api/me/orders/:id/delivered', apiRateLimiter, async (req, res) => {
   try {
     const r = await ownOrder(req, res); if (!r) return;

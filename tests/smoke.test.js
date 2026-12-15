@@ -236,3 +236,59 @@ test('saqlash joyi admin sozlamalarida ko\'rinadi (Firebase ishlayapti — doimi
   assert.equal(got.storage.mode, 'firebase');
   assert.equal(got.storage.persistent, true);
 });
+
+test('zaxiradan tiklash: faqat yo\'q yozuvlar qo\'shiladi, mavjudlari o\'zgarmaydi', async () => {
+  const h = { 'x-telegram-init-data': sign(ADMIN_ID), 'content-type': 'application/octet-stream' };
+  const zlib = require('node:zlib');
+  let db = await (await fetch(`http://127.0.0.1:${FB_PORT}/__dump`)).json();
+  const ref = String(db.products.find(p => p.id === 1001).image);
+  const backup = {
+    products: [{ id: 1001, name: 'Eski nom', price: 1 }, { id: 2001, name: 'Zaxiradagi', brand: 'Z', price: 99000, cat: 'Audio', stock: 3, image: ref, images: [ref] }],
+    productImages: { [ref.replace('fbimg:', '')]: db.productImages[ref.replace('fbimg:', '')] },
+    orders: { o_zaxira1: { status: 'delivered', total: 99000, createdAt: 1 } },
+    users: { 555: { id: 555, first_name: 'Zaxira' } },
+    reviews: { 2001: { r1: { rating: 5, text: 'ok' } } },
+    settings: { card: { number: '0000000000000000' } },
+  };
+  const gz = zlib.gzipSync(JSON.stringify(backup));
+  // Imzosiz — rad etiladi; buzuq fayl — 400
+  assert.equal((await fetch(`${BASE}/api/admin/backup/restore`, { method: 'POST', body: gz })).status, 401);
+  assert.equal((await fetch(`${BASE}/api/admin/backup/restore`, { method: 'POST', headers: h, body: Buffer.from('salom') })).status, 400);
+  const dry = await (await fetch(`${BASE}/api/admin/backup/restore?dry=1`, { method: 'POST', headers: h, body: gz })).json();
+  assert.deepEqual(dry.add, { products: 1, orders: 1, users: 1, reviews: 1 });
+  db = await (await fetch(`http://127.0.0.1:${FB_PORT}/__dump`)).json();
+  assert.ok(!db.orders || !db.orders.o_zaxira1, 'dry rejimida yozilmasligi kerak');
+  const r = await (await fetch(`${BASE}/api/admin/backup/restore`, { method: 'POST', headers: h, body: gz })).json();
+  assert.deepEqual(r.added, { products: 1, orders: 1, users: 1, reviews: 1 });
+  db = await (await fetch(`http://127.0.0.1:${FB_PORT}/__dump`)).json();
+  assert.ok(db.orders.o_zaxira1 && db.users['555'] && db.reviews['2001'].r1);
+  assert.equal(db.products.find(p => p.id === 1001).name, 'Katta rasmli', 'mavjud mahsulot o\'zgarib ketdi');
+  assert.notEqual((db.settings.card || {}).number, '0000000000000000', 'sozlamalar tiklanmasligi kerak');
+  const list = await (await fetch(`${BASE}/api/products`)).json();
+  assert.ok(list.some(p => p.id === 2001 && p.image), 'zaxiradagi mahsulot rasmi bilan qo\'shilmadi');
+  // Ikkinchi marta — hech narsa qo'shilmaydi
+  const again = await (await fetch(`${BASE}/api/admin/backup/restore`, { method: 'POST', headers: h, body: gz })).json();
+  assert.deepEqual(again.added, { products: 0, orders: 0, users: 0, reviews: 0 });
+});
+
+test('admin: mahsulotni kutayotganlar soni', async () => {
+  await fetch(`http://127.0.0.1:${FB_PORT}/waitlist/1001.json`, { method: 'PUT', body: JSON.stringify({ 55: { via: 'miniapp', at: 1 }, 56: { via: 'miniapp', at: 2 } }) });
+  assert.equal((await fetch(`${BASE}/api/admin/waitlist-counts`)).status, 401);
+  const d = await (await fetch(`${BASE}/api/admin/waitlist-counts`, { headers: { 'x-telegram-init-data': sign(ADMIN_ID) } })).json();
+  assert.equal(d['1001'], 2);
+});
+
+test('mijoz to\'lanmagan buyurtmani o\'zi bekor qiladi, begona va to\'langan buyurtmani bekor qila olmaydi', async () => {
+  const put = (id, o) => fetch(`http://127.0.0.1:${FB_PORT}/orders/${id}.json`, { method: 'PUT', body: JSON.stringify(o) });
+  await put('c1', { userId: 4242, status: 'pending', total: 1000, createdAt: Date.now(), orderNum: '#c1' });
+  await put('c2', { userId: 4242, status: 'confirmed', total: 1000, createdAt: Date.now(), orderNum: '#c2' });
+  const h = { 'x-telegram-init-data': sign(4242) };
+  assert.equal((await fetch(`${BASE}/api/me/orders/c1/cancel`, { method: 'POST' })).status, 401);
+  assert.equal((await fetch(`${BASE}/api/me/orders/c1/cancel`, { method: 'POST', headers: { 'x-telegram-init-data': sign(9999) } })).status, 404);
+  assert.equal((await fetch(`${BASE}/api/me/orders/c2/cancel`, { method: 'POST', headers: h })).status, 400);
+  assert.equal((await fetch(`${BASE}/api/me/orders/c1/cancel`, { method: 'POST', headers: h })).status, 200);
+  const db = await (await fetch(`http://127.0.0.1:${FB_PORT}/__dump`)).json();
+  assert.equal(db.orders.c1.status, 'cancelled');
+  assert.equal(db.orders.c1.cancelledBy, 'customer');
+  assert.equal(db.orders.c2.status, 'confirmed');
+});
