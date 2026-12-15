@@ -8173,10 +8173,10 @@ function renderProducts(list, opts = {}) {
         <div class="prod-rating">${p.reviews > 0 && p.rating ? `<span class="stars">★</span><span class="rating-num">${Number(p.rating).toFixed(1)}</span><span style="font-size:10px;color:var(--text3);margin-left:3px">(${p.reviews})</span>` : `<span style="font-size:10px;color:var(--text3)">Hali baholanmagan</span>`}</div>
         <div class="prod-footer">
           <div>
+            ${oldPriceStr?`<div class="prod-old">${oldPriceStr}</div>`:''}
             <div class="prod-price">${priceStr}</div>
-            ${oldPriceStr?`<div style="font-size:10px;color:var(--text3);text-decoration:line-through">${oldPriceStr}</div>`:''}
           </div>
-          <button class="add-btn" onclick="addToCartById(event,${p.id},this)"><i class="ti ti-shopping-cart-plus"></i></button>
+          <button class="add-btn" data-pid="${p.id}" onclick="addToCartById(event,${p.id},this)">${addBtnInner(p.id)}</button>
         </div>
       </div>`;
     card.addEventListener('click', (e) => {
@@ -8186,6 +8186,7 @@ function renderProducts(list, opts = {}) {
     frag.appendChild(card);
   });
   grid.appendChild(frag);
+  syncAddBtns();
 }
 
 // Kartochka va detalda fon kesilmaydi — admin yuklagan surat o'zi ko'rsatiladi
@@ -8963,7 +8964,8 @@ function addToCartById(e, id, btn) {
     btn.innerHTML = `<i class="ti ti-check" style="color:var(--text)"></i>`;
     btn._resetTimer = setTimeout(() => {
       btn.classList.remove('added');
-      btn.innerHTML = `<i class="ti ti-shopping-cart-plus"></i>`;
+      btn.innerHTML = addBtnInner(id);
+      syncAddBtns();
     }, 1300);
   }
 
@@ -9218,7 +9220,26 @@ function updateCartBadge() {
   const total = cart.reduce((s,c)=>s+c.qty,0);
   document.getElementById('cartBadge').textContent = total;
   document.getElementById('cartTabBadge').style.display = total>0?'block':'none';
+  syncAddBtns();
 }
+// Kartadagi savat tugmasi: mahsulot savatda bo'lsa, soni ko'rinadi
+function cartQtyOf(id) { return cart.reduce((s, c) => s + (String(c.id) === String(id) ? c.qty : 0), 0); }
+function addBtnInner(id) { const q = cartQtyOf(id); return `<i class="ti ti-shopping-cart-plus"></i>${q ? `<b class="ab-q">${q}</b>` : ''}`; }
+function syncAddBtns() {
+  document.querySelectorAll('.add-btn[data-pid]').forEach(b => {
+    if (b.classList.contains('added')) return;   // "✓" animatsiyasi tugagach o'zi yangilanadi
+    const q = cartQtyOf(b.dataset.pid);
+    b.classList.toggle('in-cart', q > 0);
+    const cur = b.querySelector('.ab-q');
+    if (q && cur) cur.textContent = q;
+    else if (q || cur) b.innerHTML = addBtnInner(b.dataset.pid);
+  });
+}
+// Mahsulot kartasi bosilganda yengil titrash
+document.addEventListener('click', e => {
+  if (!e.target.closest('.prod-card, .hs-card') || e.target.closest('button')) return;
+  try { tg?.HapticFeedback?.selectionChanged(); } catch (err) {}
+}, true);
 
 function renderCart() {
   const el = document.getElementById('cartContent');
@@ -10176,7 +10197,7 @@ function showFavorites() {
         <div class="prod-info">
           <div class="prod-brand">${escStoredText(p.brand)}</div>
           <div class="prod-name">${escStoredText(p.name)}</div>
-          <div class="prod-footer"><div class="prod-price" style="font-size:12px">${formatPrice(p.price)}</div>
+          <div class="prod-footer"><div><div class="prod-price" style="font-size:12px">${formatPrice(p.price)}</div>${p.discount>0?`<div class="prod-old">${formatPrice(Math.round(p.price/(1-p.discount/100)))}</div>`:''}</div>
           <button class="add-btn" onclick="event.stopPropagation();addProductToCart(products.find(x=>x.id==${p.id}))"><i class="ti ti-shopping-cart-plus"></i></button></div>
         </div>
       </div>`).join('')}</div>`;
@@ -14438,10 +14459,16 @@ function pushRecent(id) {
 }
 function miniCard(p, extra = '') {
   const out = isOutOfStock(p);
+  const low = !out && p.stock !== null && p.stock !== undefined && p.stock !== '' && Number(p.stock) <= 5;
+  const isFav = favorites.has(p.id);
+  const oldPrice = p.discount > 0 ? Math.round(p.price / (1 - p.discount / 100)) : 0;
+  const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
   return `<div class="pd-sim hs-card${out ? ' is-out' : ''}" data-id="${p.id}" onclick="openDetail(${p.id})">
-    <div class="pd-sim-img${cardCut(p)}">${p.image ? `<img src="${cardImg(p)}" alt="" loading="lazy">` : prodIcon(p)}${p.discount > 0 ? `<span class="hs-disc">-${p.discount}%</span>` : ''}${extra}</div>
-    <div class="pd-sim-info"><div class="pd-sim-name">${escText(p.name)}</div>
-      <div class="pd-sim-row"><div class="pd-sim-price">${String(Math.round(p.price)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0')} <small>so'm</small></div>${out ? '' : `<button class="add-btn hs-add" aria-label="Savatga qo'shish" onclick="addToCartById(event,${p.id},this)"><i class="ti ti-shopping-cart-plus"></i></button>`}</div></div>
+    <div class="pd-sim-img${cardCut(p)}">${p.image ? `<img src="${cardImg(p)}" alt="" loading="lazy">` : prodIcon(p)}${p.discount > 0 ? `<span class="hs-disc">-${p.discount}%</span>` : ''}${extra}
+      <button class="fav-btn-card hs-fav ${isFav ? 'active' : ''}" aria-label="Sevimlilarga" onclick="toggleFav(event,${p.id})"><i class="ti ti-heart${isFav ? '-filled' : ''}" style="color:${isFav ? 'var(--red)' : 'rgb(var(--fg-rgb) / 0.7)'}"></i></button>
+      ${low ? `<span class="hs-low">Oxirgi ${Number(p.stock)} ta</span>` : ''}</div>
+    <div class="pd-sim-info">${p.brand ? `<div class="hs-brand">${escText(p.brand)}</div>` : ''}<div class="pd-sim-name">${escText(p.name)}</div>
+      <div class="pd-sim-row"><div class="pd-sim-price">${oldPrice ? `<s class="hs-old">${fmt(oldPrice)}</s>` : ''}${fmt(p.price)} <small>so'm</small></div>${out ? '' : `<button class="add-btn hs-add" data-pid="${p.id}" aria-label="Savatga qo'shish" onclick="addToCartById(event,${p.id},this)">${addBtnInner(p.id)}</button>`}</div></div>
   </div>`;
 }
 function renderHomeSections() {
@@ -14469,6 +14496,7 @@ function renderHomeSections() {
   }
   el.innerHTML = parts.join('');
   tickHomeTimers();
+  syncAddBtns();
 }
 function tickHomeTimers() {
   document.querySelectorAll('.hs-timer').forEach(t => {

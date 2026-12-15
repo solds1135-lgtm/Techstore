@@ -1540,3 +1540,55 @@ html.android[data-theme="neon"] :is(.prod-card, .pd-sim, .search-bar, .cat-chip:
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   background: linear-gradient(180deg, rgba(30, 42, 86, 0.94) 0%, rgba(18, 26, 60, 0.95) 100%) !important;
 }
+
+/* ===== Mahsulot kartasi (bosh sahifa qatori va "Mahsulotlar" ro'yxati) — neon ===== */
+/* 1. Rasm va pastki qism orasida keskin chegara yo'q: rasm foni yumshoq nur, pastga qarab kartaga singadi */
+html[data-theme="neon"] :is(.pd-sim-img, .prod-card .prod-img) {
+  position: relative;
+  background: radial-gradient(80% 70% at 50% 42%, rgba(196, 212, 240, 0.11), rgba(196, 212, 240, 0) 72%) !important;
+}
+html[data-theme="neon"] :is(.hs-card .pd-sim-img, .prod-card .prod-img) > img {
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 62%, rgba(0, 0, 0, 0.45) 84%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 62%, rgba(0, 0, 0, 0.45) 84%, transparent 100%);
+}
+html[data-theme="neon"] :is(.hs-card .pd-sim-img, .prod-card .prod-img) > :is(.hs-disc, .prod-badge, .fav-btn-card, .hs-low, .stock-low, .stock-out) { z-index: 2; }
+/* 2. Savat tugmasi — ko'k-kulrang shisha doira (binafsha gradient o'rniga); savatda bo'lsa soni ko'rinadi */
+html[data-theme="neon"] .add-btn:not(.added) {
+  background: linear-gradient(180deg, rgba(196, 212, 240, 0.28) 0%, rgba(150, 172, 214, 0.14) 55%, rgba(170, 192, 230, 0.20) 100%) !important;
+  border: 1px solid rgba(214, 228, 255, 0.26) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.6), inset 0 -1px 0.5px rgba(255, 255, 255, 0.12), 0 6px 14px -6px rgba(0, 6, 28, 0.7) !important;
+}
+html[data-theme="neon"] .add-btn::after { background: linear-gradient(170deg, rgba(255, 255, 255, 0.28), transparent 50%); }
+html[data-theme="neon"] .add-btn i { color: #fff; filter: none !important; }
+html[data-theme="neon"] .add-btn.in-cart:not(.added) { background: linear-gradient(180deg, rgba(236, 242, 255, 0.92), rgba(196, 210, 240, 0.84)) !important; border-color: rgba(255, 255, 255, 0.7) !important; }
+html[data-theme="neon"] .add-btn.in-cart:not(.added) i { color: rgb(18, 30, 66); }
+.add-btn:has(.ab-q) { overflow: visible; }
+.ab-q { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: var(--red); color: #fff; font: 800 10px/16px var(--font-head, inherit); text-align: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); pointer-events: none; z-index: 2; }
+/* 3. Chegirma belgisi — yarim shaffof qizil shisha */
+html[data-theme="neon"] :is(.hs-disc, .prod-badge) {
+  background: linear-gradient(180deg, rgba(255, 92, 92, 0.62), rgba(214, 48, 64, 0.52)) !important;
+  border: 1px solid rgba(255, 190, 190, 0.38) !important; color: #fff !important;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 10px -4px rgba(120, 0, 20, 0.5) !important;
+  border-radius: 999px !important; padding: 3px 8px !important; font-size: 10.5px !important; font-weight: 800; letter-spacing: 0.02em;
+}
+/* 4. Narx — oq va qalin, "so'm" xira; eski narx chizilgan */
+html[data-theme="neon"] :is(.prod-price, .pd-sim-price) { background: none !important; -webkit-text-fill-color: #fff !important; color: #fff !important; }
+html[data-theme="neon"] :is(.prod-price span, .prod-price small, .pd-sim-price small) { -webkit-text-fill-color: rgba(196, 210, 238, 0.65) !important; color: rgba(196, 210, 238, 0.65) !important; }
+.hs-old, .prod-old { display: block; font-size: 10px; font-weight: 600; color: var(--text3); -webkit-text-fill-color: var(--text3); text-decoration: line-through; line-height: 1.2; margin-bottom: 1px; }
+/* 6. Brend nomi (bosh sahifa qatori) */
+.hs-brand { font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 7. Kam qolgan */
+.hs-low { position: absolute; left: 8px; bottom: 8px; font-size: 10px; font-weight: 800; color: #fff; padding: 3px 8px; border-radius: 999px; background: rgba(255, 140, 50, 0.55); border: 1px solid rgba(255, 200, 150, 0.4); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+/* 8. Sevimlilar tugmasi (bosh sahifa qatori) */
+.hs-card .hs-fav { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; }
+html[data-theme="neon"] .fav-btn-card { background: rgba(14, 22, 52, 0.38) !important; border: 1px solid rgba(214, 228, 255, 0.22) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25) !important; }
+/* 9. Narx qatori doim kartaning pastida: nom qisqa bo'lsa ham bir xil joyda */
+.pd-sim.hs-card { display: flex; flex-direction: column; }
+.hs-card .pd-sim-info { flex: 1; display: flex; flex-direction: column; }
+.hs-card .pd-sim-row { margin-top: auto; padding-top: 6px; }
+/* 10. Bosilganda yengil kichrayish */
+.prod-card, .pd-sim { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+.prod-card:active, .pd-sim:active { transform: scale(0.97); }
+html.android[data-theme="neon"] :is(.add-btn, .hs-disc, .prod-badge, .hs-low, .fav-btn-card) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
