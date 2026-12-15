@@ -277,3 +277,18 @@ test('admin: mahsulotni kutayotganlar soni', async () => {
   const d = await (await fetch(`${BASE}/api/admin/waitlist-counts`, { headers: { 'x-telegram-init-data': sign(ADMIN_ID) } })).json();
   assert.equal(d['1001'], 2);
 });
+
+test('mijoz to\'lanmagan buyurtmani o\'zi bekor qiladi, begona va to\'langan buyurtmani bekor qila olmaydi', async () => {
+  const put = (id, o) => fetch(`http://127.0.0.1:${FB_PORT}/orders/${id}.json`, { method: 'PUT', body: JSON.stringify(o) });
+  await put('c1', { userId: 4242, status: 'pending', total: 1000, createdAt: Date.now(), orderNum: '#c1' });
+  await put('c2', { userId: 4242, status: 'confirmed', total: 1000, createdAt: Date.now(), orderNum: '#c2' });
+  const h = { 'x-telegram-init-data': sign(4242) };
+  assert.equal((await fetch(`${BASE}/api/me/orders/c1/cancel`, { method: 'POST' })).status, 401);
+  assert.equal((await fetch(`${BASE}/api/me/orders/c1/cancel`, { method: 'POST', headers: { 'x-telegram-init-data': sign(9999) } })).status, 404);
+  assert.equal((await fetch(`${BASE}/api/me/orders/c2/cancel`, { method: 'POST', headers: h })).status, 400);
+  assert.equal((await fetch(`${BASE}/api/me/orders/c1/cancel`, { method: 'POST', headers: h })).status, 200);
+  const db = await (await fetch(`http://127.0.0.1:${FB_PORT}/__dump`)).json();
+  assert.equal(db.orders.c1.status, 'cancelled');
+  assert.equal(db.orders.c1.cancelledBy, 'customer');
+  assert.equal(db.orders.c2.status, 'confirmed');
+});

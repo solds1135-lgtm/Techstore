@@ -3145,7 +3145,8 @@ details.ap-sec[open] > :not(summary) { animation: apOpen .28s ease both; }
 .oc-num { white-space: nowrap; font-size: 16px; font-weight: 800; letter-spacing: -.2px; }
 .oc-head-l > div:last-child { min-width: 0; }
 .oc-num { overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 380px) { .oc-num-w { display: none; } .oc-status { padding: 0 9px; } }
+@media (max-width: 380px) { .oc-status { padding: 0 9px; } }
+@media (max-width: 430px) { .oc-num-w { display: none; } }   /* telefonda faqat raqam: holat belgisi bilan sig'adi */
 .oc-date { font-size: 12px; color: var(--text3); margin-top: 3px; font-weight: 600; }
 .oc-status { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 14px; font-size: 12px; font-weight: 800; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
 .oc-status i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
@@ -3215,6 +3216,7 @@ details.ap-sec[open] > :not(summary) { animation: apOpen .28s ease both; }
 .oc-btn { height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgb(var(--fg-rgb) / 0.06); color: var(--text); font: 700 13px var(--font-head); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
 .oc-btn i { font-size: 16px; }
 .oc-btn-main { background: var(--grad); border: none; color: #fff; box-shadow: 0 4px 14px rgb(var(--ac-rgb) / 0.35); }
+.oc-btn-cancel { color: var(--red); border-color: rgba(248,113,113,0.35); background: rgba(248,113,113,0.08); }
 .oc-rejected { opacity: .85; }
 .orders-hist-wrap {
   padding: 20px;
@@ -9721,6 +9723,22 @@ function goHomeAfterOrder() {
 }
 
 // ===== ORDERS HISTORY =====
+// Mijoz to'lovi hali kelmagan buyurtmani o'zi bekor qiladi (server oldin to'lov kelmaganini qayta tekshiradi)
+async function cancelMyOrder(id, btn) {
+  const initData = window.Telegram?.WebApp?.initData;
+  if (!initData) return;
+  if (!await confirmAsync("Buyurtma bekor qilinsinmi?\n\nPul o'tkazgan bo'lsangiz, bekor qilmang — to'lov avtomatik tasdiqlanadi.")) return;
+  btn && btn.classList.add('btn-loading');
+  try {
+    const res = await fetch(`/api/me/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST', headers: { 'X-Telegram-Init-Data': initData } });
+    const d = await res.json().catch(() => ({}));
+    if (d.paid) showToast("To'lovingiz kelgan — buyurtma tasdiqlandi ✓", '✓', 'var(--green)');
+    else if (!res.ok) throw new Error(d.error || "Bekor qilib bo'lmadi");
+    else showToast('Buyurtma bekor qilindi', '✓', 'var(--green)');
+    showOrdersHistory();
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); }
+  finally { btn && btn.classList.remove('btn-loading'); }
+}
 // Telegram ichida — buyurtmalar serverdan (haqiqiy holat bilan), aks holda qurilmadagi nusxa
 let myOrdersCache = [];
 async function showOrdersHistory() {
@@ -9894,6 +9912,7 @@ function renderServerOrders() {
     if (o.shipNote) info.push(`<div class="oc-info-row"><i class="ti ti-notes"></i><span>${escText(o.shipNote)}</span></div>`);
     const review = o.review ? `<div class="oc-review"><div class="oc-review-top"><span>Sizning bahoingiz</span><b>${'★'.repeat(o.review.rating)}<i>${'★'.repeat(5 - o.review.rating)}</i></b></div>${o.review.text ? `<div class="oc-review-text">“${escText(o.review.text)}”</div>` : ''}</div>` : '';
     const actions = [];
+    if (o.status === 'pending') actions.push(`<button class="oc-btn oc-btn-cancel" onclick="cancelMyOrder('${o.id}', this)"><i class="ti ti-x"></i> Bekor qilish</button>`);
     if (o.shipProof) actions.push(`<button class="oc-btn" onclick="openZoomFromSrc('${o.shipProof}')"><i class="ti ti-file-invoice"></i> BTS cheki</button>`);
     if (o.status === 'shipped') actions.push(o.bts && o.bts.arrived
       ? `<button class="oc-btn oc-btn-main" onclick="markOrderDelivered('${o.id}')"><i class="ti ti-circle-check"></i> Oldim</button>`

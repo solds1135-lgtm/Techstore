@@ -4775,6 +4775,24 @@ async function ownOrder(req, res) {
   return { user, order };
 }
 
+// Mijoz to'lovi hali kelmagan buyurtmani o'zi bekor qiladi. Avval bank xabarlari qayta tekshiriladi:
+// pul o'tkazib bo'lingan bo'lsa, buyurtma bekor qilinmaydi (aks holda to'lov "egasiz" qolardi).
+app.post('/api/me/orders/:id/cancel', apiRateLimiter, async (req, res) => {
+  try {
+    const r = await ownOrder(req, res); if (!r) return;
+    if (r.order.status === 'pending') {
+      await paywatch.checkNow().catch(e => console.warn('Bekor qilishdan oldin tekshirishda xato:', e.message));
+      const now = await firebaseGet(`orders/${req.params.id}`);
+      if (now && ['confirmed', 'paid', 'shipped', 'delivered'].includes(now.status)) {
+        return res.status(409).json({ error: "To'lovingiz kelgan — buyurtma tasdiqlandi, uni bekor qilib bo'lmaydi. Savol bo'lsa, adminga yozing.", paid: true });
+      }
+    }
+    const reason = sanitizeInput(String(req.body?.reason || '')).slice(0, 200);
+    const result = await cancelOrderByCustomer(req.params.id, r.user.id, reason);
+    if (result && result.error) return res.status(400).json(result);
+    res.json({ success: true });
+  } catch (e) { logRes500(res, e); }
+});
 app.post('/api/me/orders/:id/delivered', apiRateLimiter, async (req, res) => {
   try {
     const r = await ownOrder(req, res); if (!r) return;
