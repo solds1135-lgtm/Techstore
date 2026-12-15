@@ -197,6 +197,10 @@ html[data-theme="neon"] .slide-shadow { display: none; }
 
 }
 
+/* iOS asosiy hujjatning "rezina" tortilishini html elementidan oladi (body'dagi qoida yetmaydi):
+   sahifa ekranga sig'sa ham tepadan/pastdan tortilib, ostidagi fon ochilmasin */
+html { overscroll-behavior: none; }
+
 body {
   background: var(--bg);
   font-family: var(--font-body);
