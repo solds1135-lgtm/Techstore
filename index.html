@@ -5034,7 +5034,7 @@ html[data-theme] .cart-checkout-bar .ccb-knob { position: relative; z-index: 1; 
 /* "BTS orqali yuboriladi" yozuvi — fon sahifadagi shisha kartalarga mos */
 .addr-bts-note { border-radius: 18px; padding: 14px; background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(20px) saturate(1.3); -webkit-backdrop-filter: blur(20px) saturate(1.3); }
 /* Yetkazib berish sahifasi: suriladigan "To'lovga o'tish" — sahifa oxirida, oddiy oqimda */
-html[data-theme] #address .cart-checkout-bar.addr-swipe-bar { position: relative; bottom: auto; max-width: none; margin: 0; padding: 6px !important; }
+html[data-theme] #address .cart-checkout-bar.addr-swipe-bar { position: relative; bottom: auto; max-width: none; margin: 0; padding: 6px !important; z-index: auto; } /* z-index: ochilgan ro'yxat tugma ostida qolmasin */
 html[data-theme] .ccb-swipe:not(.anim) .ccb-knob { transition: none; }   /* barmoqdan orqada qolmasin */
 html[data-theme] .ccb-swipe:not(.anim) .ccb-fill { transition: none; }
 .ccb-knob svg { width: 20px; height: 20px; flex-shrink: 0; }
@@ -8033,6 +8033,7 @@ function showTab(id) {
   if (id === 'address') {
     const curCity = document.getElementById('addrCity').value || 'Toshkent shahri';
     onViloyatChange(curCity);
+    syncAddrSteps();
   }
   tabs.forEach(t => {
     const el = document.getElementById(t);
@@ -9808,6 +9809,7 @@ function goHomeAfterOrder() {
   document.getElementById('addrPhone').value = savedPhone() || '+998 ';
   document.getElementById('addrDistrictLabel').textContent = 'Avval viloyatni tanlang';
   document.getElementById('addrBtsLabel').textContent = 'Avval tumanni tanlang';
+  syncAddrSteps();
   showTab('home');
 }
 
@@ -12620,7 +12622,15 @@ function selectCatOption(selectId, value) {
   } else if (selectId === 'addrDistrictSelect') {
     onTumanChange(value);
   }
+  if (selectId.startsWith('addr')) syncAddrSteps();
 }
+// Yetkazib berish formasi: to'ldirilgan bosqich belgilanadi (raqam o'rniga ✓, matn yorqin)
+function syncAddrSteps() {
+  const v = id => (document.getElementById(id)?.value || '').trim();
+  const ok = [!!v('addrCity'), !!v('addrDistrict'), !!v('addrStreet'), /^\+998\s\(\d{2}\)\s\d{3}-\d{2}-\d{2}$/.test(v('addrPhone'))];
+  document.querySelectorAll('#address .addr-card .form-group').forEach((g, i) => g.classList.toggle('done', !!ok[i]));
+}
+document.getElementById('addrPhone')?.addEventListener('input', syncAddrSteps);
 
 // Close custom selects on outside click
 document.addEventListener('click', function(e) {
