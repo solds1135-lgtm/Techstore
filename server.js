@@ -2936,6 +2936,50 @@ app.get('/api/products/:id/image', async (req, res) => {
   }
 });
 
+// Sarlavha uchun qalin serif harflar (Unicode Mathematical Bold) — Telegram'da zamonaviy "sarlavha" ko'rinishi
+function boldSerif(str) {
+  return String(str || '').replace(/[A-Za-z0-9]/g, c => {
+    const k = c.charCodeAt(0);
+    if (k >= 65 && k <= 90) return String.fromCodePoint(0x1D400 + k - 65);
+    if (k >= 97 && k <= 122) return String.fromCodePoint(0x1D41A + k - 97);
+    return String.fromCodePoint(0x1D7CE + k - 48);
+  });
+}
+// Ulashish xabarlari ostidagi tugmalar: asosiy tugma + do'kon va (bo'lsa) kanal havolasi
+function shareButtons(main, { shop = true } = {}) {
+  const row2 = shop ? [{ text: "🏪 Do'kon", url: `https://t.me/${botUsername}?start=shop`, style: 'primary' }] : [];
+  if (SHOP_CHANNEL) row2.push({ text: '📢 Kanal', url: `https://t.me/${SHOP_CHANNEL}`, style: 'primary' });
+  return { inline_keyboard: row2.length ? [main, row2] : [main] };
+}
+// Mahsulotni do'stga ulashish xabari
+function buildShareCaption(p) {
+  const name = plainText(p.name);
+  const d = Number(p.discount) || 0;
+  const oldPrice = d > 0 && d < 100 ? Math.round(Number(p.regularPrice) > p.price ? Number(p.regularPrice) : p.price / (1 - d / 100)) : null;
+  const desc = plainText(String(p.desc || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+  const shortDesc = desc && !/tavsif yo'q/i.test(desc) ? (desc.length > 160 ? desc.slice(0, 157).trim() + '…' : desc) : '';
+  const specs = (Array.isArray(p.specs) ? p.specs : []).filter(x => Array.isArray(x) && x[0] && x[1]).slice(0, 4);
+  const lines = [`${d > 0 ? '🔥' : (CHANNEL_CAT_EMOJI[p.cat] || '✨')} <b>${escHtml(boldSerif(name))}</b>`];
+  if (shortDesc) lines.push(escHtml(shortDesc));
+  if (specs.length) lines.push('', ...specs.map(([k, v]) => `${specEmoji(k)} ${escHtml(plainText(k))}: <b>${escHtml(plainText(v))}</b>`));
+  lines.push('', oldPrice ? `💰 <b>${fmtSom(p.price)}</b>  <s>${fmtSom(oldPrice)}</s>  −${d}%` : `💰 <b>${fmtSom(p.price)}</b>`);
+  lines.push('', "✅ BTS orqali tekin yetkazib berish", "✅ Xavfsiz to'lov · avtomatik tasdiqlash", '✅ 24/7 yordamchi');
+  lines.push('', `💬 Buyurtma: @${botUsername}`);
+  return lines.join('\n').slice(0, 1000);
+}
+// Do'stni taklif qilish xabari
+function buildRefCaption(firstName) {
+  const lines = [`🛍 <b>${escHtml(boldSerif(SHOP_NAME))}</b>`];
+  if (IS_TENANT) {
+    if (process.env.SHOP_DESC) lines.push(escHtml(process.env.SHOP_DESC));
+  } else {
+    lines.push("Original texnika onlayn do'koni: smartfon, noutbuk, quloqchin va boshqa gadjetlar — Telegram ichida, bir necha bosishda.",
+      '', "✅ BTS orqali butun O'zbekiston bo'ylab tekin yetkazib berish", "✅ Xavfsiz to'lov · avtomatik tasdiqlash", '✅ 24/7 yordamchi');
+  }
+  lines.push('', `💬 <b>${escHtml(firstName || "Do'stingiz")}</b> sizga tavsiya qildi 👇`);
+  return lines.join('\n');
+}
+
 // Ulashish uchun bot tomonidan tayyorlangan xabar (rasm + matn + botga olib boruvchi tugma)
 app.post('/api/share/:id', apiRateLimiter, async (req, res) => {
   try {
@@ -2948,28 +2992,9 @@ app.post('/api/share/:id', apiRateLimiter, async (req, res) => {
     const p = (await getProducts()).find(x => String(x.id) === String(req.params.id));
     if (!p) return res.status(404).json({ error: 'Mahsulot topilmadi' });
 
-    const d = Number(p.discount) || 0;
-    const oldPrice = d > 0 && d < 100 ? Math.round(p.price / (1 - d / 100)) : null;
-    const desc = String(p.desc || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-    const shortDesc = desc.length > 160 ? desc.slice(0, 157).trim() + '…' : desc;
-    const specs = (p.specs || []).slice(0, 3).map(([k, v]) => `▫️ ${escHtml(k)}: <b>${escHtml(v)}</b>`).join('\n');
-    const caption = [
-      `${d > 0 ? '🔥' : '✨'} <b>${escHtml(p.name)}</b>`,
-      '',
-      oldPrice
-        ? `💰 <b>${fmtSom(p.price)}</b>  <s>${fmtSom(oldPrice)}</s>  (−${d}%)`
-        : `💰 <b>${fmtSom(p.price)}</b>`,
-      shortDesc ? `\n${escHtml(shortDesc)}` : '',
-      specs ? `\n${specs}` : '',
-      '',
-      "🚚 BTS orqali tekin yetkazib berish",
-      "🛡 Xavfsiz to'lov · avtomatik tasdiqlash",
-      '',
-      `🛍 <b>${escHtml(SHOP_NAME)}</b> — @${botUsername}`
-    ].filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n').slice(0, 1000);
-
+    const caption = buildShareCaption(p);
     const productLink = `https://t.me/${botUsername}?start=p_${p.id}`;
-    const reply_markup = { inline_keyboard: [[{ text: "🛍 Do'konda ko'rish", url: productLink }]] };
+    const reply_markup = shareButtons([{ text: '🛍 Sotib olish', url: productLink, style: 'success' }]);
     const imageUrl = `${APP_URL}/api/products/${p.id}/image`;
     const hasImage = !!((p.images && p.images[0]) || p.image);
 
@@ -4718,13 +4743,8 @@ app.post('/api/me/ref-share', apiRateLimiter, async (req, res) => {
   if (!botInstance || !botUsername) return res.status(503).json({ error: 'Bot ishlamayapti' });
   try {
     const link = `https://t.me/${botUsername}?start=ref_${user.id}`;
-    const caption = IS_TENANT
-      ? `🛍 <b>${escHtml(SHOP_NAME)}</b>${process.env.SHOP_DESC ? ` — ${escHtml(process.env.SHOP_DESC)}` : ''}\n\n`
-      : `🛍 <b>${escHtml(SHOP_NAME)}</b> — original texnika onlayn do'koni\n\n📱 Smartfon, 💻 noutbuk, 🎧 quloqchin va boshqa gadjetlar\n🚚 O'zbekiston bo'ylab BTS orqali tekin yetkazib berish\n🛡 Xavfsiz to'lov · avtomatik tasdiqlash\n💬 24/7 yordamchi\n\n`;
-    const captionTail = `${escHtml(user.first_name || "Do'stingiz")} sizga tavsiya qildi 👇`;
-    const fullCaption = caption + captionTail;
-    // Rasm URL orqali emas, Telegram'ga bir marta yuklangan file_id orqali — har doim ko'rinadi
-    const markup = { inline_keyboard: [[{ text: "🛍 Do'konni ochish", url: link }]] };
+    const fullCaption = buildRefCaption(user.first_name);
+    const markup = shareButtons([{ text: "🛍 Do'konni ochish", url: link, style: 'primary' }], { shop: false });
     let result;
     if (IS_TENANT) {
       // Platformadagi do'konda TechStore banneri ishlatilmaydi — rasmsiz xabar
@@ -4753,7 +4773,13 @@ async function savePreparedShare(userId, result) {
       catch (e) { if (!b.__premiumRejected(e)) throw e; console.warn('Ulashishda premium emoji rad etildi:', e.message); }
     }
   }
-  return b._request('savePreparedInlineMessage', { form: form(result) });
+  try { return await b._request('savePreparedInlineMessage', { form: form(result) }); }
+  catch (e) {
+    // Eski Bot API tugma rangini (style) qabul qilmasa — rangsiz qayta
+    if (!/style|button|Bad Request/i.test(String(e.message || e)) || !result.reply_markup) throw e;
+    const plain = { ...result, reply_markup: { inline_keyboard: result.reply_markup.inline_keyboard.map(r => r.map(({ style, icon_custom_emoji_id, ...x }) => x)) } };
+    return b._request('savePreparedInlineMessage', { form: form(plain) });
+  }
 }
 
 app.post('/api/me/waitlist/:pid', apiRateLimiter, async (req, res) => {
