@@ -2322,6 +2322,72 @@ button:active, .tab-btn:active, .cat-chip:active, .filter-btn:active, .back-btn:
   box-shadow: 0 6px 20px rgb(var(--ac-rgb) / 0.4);
 }
 
+/* To'lov tasdiqlandi sahifasi */
+#success .success-wrap { padding-top: calc(36px + var(--tg-content-safe-area-inset-top, 0px)); gap: 18px; }
+.sx-hero { position: relative; width: 150px; height: 130px; display: flex; align-items: center; justify-content: center; margin-bottom: -4px; }
+.sx-hero .success-icon { position: relative; z-index: 2; }
+.sx-ring { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; border: 1.5px solid rgba(52, 211, 153, 0.45); box-shadow: 0 0 24px rgba(52, 211, 153, 0.25); opacity: 0; pointer-events: none; }
+.sx-hero::before { content: ''; position: absolute; left: 50%; top: 50%; width: 170px; height: 170px; margin: -85px 0 0 -85px; border-radius: 50%; background: radial-gradient(circle, rgba(52, 211, 153, 0.22), rgba(52, 211, 153, 0) 65%); pointer-events: none; }
+.sx-hero.play .sx-ring { animation: sxRing 2.4s cubic-bezier(.2,.7,.3,1) .25s infinite; }
+.sx-hero.play .sx-ring.r2 { animation-delay: 1.45s; }
+@keyframes sxRing { 0% { transform: scale(.8); opacity: .9; } 100% { transform: scale(1.75); opacity: 0; } }
+.sx-hero.play .success-icon { animation: sxPop .7s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes sxPop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.sx-confetti { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.sx-confetti i { position: absolute; left: 50%; top: 50%; width: 7px; height: 11px; border-radius: 2px; opacity: 0; }
+.sx-confetti i:nth-child(4n+1) { background: #34d399; } .sx-confetti i:nth-child(4n+2) { background: #a78bfa; }
+.sx-confetti i:nth-child(4n+3) { background: #fbbf24; } .sx-confetti i:nth-child(4n) { background: #60a5fa; width: 6px; height: 6px; border-radius: 50%; }
+.sx-hero.play .sx-confetti i { animation: sxBurst 1.3s cubic-bezier(.15,.7,.35,1) .2s both; }
+.sx-confetti i:nth-child(1) { --dx: -78px; --dy: -58px; --r: 200deg; }
+.sx-confetti i:nth-child(2) { --dx: 82px; --dy: -50px; --r: -160deg; }
+.sx-confetti i:nth-child(3) { --dx: -96px; --dy: 4px; --r: 260deg; }
+.sx-confetti i:nth-child(4) { --dx: 98px; --dy: 10px; --r: -220deg; }
+.sx-confetti i:nth-child(5) { --dx: -60px; --dy: -88px; --r: 140deg; }
+.sx-confetti i:nth-child(6) { --dx: 64px; --dy: -84px; --r: -120deg; }
+.sx-confetti i:nth-child(7) { --dx: -30px; --dy: -100px; --r: 300deg; }
+.sx-confetti i:nth-child(8) { --dx: 34px; --dy: -104px; --r: -280deg; }
+.sx-confetti i:nth-child(9) { --dx: -84px; --dy: 48px; --r: 180deg; }
+.sx-confetti i:nth-child(10) { --dx: 88px; --dy: 52px; --r: -200deg; }
+.sx-confetti i:nth-child(11) { --dx: -16px; --dy: 70px; --r: 240deg; }
+.sx-confetti i:nth-child(12) { --dx: 22px; --dy: 74px; --r: -240deg; }
+.sx-confetti i:nth-child(13) { --dx: -110px; --dy: -28px; --r: 320deg; }
+.sx-confetti i:nth-child(14) { --dx: 112px; --dy: -22px; --r: -320deg; }
+@keyframes sxBurst { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 26px)) rotate(var(--r)); opacity: 0; } }
+#success .success-sub { max-width: 300px; margin-top: -8px; }
+.sx-track { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); position: relative; padding: 2px 0; }
+.sx-track::before, .sx-track::after { content: ''; position: absolute; top: 19px; left: 12.5%; right: 12.5%; height: 2px; border-radius: 2px; background: rgb(var(--fg-rgb) / 0.1); }
+.sx-track::after { right: 62.5%; background: linear-gradient(90deg, #34d399, rgb(var(--ac-rgb) / 0.9)); }
+.sx-step { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.sx-step span { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; color: rgb(var(--fg-rgb) / 0.35); background: rgb(var(--bg-rgb) / 0.85); border: 1px solid rgb(var(--fg-rgb) / 0.12); }
+.sx-step small { font-size: 11px; font-weight: 600; color: rgb(var(--fg-rgb) / 0.4); white-space: nowrap; }
+.sx-step.done span { color: #fff; background: linear-gradient(145deg, #34d399, #10b981); border-color: transparent; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.45); }
+.sx-step.done small { color: #34d399; }
+.sx-step.now span { color: #fff; background: rgb(var(--ac-rgb) / 0.22); border-color: rgb(var(--ac-rgb) / 0.6); box-shadow: 0 0 0 4px rgb(var(--ac-rgb) / 0.12); animation: sxNow 1.8s ease-in-out infinite; }
+.sx-step.now small { color: var(--text); }
+@keyframes sxNow { 50% { box-shadow: 0 0 0 7px rgb(var(--ac-rgb) / 0.06); } }
+#success .success-order { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.sx-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sx-num { font-size: 13px; color: var(--text2); } .sx-num b { color: var(--text); font-size: 15px; font-weight: 800; margin-left: 2px; }
+.sx-paid { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; font-weight: 700; color: #34d399; background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.28); }
+.sx-items { display: flex; flex-direction: column; gap: 8px; }
+.sx-item { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 16px; background: rgb(var(--fg-rgb) / 0.04); border: 1px solid rgb(var(--fg-rgb) / 0.06); }
+.sx-thumb { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 22px; background: rgb(var(--fg-rgb) / 0.06); }
+.sx-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.sx-iname { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sx-iname b { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-iname small { font-size: 11.5px; color: var(--text2); }
+.sx-iprice { flex: 0 0 auto; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.sx-addr { display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; color: var(--text2); padding: 2px 2px 0; }
+.sx-addr .ti { flex: 0 0 auto; font-size: 16px; color: rgb(var(--ac-rgb)); margin-top: 1px; }
+.sx-total { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; border-top: 1px dashed rgb(var(--fg-rgb) / 0.14); }
+.sx-total span { font-size: 13.5px; font-weight: 600; color: var(--text2); }
+.sx-total b { font-size: 19px; font-weight: 850; color: #34d399; letter-spacing: -0.2px; }
+.sx-actions { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 2px; }
+.sx-sec-btn { height: 48px; width: 100%; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14.5px; font-weight: 700; color: var(--text); background: rgb(var(--fg-rgb) / 0.06); border: 1px solid rgb(var(--fg-rgb) / 0.12); }
+.sx-sec-btn .ti { font-size: 18px; color: rgb(var(--ac-rgb)); }
+.sx-sec-btn:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .sx-hero.play .sx-ring, .sx-hero.play .sx-confetti i, .sx-step.now span, .sx-hero.play .success-icon { animation: none !important; } }
+
 /* ADMIN PANEL */
 .admin-wrap {
   padding: 20px;
@@ -5802,15 +5868,24 @@ html.tenant .pay-guide-btn { display: none; }
   <!-- SUCCESS -->
   <div id="success" class="screen">
     <div class="success-wrap">
-      <div class="success-icon success-3d"><img class="i3 i3-success" src="icons/check.webp?v=2" alt="" loading="lazy" decoding="async"><img class="i3 i3-party" src="icons/party.webp?v=2" alt="" loading="lazy" decoding="async"></div>
+      <div class="sx-hero">
+        <span class="sx-ring"></span><span class="sx-ring r2"></span>
+        <div class="success-icon success-3d"><img class="i3 i3-success" src="icons/check.webp?v=2" alt="" loading="lazy" decoding="async"><img class="i3 i3-party" src="icons/party.webp?v=2" alt="" loading="lazy" decoding="async"></div>
+        <div class="sx-confetti" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
       <div class="success-title">Buyurtma qabul qilindi!</div>
       <div class="success-sub">Bot to'lovingizni avtomatik ravishda tekshirmoqda. To'lov tasdiqlangandan so'ng sizga Telegram orqali xabar boradi.</div>
-      <div class="success-order" id="successOrderCard"></div>
-      <div style="width:100%;background:rgba(34,216,126,0.08);border:1px solid rgba(34,216,126,0.2);border-radius:14px;padding:14px;text-align:center">
-        <div style="font-size:12px;color:var(--text2);margin-bottom:4px">Holati</div>
-        <div style="font-size:14px;font-weight:700;color:var(--green)">To'lov kutilmoqda (Avto-tekshirish)</div>
+      <div class="sx-track">
+        <div class="sx-step done"><span><i class="ti ti-check"></i></span><small>To'landi</small></div>
+        <div class="sx-step now"><span><i class="ti ti-package"></i></span><small>Tayyorlanmoqda</small></div>
+        <div class="sx-step"><span><i class="ti ti-truck"></i></span><small>Yo'lda</small></div>
+        <div class="sx-step"><span><i class="ti ti-home-check"></i></span><small>Yetkazildi</small></div>
       </div>
-      <button class="home-btn" onclick="goHomeAfterOrder()">Bosh sahifaga qaytish</button>
+      <div class="success-order" id="successOrderCard"></div>
+      <div class="sx-actions">
+        <button class="home-btn" onclick="goHomeAfterOrder()">Bosh sahifaga qaytish</button>
+        <button class="sx-sec-btn" onclick="goHomeAfterOrder();showOrdersHistory()"><i class="ti ti-truck"></i> Buyurtmani kuzatish</button>
+      </div>
     </div>
   </div>
 
@@ -9643,16 +9718,21 @@ function finishPaidOrder(d) {
     userId: tgUser?.id || null, userName: tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : 'Foydalanuvchi', uniqueAmount: po.amount });
   updateProfileCounts();
   saveData();
-  const rows = po.items.map(c => `<div class="sorder-row"><span>${escText(c.name)} x${c.qty}</span><span>${(c.price * c.qty / 1000000).toFixed(1)}M</span></div>`).join('');
+  const items = po.items.map(c => {
+    const lp = products.find(x => x.id === c.id);
+    const src = c.image || lp?.image || (lp?.images || [])[0] || '';
+    return `<div class="sx-item"><div class="sx-thumb">${src ? `<img src="${src}" alt="">` : escText(c.emoji || '📦')}</div>
+      <div class="sx-iname"><b>${escText(c.name)}</b><small>${c.variantName ? escText(c.variantName) + ' · ' : ''}${c.qty} ta</small></div>
+      <div class="sx-iprice">${numFmt(c.price * c.qty)}</div></div>`;
+  }).join('');
   document.getElementById('successOrderCard').innerHTML = `
-    <div class="sorder-row"><span>Buyurtma raqami</span><span style="color:var(--accent);font-weight:700">${escText(po.orderNum)}</span></div>
-    <div class="sorder-row"><span>Manzil</span><span style="font-size:11px">${escText(po.addr)}</span></div>
-    ${rows}
-    <div class="sorder-row"><span>To'landi</span><span style="color:var(--green);font-weight:700">${numFmt(po.amount)} so'm</span></div>`;
+    <div class="sx-head"><span class="sx-num">Buyurtma <b>${escText(po.orderNum)}</b></span><span class="sx-paid"><i class="ti ti-circle-check"></i> To'landi</span></div>
+    <div class="sx-items">${items}</div>
+    ${po.addr ? `<div class="sx-addr"><i class="ti ti-map-pin"></i><span>${escText(po.addr)}</span></div>` : ''}
+    <div class="sx-total"><span>Jami to'landi</span><b>${numFmt(po.amount)} so'm</b></div>`;
   document.querySelector('#success .success-title').textContent = "To'lov qabul qilindi!";
-  document.querySelector('#success .success-sub').textContent = "Buyurtmangiz tasdiqlandi. Tez orada BTS orqali jo'natamiz — holatini Profil → Buyurtmalarim bo'limida kuzatasiz.";
-  const st = document.querySelector('#success .success-wrap > div:nth-last-child(2) div:last-child');
-  if (st) st.textContent = "To'lov tasdiqlandi ✅";
+  document.querySelector('#success .success-sub').textContent = "Buyurtmangiz tasdiqlandi. Tez orada BTS orqali jo'natamiz.";
+  { const h = document.querySelector('#success .sx-hero'); h.classList.remove('play'); void h.offsetWidth; h.classList.add('play'); }
   currentUniqueAmount = 0;
   // To'langan — savat bo'shatiladi (xaridor "Bosh sahifaga"ni bosmasa ham)
   cart = []; renderCart(); updateCartBadge(); saveData();
