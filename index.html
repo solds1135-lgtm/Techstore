@@ -7190,7 +7190,7 @@ async function submitShop() {
       <div class="sp-steps"><b>Keyingi qadamlar:</b><br>1) @${escText(sh.botUsername)} botini oching va <b>/start</b> bosing<br>2) <b>/admin</b> — admin panel: mahsulotlaringizni qo'shing<br>3) Bot havolasini mijozlaringizga ulashing</div>
       <div class="sp-btns">
         <button class="btn-approve" style="height:48px" onclick="spOpenLink('${escText(sh.botLink)}')"><i class="ti ti-brand-telegram"></i> Botni ochish</button>
-        <button class="ot-btn" style="height:44px" onclick="copyText('${escText(sh.botLink)}')"><i class="ti ti-copy"></i> Havolani nusxalash</button>
+        <button class="ot-btn" style="height:44px" onclick="copyWithToast('${escText(sh.botLink)}')"><i class="ti ti-copy"></i> Havolani nusxalash</button>
       </div>`;
     updateShopMenu(sh);
   } catch (e) {
@@ -7214,7 +7214,7 @@ function renderMyShop(sh) {
       </div>
       <div class="sp-btns">
         <button class="btn-approve" style="height:46px" onclick="spOpenLink('${escText(sh.botLink)}')"><i class="ti ti-brand-telegram"></i> Do'konni ochish</button>
-        <button class="ot-btn" style="height:42px" onclick="copyText('${escText(sh.botLink)}')"><i class="ti ti-copy"></i> Havolani nusxalash</button>
+        <button class="ot-btn" style="height:42px" onclick="copyWithToast('${escText(sh.botLink)}')"><i class="ti ti-copy"></i> Havolani nusxalash</button>
       </div>
     </div>
     ${sh.status === 'expired' ? `<div class="sp-note" style="color:var(--orange)">⚠️ Do'kon to'xtatilgan. To'lov qilinmasa, tez orada barcha ma'lumotlari bilan butunlay o'chiriladi.</div>` : ''}
@@ -7231,9 +7231,9 @@ function spInvoiceHtml(inv) {
   return `<div class="fs-label">To'lov: ${escText(inv.planName)} · ${inv.months} oy</div>
     <div class="sp-pay">
       <div style="font-size:12px;color:var(--text2)">Aynan shu summani o'tkazing</div>
-      <div class="sp-sum" onclick="copyText('${Math.round(inv.amount)}')">${spSom(inv.amount)} so'm</div>
+      <div class="sp-sum" onclick="copyWithToast('${Math.round(inv.amount)}')">${spSom(inv.amount)} so'm</div>
       <div style="font-size:12px;color:var(--text2);margin-top:8px">Karta</div>
-      <div class="sp-cardno" onclick="copyText('${escText(String(card.number || '').replace(/\s/g, ''))}')">${escText(card.number || '—')}</div>
+      <div class="sp-cardno" onclick="copyWithToast('${escText(String(card.number || '').replace(/\s/g, ''))}')">${escText(card.number || '—')}</div>
       <div style="font-size:12px;color:var(--text2)">${escText(card.owner || '')}</div>
     </div>
     <div class="sp-note">Summa oxiridagi raqamlar sizning to'lovingizni avtomatik aniqlash uchun. Aynan shu summani o'tkazsangiz, obuna o'zi uzaytiriladi va botga xabar keladi. Summa bosilsa — nusxalanadi.</div>`;
@@ -9520,10 +9520,15 @@ function renderPaySummary(po) {
 async function copyText(text) {
   try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (_) {}
   try {
+    // iOS WebView: readonly maydonni belgilab bo'lmaydi — contentEditable + aniq diapazon kerak; 16px — ekran kattalashmasin
     const t = document.createElement('textarea');
-    t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
-    document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
-    const ok = document.execCommand('copy'); t.remove(); return ok;
+    t.value = text; t.contentEditable = 'true'; t.readOnly = false;
+    t.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0';
+    document.body.appendChild(t);
+    const r = document.createRange(); r.selectNodeContents(t);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    t.select(); t.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy'); t.blur(); t.remove(); sel.removeAllRanges(); return !!ok;
   } catch (_) { return false; }
 }
 function flashCopied(btn, ok, what) {
@@ -9731,15 +9736,11 @@ function copyDevPhone() {
   };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, fallback); else fallback();
 }
-function copyText(v) {
-  const done = () => showToast('Nusxalandi', '✓', 'var(--green)');
-  const fallback = () => {
-    const t = document.createElement('textarea'); t.value = v; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0';
-    document.body.appendChild(t); t.select(); t.setSelectionRange(0, v.length);
-    try { document.execCommand('copy'); done(); } catch (e) { showToast(v, '📋', 'var(--accent)'); }
-    t.remove();
-  };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, fallback); else fallback();
+// Nusxalab, natijani xabar bilan ko'rsatadi (havola, BTS raqami va h.k.). Asosiy nusxalash — copyText (to'lov sahifasi bilan bir xil)
+async function copyWithToast(v) {
+  const ok = await copyText(String(v));
+  try { tg?.HapticFeedback?.notificationOccurred(ok ? 'success' : 'error'); } catch (_) {}
+  if (ok) showToast('Nusxalandi', '✓', 'var(--green)'); else showToast(String(v), '📋', 'var(--accent)');
 }
 function closeDevModal() {
   closeModal('devModal');
@@ -9909,7 +9910,7 @@ async function refreshOrdersTracking() {
 
 function btsTrackHtml(b, fmtDate) {
   if (!b || (!b.id && !b.status)) return '';
-  const head = `<div class="bts-head"><span><i class="ti ti-map-pin"></i> ${b.live ? 'BTS kuzatuv' : 'Jo\'natma holati'}</span>${b.id ? `<button class="bts-id" onclick="copyText('${escText(b.id)}')">${escText(b.id)} <i class="ti ti-copy"></i></button>` : ''}</div>`;
+  const head = `<div class="bts-head"><span><i class="ti ti-map-pin"></i> ${b.live ? 'BTS kuzatuv' : 'Jo\'natma holati'}</span>${b.id ? `<button class="bts-id" onclick="copyWithToast('${escText(b.id)}')">${escText(b.id)} <i class="ti ti-copy"></i></button>` : ''}</div>`;
   if (!b.status && !b.live) return `<div class="bts-box">${head}<div class="bts-empty">Holat do'kon tomonidan shu yerda yangilab boriladi.</div></div>`;
   if (!b.status) return `<div class="bts-box">${head}<div class="bts-empty">${b.error ? "BTS'dan ma'lumot olib bo'lmadi, birozdan keyin yana tekshiriladi." : "BTS tizimida hali holat yo'q — jo'natma ro'yxatga olingach shu yerda ko'rinadi."}</div></div>`;
   const ev = (b.events || []).slice().reverse().slice(0, 6);
