@@ -1396,5 +1396,13 @@ html[data-theme="neon"] .cart-checkout-bar .ccb-knob::after {      /* ingichka n
 html[data-theme="neon"] .cart-checkout-bar .ccb-knob > :not(.ripple-wave) { position: relative; z-index: 1; }
 html[data-theme="neon"] .cart-checkout-bar .ccb-knob .ripple-wave { background: rgba(255, 255, 255, 0.22); }
 html[data-theme="neon"] .ccb-swipe.drag .ccb-knob { transform: translateX(var(--x)) scale(1.035); }
+/* "BTS orqali yuboriladi" yozuvi — "To'lovga o'tish" kapsulasi bilan bir xil to'q-ko'k shisha */
+html[data-theme="neon"] .addr-bts-note {
+  background: linear-gradient(180deg, rgba(30, 44, 88, 0.40) 0%, rgba(14, 22, 52, 0.46) 100%);
+  border: 1px solid rgba(214, 228, 255, 0.16);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35); backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 14px 30px -18px rgba(0, 6, 28, 0.7);
+}
+html.android[data-theme="neon"] .addr-bts-note { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(18, 28, 62, 0.92); }
 /* Android: blur o'chirilgan (tezlik uchun) — panel to'q, shisha "muz" bo'lib qoladi */
 html.android[data-theme="neon"] .cart-checkout-bar.ccb-sw::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(18, 28, 62, 0.96); }
