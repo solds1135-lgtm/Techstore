@@ -5048,6 +5048,8 @@ html[data-theme] .cart-checkout-bar .ccb-btn { letter-spacing: 0.01em; white-spa
 @media (max-width: 1023px) { html[data-theme] #cart .cart-checkout-bar { margin-top: 14px; margin-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px)) - 24px); } }
 /* sticky "bottom" sahifa konteynerining pastki ichki bo'shlig'idan hisoblanadi — telefonda u 112px (themes.css) */
 @media (max-width: 1023px) { html[data-theme] #cart { --scr-pad: 112px; } }
+/* Suriladigan "Buyurtma" paneli ekranda suzib yurmaydi — sahifa oxirida, xulosa kartasi ostida turadi */
+html[data-theme] #cart .cart-checkout-bar.ccb-sw { position: relative; bottom: auto; margin-bottom: 0; }
 .ccb-total b small { display: inline; font-size: 12px; font-weight: 700; color: var(--text2); }
 /* Kompyuter: "Rasmiylashtirish" paneli o'ng ustunda, xulosa kartasi ostida va uning kengligida turadi (avval siljib, bo'shliqda osilib qolardi) */
 @media (min-width: 1024px) {
