@@ -5019,19 +5019,21 @@ html.has-shop-logo .home-header .logo-mark { display: inline-block !important; }
 .cart-checkout-bar.ccb-sw { padding: 6px; }
 html[data-theme] #cart #cartContent > .cart-checkout-bar.ccb-sw { padding: 6px !important; }
 .ccb-swipe { --x: 0px; --p: 0; position: relative; flex: 1; min-width: 0; height: 56px; padding: 4px; box-sizing: border-box; border-radius: 19px; overflow: hidden; background: rgb(var(--ac-rgb) / 0.12); border: 1px solid rgb(var(--ac-rgb) / 0.22); user-select: none; -webkit-user-select: none; }
-.ccb-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--x) + 56px); border-radius: inherit; background: linear-gradient(90deg, rgb(var(--ac-rgb) / 0.10), rgb(var(--ac-rgb) / 0.38)); pointer-events: none; }
-.ccb-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding-left: 52px; font: 700 14.5px var(--font-head); color: var(--text); white-space: nowrap; pointer-events: none; opacity: calc(1 - var(--p) * 1.6);
-  -webkit-mask-image: linear-gradient(100deg, #000 35%, rgba(0,0,0,.45) 50%, #000 65%); mask-image: linear-gradient(100deg, #000 35%, rgba(0,0,0,.45) 50%, #000 65%); -webkit-mask-size: 300% 100%; mask-size: 300% 100%; animation: ccbShine 2.4s linear infinite; }
-.ccb-label svg { width: 16px; height: 16px; opacity: .7; flex-shrink: 0; }
-@keyframes ccbShine { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
-html[data-theme] .cart-checkout-bar .ccb-knob { position: relative; z-index: 1; width: 48px !important; min-width: 48px; height: 48px; margin: 0 !important; padding: 0 !important; display: flex; align-items: center; justify-content: center; border-radius: 15px; letter-spacing: 0; transform: translateX(var(--x)); touch-action: none; cursor: grab; }
+.ccb-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--x) + 8px); border-radius: inherit; background: linear-gradient(90deg, rgb(var(--ac-rgb) / 0.10), rgb(var(--ac-rgb) / 0.38)); pointer-events: none; }
+.ccb-label { position: absolute; top: 0; bottom: 0; right: 14px; display: flex; align-items: center; gap: 0; color: var(--text); pointer-events: none; opacity: calc(1 - var(--p) * 1.8); }
+.ccb-label i { display: flex; margin-left: -6px; animation: ccbChev 1.5s ease-in-out infinite; opacity: .15; }
+.ccb-label i:nth-child(2) { animation-delay: .18s; }
+.ccb-label i:nth-child(3) { animation-delay: .36s; }
+.ccb-label svg { width: 20px; height: 20px; }
+@keyframes ccbChev { 0%, 100% { opacity: .15; } 40% { opacity: .9; } }
+html[data-theme] .cart-checkout-bar .ccb-knob { position: relative; z-index: 1; width: auto !important; height: 48px; margin: 0 !important; padding: 0 16px 0 20px !important; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 15px; font: 800 15px var(--font-head); letter-spacing: 0.01em; white-space: nowrap; transform: translateX(var(--x)); touch-action: none; cursor: grab; }
 .ccb-swipe.drag .ccb-knob { cursor: grabbing; }
-.ccb-knob svg { width: 22px; height: 22px; }
+.ccb-knob svg { width: 20px; height: 20px; flex-shrink: 0; }
 .ccb-swipe.anim .ccb-knob, .ccb-swipe.anim .ccb-fill { transition: transform .32s cubic-bezier(0.34,1.4,0.64,1), width .32s cubic-bezier(0.34,1.4,0.64,1); }
 .ccb-swipe.anim .ccb-label { transition: opacity .25s ease; }
 .ccb-swipe.nudge .ccb-knob { animation: ccbNudge .6s ease; }
 @keyframes ccbNudge { 0%, 100% { translate: 0 0; } 30% { translate: 22px 0; } 55% { translate: -3px 0; } 75% { translate: 8px 0; } }
-@media (prefers-reduced-motion: reduce) { .ccb-label { animation: none; -webkit-mask-image: none; mask-image: none; } }
+@media (prefers-reduced-motion: reduce) { .ccb-label i { animation: none; opacity: .5; } }
 .ccb-total b small { display: inline; font-size: 12px; font-weight: 700; color: var(--text2); }
 .ccb-total b { overflow: visible; text-overflow: clip; }
 html[data-theme] .cart-checkout-bar .ccb-btn { letter-spacing: 0.01em; white-space: nowrap; }
@@ -9251,8 +9253,8 @@ function renderCart() {
     <div class="cart-checkout-bar ccb-sw">
       <div class="ccb-swipe" id="ccbSwipe">
         <div class="ccb-fill"></div>
-        <div class="ccb-label">Rasmiylashtirish uchun suring<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l5 5-5 5M13 7l5 5-5 5"/></svg></div>
-        <button class="checkout-btn ccb-knob" aria-label="Rasmiylashtirish — o'ngga suring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <div class="ccb-label" aria-hidden="true"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></i></div>
+        <button class="checkout-btn ccb-knob" aria-label="Rasmiylashtirish — o'ngga suring"><span>Rasmiylashtirish</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </div>
     </div>`;
   initCheckoutSwipe(document.getElementById('ccbSwipe'));
