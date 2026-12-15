@@ -1490,3 +1490,53 @@ html[data-theme="neon"] #address .custom-select-option.selected { background: li
 html.android[data-theme="neon"] #address .addr-card { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(20, 30, 66, 0.94) !important; }
 /* Android: blur o'chirilgan (tezlik uchun) — panel to'q, shisha "muz" bo'lib qoladi */
 html.android[data-theme="neon"] .cart-checkout-bar.ccb-sw::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(18, 28, 62, 0.96); }
+
+/* ===== Liquid Glass v2 — barcha sahifalardagi kartalar (neon) =====
+   "To'lovga o'tish" kapsulasi va manzil kartasi bilan bir xil material: shaffof to'q-ko'k shisha, nozik qirra,
+   tepada yorug' chiziq, egilgan yuzadagi yorug'lik va yumshoq soya. Binafsha/kumush tus olib tashlandi. */
+html[data-theme="neon"] :is(.pd-price-card, .pd-perk, .pd-spec, .pd-share-btn, .cart-item, .cart-summary, .pay-card, .success-order, .pf-group, .pf-hero, .empty-state, .hist-card, .oh-sum > div, .oh-tabs) {
+  background: linear-gradient(180deg, rgba(36, 50, 98, 0.44) 0%, rgba(14, 22, 52, 0.52) 100%) !important;
+  border: 1px solid rgba(214, 228, 255, 0.16) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.35); backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 18px 30px -24px rgba(255, 255, 255, 0.20),
+    0 22px 42px -22px rgba(0, 6, 28, 0.75),
+    0 2px 6px rgba(0, 6, 28, 0.20) !important;
+}
+html[data-theme="neon"] :is(.pd-perk, .pd-spec, .oh-sum > div) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 10px 22px -14px rgba(0, 6, 28, 0.7) !important; }
+/* Profil sarlavhasi: binafsha yorug'lik o'rniga juda nozik oq aks */
+html[data-theme="neon"] .pf-hero::before, html[data-theme="neon"] .pf-hero::after { opacity: 0.15; }
+/* Ichki shisha plitkalar (profil statistikasi) — "Buyurtma" tugmasidagi ko'k-kulrang shisha */
+html[data-theme="neon"] .pf-stat {
+  background: linear-gradient(180deg, rgba(196, 212, 240, 0.16) 0%, rgba(150, 172, 214, 0.07) 55%, rgba(170, 192, 230, 0.11) 100%) !important;
+  border: 1px solid rgba(214, 228, 255, 0.20) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.40), inset 0 -1px 0.5px rgba(255, 255, 255, 0.08), inset 0 -10px 14px -12px rgba(0, 10, 40, 0.30), 0 8px 16px -10px rgba(0, 6, 28, 0.6) !important;
+}
+/* Ro'yxat ichidagi ajratuvchi chiziqlar va ikonka plitkalari — bir xil nozik ko'k-kulrang */
+html[data-theme="neon"] .pf-group .profile-menu-item + .profile-menu-item { border-top-color: rgba(214, 228, 255, 0.09) !important; }
+html[data-theme="neon"] .pf-group .profile-menu-item { background: transparent !important; }
+html.android[data-theme="neon"] :is(.pd-price-card, .pd-perk, .pd-spec, .pd-share-btn, .cart-item, .cart-summary, .pay-card, .success-order, .pf-group, .pf-hero, .empty-state, .hist-card, .oh-sum > div, .oh-tabs) {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  background: linear-gradient(180deg, rgba(30, 42, 86, 0.94) 0%, rgba(18, 26, 60, 0.95) 100%) !important;
+}
+/* Mahsulot sahifasining pastki "narx + Savatga qo'shish" paneli ham shu shisha */
+html[data-theme="neon"] #detailActionsFixed {
+  background: linear-gradient(180deg, rgba(36, 50, 98, 0.50) 0%, rgba(14, 22, 52, 0.62) 100%) !important;
+  border: 1px solid rgba(214, 228, 255, 0.16) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.35); backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 18px 36px -14px rgba(0, 6, 28, 0.8) !important;
+}
+html.android[data-theme="neon"] #detailActionsFixed { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(22, 32, 70, 0.96) !important; }
+/* Bosh sahifa: mahsulot kartalari, qidiruv, kategoriya va saralash tugmalari — shu to'q-ko'k shisha */
+html[data-theme="neon"] :is(.prod-card, .pd-sim, .search-bar, .cat-chip:not(.active), .sort-pill) {
+  background: linear-gradient(180deg, rgba(36, 50, 98, 0.44) 0%, rgba(14, 22, 52, 0.52) 100%) !important;
+  border: 1px solid rgba(214, 228, 255, 0.16) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.35); backdrop-filter: blur(22px) saturate(1.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 18px 34px -20px rgba(0, 6, 28, 0.75) !important;
+}
+html.android[data-theme="neon"] :is(.prod-card, .pd-sim, .search-bar, .cat-chip:not(.active), .sort-pill) {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  background: linear-gradient(180deg, rgba(30, 42, 86, 0.94) 0%, rgba(18, 26, 60, 0.95) 100%) !important;
+}
