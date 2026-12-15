@@ -5028,6 +5028,9 @@ html[data-theme] #cart #cartContent > .cart-checkout-bar.ccb-sw { padding: 6px !
 @keyframes ccbChev { 0%, 100% { opacity: .15; } 40% { opacity: .9; } }
 html[data-theme] .cart-checkout-bar .ccb-knob { position: relative; z-index: 1; width: auto !important; height: 48px; margin: 0 !important; padding: 0 16px 0 20px !important; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 15px; font: 800 15px var(--font-head); letter-spacing: 0.01em; white-space: nowrap; transform: translateX(var(--x)); touch-action: none; cursor: grab; }
 .ccb-swipe.drag .ccb-knob { cursor: grabbing; }
+/* Savat sahifasining ochilish animatsiyasi tugagach ham transform qolib ketmasin ("forwards"): aks holda butun sahifa
+   "backdrop root" bo'lib, pastki shisha panel ortidagi kontentni xiralashtira olmaydi */
+#cart.screen.active { animation-fill-mode: backwards; }
 html[data-theme] .ccb-swipe:not(.anim) .ccb-knob { transition: none; }   /* barmoqdan orqada qolmasin */
 html[data-theme] .ccb-swipe:not(.anim) .ccb-fill { transition: none; }
 .ccb-knob svg { width: 20px; height: 20px; flex-shrink: 0; }
