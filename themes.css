@@ -957,14 +957,20 @@ html[data-theme="neon"] :is(.checkout-btn, .addr-next-btn, .send-pay-btn, .home-
 html[data-theme="neon"] .pd-hero { background: conic-gradient(from var(--pd-ang), rgba(235, 242, 255, 0.60), rgba(235, 242, 255, 0.10) 25%, rgba(175, 150, 255, 0.40) 50%, rgba(235, 242, 255, 0.10) 75%, rgba(235, 242, 255, 0.60)); box-shadow: 0 18px 44px -14px rgba(2, 8, 30, 0.75), 0 0 0 1px rgba(235, 242, 255, 0.08); }
 /* Sahifa sarlavhasi ("Profil", "Savat"...): keskin chegarali to'q tasma o'rniga pastga qarab fonga singib ketadigan shisha */
 html[data-theme="neon"] .screen-header {
-  /* 0.30 juda shaffof edi: aylantirilganda kartochka matni sarlavha bilan ustma-ust ko'rinardi */
-  background: rgba(10, 18, 52, 0.78) !important;
-  backdrop-filter: blur(18px) saturate(1.4) !important; -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+  /* To'q tasma o'rniga iOS 26 uslubidagi "chekka effekti": fon ::before qatlamida, ekranning eng tepasidan
+     (Telegram tugmalari ostidan) boshlanadi va pastga qarab sezilmay yo'qoladi — keskin chegara yo'q */
+  background: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   padding-bottom: 26px;
   margin-bottom: -10px;
-  /* tepasi ham, pasti ham fonga singadi — hech qayerda keskin chiziq yo'q */
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 24px), transparent);
+}
+html[data-theme="neon"] .screen-header::before {
+  content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: -14px; pointer-events: none;
+  top: calc(-30px - var(--tg-safe-area-inset-top, 0px) - var(--tg-content-safe-area-inset-top, 0px));
+  background: linear-gradient(180deg, rgba(8, 14, 40, 0.84) 0, rgba(8, 14, 40, 0.74) calc(100% - 46px), rgba(8, 14, 40, 0.30) calc(100% - 20px), rgba(8, 14, 40, 0) 100%);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 34px), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 34px), transparent 100%);
 }
 /* Katalog (kategoriya) tugmalari: tanlanmaganlari kumush shisha, tanlangani yarim shaffof binafsha shisha + yorug' chet */
 html[data-theme="neon"] .cat-chip:not(.active) {
@@ -1177,7 +1183,7 @@ html.android[data-theme="neon"] { --lg-base: rgba(22, 32, 82, 0.58); }
 html.android[data-theme] :is(.prod-card, .pd-sim, .search-bar, .cat-chip, .sort-pill, .home-header .cart-btn, .pd-price-card, .pd-perk, .pd-spec, .pd-share-btn, .cart-item, .cart-summary, .addr-card, .pay-card, .success-order, .pf-group, .pf-hero, .pf-stat, .empty-state, .hist-card, .oh-sum > div, .oh-tabs, .back-btn, .pd-icon-btn, .fav-btn-card, .screen-header, .profile-head-card, .slide-badge) {
   backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
 }
-html.android[data-theme="neon"] .screen-header { background: rgba(10, 18, 52, 0.55) !important; }
+html.android[data-theme="neon"] .screen-header::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(180deg, rgba(8, 14, 40, 0.94) 0%, rgba(8, 14, 40, 0.80) 60%, rgba(8, 14, 40, 0) 100%); }
 @media (max-width: 1023px) {
   html.android[data-theme] .tab-nav, html.android[data-theme] .cart-checkout-bar, html.android[data-theme] #detailActionsFixed {
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
