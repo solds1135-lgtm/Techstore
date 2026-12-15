@@ -4883,7 +4883,7 @@ html[data-theme="neon"] .pd-hero .detail-gallery-slide.is-stage img { top: 14%; 
 .pay-actions { position: sticky; bottom: 0; z-index: 5; margin: 0 -20px -100px; padding: 14px 20px calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, rgb(var(--bg-rgb) / 0), rgb(var(--bg-rgb) / 0.55) 35%, rgb(var(--bg-rgb) / 0.75)); }
 .pay-actions .click-pay-btn:last-child, .pay-actions .send-pay-btn { margin-bottom: 0; }
 /* Tor ekranda (iPhone SE) sarlavha va tugmalar ustma-ust tushmasin */
-@media (max-width: 380px) { #payment .pay-head-right > span { display: none; } }
+
 
 /* ===== Profil: gradientli shaxsiy karta + guruhlangan menyu ===== */
 .pf-hero { position: relative; overflow: hidden; border-radius: 26px; padding: 18px; margin-bottom: 22px; background: var(--grad); color: #fff; box-shadow: 0 18px 36px -16px rgb(var(--ac-rgb) / 0.65); }
@@ -5085,6 +5085,20 @@ html[data-theme] #cart .cart-checkout-bar.ccb-sw { position: relative; bottom: a
 .cart-item-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
 /* To'lov sahifasi: video qo'llanma */
 .pay-head-right { display: flex; align-items: center; gap: 8px; }
+/* Sarlavhadagi ixcham taymer ("Xavfsiz" o'rnida) */
+.pay-timer-pill { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px 0 9px; box-sizing: border-box; border-radius: 999px; background: rgb(var(--fg-rgb) / 0.07); border: 1px solid rgb(var(--fg-rgb) / 0.16); color: var(--text); flex-shrink: 0; transition: background .3s, border-color .3s, color .3s; }
+.pay-timer-pill i { font-size: 14px; color: var(--text2); }
+.pay-timer-pill b { font: 800 13.5px var(--font-head); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.ptp-bar { position: absolute; left: 8px; right: 8px; bottom: 3px; height: 2px; border-radius: 2px; background: rgb(var(--fg-rgb) / 0.10); overflow: hidden; }
+.ptp-bar span { display: block; height: 100%; width: 100%; background: rgb(var(--fg-rgb) / 0.55); transition: width 1s linear, background .3s; }
+.pay-timer-pill.low { background: rgba(239, 68, 68, 0.22); border-color: rgba(255, 110, 110, 0.6); color: #fff; box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); animation: ptpGlow 1.6s ease-in-out infinite; }
+.pay-timer-pill.low i { color: #ff8a8a; }
+.pay-timer-pill.low .ptp-bar span { background: #ff6b6b; }
+.pay-timer-pill.low.shake { animation: ptpShake .6s cubic-bezier(.36, .07, .19, .97), ptpGlow 1.6s ease-in-out .6s infinite; }
+@keyframes ptpShake { 10%, 90% { transform: translateX(-1px) rotate(-1deg); } 20%, 80% { transform: translateX(3px) rotate(2deg); } 30%, 50%, 70% { transform: translateX(-5px) rotate(-3deg); } 40%, 60% { transform: translateX(5px) rotate(3deg); } }
+@keyframes ptpGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } 50% { box-shadow: 0 0 14px 2px rgba(239, 68, 68, 0.45); } }
+@media (prefers-reduced-motion: reduce) { .pay-timer-pill.low, .pay-timer-pill.low.shake { animation: none; } }
+@media (max-width: 380px) { #payment .pay-guide-btn { padding-right: 10px; font-size: 11.5px; } }
 .pay-guide-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: var(--grad, linear-gradient(135deg, #7b6cff, #4a8bff)); color: #fff; font: 700 12px/1 inherit; font-family: inherit; cursor: pointer; box-shadow: 0 6px 16px -6px rgba(110,100,255,.7); -webkit-tap-highlight-color: transparent; }
 .pay-guide-btn i { width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,.22); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
 .pay-guide-btn:active { transform: scale(.95); }
@@ -5705,14 +5719,10 @@ html.tenant .pay-guide-btn { display: none; }
       </div>
       <div class="pay-head-right">
         <button class="pay-guide-btn" onclick="openPayGuide()"><i class="ti ti-player-play-filled"></i>Video qo'llanma</button>
-        <span style="font-size:11px;color:var(--green);background:rgba(34,216,126,0.1);padding:4px 10px;border-radius:20px;border:1px solid rgba(34,216,126,0.2)">● Xavfsiz</span>
+        <div class="pay-timer-pill" id="payTimer" title="To'lov uchun qolgan vaqt" aria-label="To'lov uchun qolgan vaqt"><i class="ti ti-clock"></i><b id="payTimerVal">5:00</b><span class="ptp-bar"><span id="payTimerBar"></span></span></div>
       </div>
     </div>
     <div class="pay-wrap">
-      <div class="pay-timer" id="payTimer">
-        <i class="ti ti-clock"></i><span>To'lov uchun qolgan vaqt</span><b id="payTimerVal">5:00</b>
-        <div class="pay-timer-bar"><span id="payTimerBar"></span></div>
-      </div>
       <div class="pay-sum" id="paySum" style="display:none" onclick="this.classList.toggle('open')">
         <div class="pay-sum-head">
           <div class="pay-sum-main"><b id="paySumNum"></b><small id="paySumMeta"></small></div>
@@ -9548,7 +9558,13 @@ function renderPayTimer() {
   if (!po || !box || !val) return 0;
   const left = Math.max(0, Math.ceil((po.expiresAt - Date.now()) / 1000));
   val.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
-  box.classList.toggle('low', left <= 60);
+  const low = left <= 60, wasLow = box.classList.contains('low');
+  box.classList.toggle('low', low);
+  // Qizilga o'tgan zahoti (va keyin har 15 soniyada) tebranadi — foydalanuvchi e'tiborini tortadi
+  if (low && left > 0 && (!wasLow || left % 15 === 0)) {
+    box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+    if (!wasLow) { try { tg?.HapticFeedback?.notificationOccurred('warning'); } catch (_) {} }
+  }
   const bar = document.getElementById('payTimerBar');
   if (bar) { const total = Math.max(1, (po.expiresAt - (po.at || po.expiresAt - 300e3)) / 1000); bar.style.width = Math.min(100, left / total * 100).toFixed(2) + '%'; }
   return left;
