@@ -5031,6 +5031,9 @@ html[data-theme] .cart-checkout-bar .ccb-knob { position: relative; z-index: 1; 
 /* Savat sahifasining ochilish animatsiyasi tugagach ham transform qolib ketmasin ("forwards"): aks holda butun sahifa
    "backdrop root" bo'lib, pastki shisha panel ortidagi kontentni xiralashtira olmaydi */
 #cart.screen.active, #address.screen.active { animation-fill-mode: backwards; }
+/* Mahsulot sahifasi: nom → tavsif → xususiyatlar → narx va boshqalar; bo'limlar orasida nafas */
+#detail .pd-rating + .pd-section { margin-top: 28px; }
+#detail #pdSpecsSection ~ .pd-perks { margin-top: 22px; }
 /* "BTS orqali yuboriladi" yozuvi — fon sahifadagi shisha kartalarga mos */
 .addr-bts-note { border-radius: 18px; padding: 14px; background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(20px) saturate(1.3); -webkit-backdrop-filter: blur(20px) saturate(1.3); }
 /* Yetkazib berish sahifasi: suriladigan "To'lovga o'tish" — sahifa oxirida, oddiy oqimda */
@@ -5507,7 +5510,19 @@ html.tenant .pay-guide-btn { display: none; }
         <span class="pd-reviews" data-feat="reviews" id="detailReviews">(248 sharh)</span>
       </div>
 
-      <div class="pd-price-card pd-anim" style="--d:4">
+      <div class="pd-section pd-anim" style="--d:3" id="pdDescSection">
+        <div class="pd-section-title">Tavsif</div>
+        <div class="pd-desc" id="detailDesc"></div>
+        <button class="pd-more" id="pdMoreBtn" onclick="toggleDescMore()" style="display:none">Ko'proq o'qish</button>
+      </div>
+
+      <div class="pd-section pd-anim" style="--d:4" id="pdSpecsSection">
+        <div class="pd-section-title">Xususiyatlar</div>
+        <div class="pd-specs" id="detailSpecs"></div>
+      </div>
+
+      <!-- Narx kartasi olib tashlandi (narx pastdagi panelda ko'rinadi); elementlar JS uchun yashirin qoldi -->
+      <div class="pd-price-card" style="display:none" aria-hidden="true">
         <div class="pd-price-top">
           <div class="detail-price" id="detailPrice">18 500 000</div>
           <div class="detail-discount-badge" id="detailDiscBadge" style="display:none"></div>
@@ -5516,8 +5531,8 @@ html.tenant .pay-guide-btn { display: none; }
           <span class="detail-old-price" id="detailOldPrice"></span>
           <span class="pd-save" id="pdSave"></span>
         </div>
-        <div class="pd-countdown" id="pdCountdown" style="display:none"></div>
       </div>
+      <div class="pd-countdown" id="pdCountdown" style="display:none"></div>
       <div class="pd-variants" id="pdVariants" style="display:none">
         <div class="pd-variants-title">Variantni tanlang</div>
         <div class="pd-variant-chips" id="pdVariantChips"></div>
@@ -5536,17 +5551,6 @@ html.tenant .pay-guide-btn { display: none; }
       </button>
 
       <button class="pd-cmp-btn pd-anim" data-feat="compare" style="--d:6" id="pdCmpBtn" onclick="toggleCompare(currentDetailId)"><img class="i3 i3-btn" src="icons/compare.webp?v=2" alt="" loading="lazy" decoding="async"> <span>Solishtirishga qo'shish</span></button>
-
-      <div class="pd-section pd-anim" style="--d:6" id="pdDescSection">
-        <div class="pd-section-title">Tavsif</div>
-        <div class="pd-desc" id="detailDesc"></div>
-        <button class="pd-more" id="pdMoreBtn" onclick="toggleDescMore()" style="display:none">Ko'proq o'qish</button>
-      </div>
-
-      <div class="pd-section pd-anim" style="--d:7" id="pdSpecsSection">
-        <div class="pd-section-title">Xususiyatlar</div>
-        <div class="pd-specs" id="detailSpecs"></div>
-      </div>
 
       <div class="pd-section pd-anim" data-feat="reviews" style="--d:8;display:none" id="pdReviewsSection">
         <div class="pd-section-title">Mijozlar fikri <span class="pd-rev-summary" id="pdRevSummary"></span></div>
