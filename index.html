@@ -4519,20 +4519,8 @@ body.in-tg .pd-topbar {
   transition: transform .3s cubic-bezier(0.2,0.8,0.2,1), opacity .25s ease, background .3s ease;
 }
 body.in-tg .pd-topbar.scrolled { transform: none; opacity: 1; pointer-events: auto; }
-/* Telegram (telefon): aylantirilganda to'q panel (nom + ♡) chiqmaydi — faqat Telegram tugmalari ostida
-   boshqa sahifalardagidek pastga singib ketadigan xira o'tish qoladi, kontent tugmalar bilan ustma-ust tushmaydi */
-@media (max-width: 1023px) {
-  body.in-tg .pd-topbar.scrolled { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom-color: transparent; pointer-events: none; }
-  body.in-tg .pd-topbar > * { visibility: hidden; }
-  body.in-tg .pd-topbar::before {
-    content: ''; position: absolute; left: 0; right: 0; top: -30px; bottom: -6px; z-index: -1; pointer-events: none;
-    background: linear-gradient(180deg, rgb(var(--bg-rgb) / 0.86) 0, rgb(var(--bg-rgb) / 0.70) calc(100% - 58px), rgb(var(--bg-rgb) / 0.25) calc(100% - 24px), rgb(var(--bg-rgb) / 0) 100%);
-    -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
-    -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 40px), transparent 100%);
-    mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 40px), transparent 100%);
-  }
-  html.android body.in-tg .pd-topbar::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
+/* Telegram (telefon): aylantirilganda tepadagi panel (nom + ♡) chiqmaydi */
+@media (max-width: 1023px) { body.in-tg .pd-topbar.scrolled { transform: translateY(-100%); opacity: 0; pointer-events: none; } }
 body.in-tg #detail .pd-hero { margin-top: calc(8px + max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px)); }
 
 /* ===== RASMNI KATTA KO'RISH (yangi) ===== */
