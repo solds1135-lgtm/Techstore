@@ -267,3 +267,24 @@ test('haftalik hisobot matni og\'zaki va ovoz bo\'lmasa matn bo\'lib ketadi', as
   assert.match(t, /PS5/);
   assert.ok(!/[*#]/.test(t));
 });
+
+test('tasdiq kodi chatga yetmasa bot orqali boradi, umuman yetmasa amal bajarilmaydi', async () => {
+  const botSent = [];
+  let deleted = 0;
+  const { a, admin } = makeAssistant({ notifyAdminsViaBot: async (t) => { botSent.push(t); },
+    store: { listProducts: async () => [], listOrders: async () => ({}), deleteProduct: async () => { deleted++; return { ok: true }; }, getProduct: async () => ({ id: 1, name: 'X' }) } });
+  a._internals.setClient({ sendMessage: async () => { throw Object.assign(new Error('x'), { errorMessage: 'CHAT_WRITE_FORBIDDEN' }); }, invoke: async () => ({}) });
+  const run = (inp) => a._internals.runToolCall(admin, 'delete_product', inp, [], { sideEffects: 0 });
+  const r = await run({ product_id: 1 });
+  assert.equal(r.needs_code, true);
+  assert.match(r.code_sent_to, /bot/);
+  const code = botSent[0].match(/(\d{4})/)[1];
+  await run({ product_id: 1, confirm_code: code });
+  assert.equal(deleted, 1);
+
+  const { a: b, admin: ad2 } = makeAssistant({ notifyAdminsViaBot: async () => { throw new Error('bot yo\'q'); } });
+  b._internals.setClient({ sendMessage: async () => { throw new Error('tarmoq'); }, invoke: async () => ({}) });
+  const r2 = await b._internals.runToolCall(ad2, 'delete_product', { product_id: 1 }, [], { sideEffects: 0 });
+  assert.ok(!r2.needs_code);
+  assert.match(r2.error, /yuborib bo'lmadi/);
+});

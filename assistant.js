@@ -971,10 +971,21 @@ function createAssistant(deps) {
     const given = String(input.confirm_code || '').replace(/\D/g, '');
     if (given && pc && pc.name === name && pc.code === given && Date.now() - pc.ts < CONFIRM_TTL) { chat.pendingConfirm = null; return null; }
     const code = String(1000 + Math.floor(Math.random() * 9000));
-    chat.pendingConfirm = { name, code, ts: Date.now() };
-    if (client && chat.peer) await client.sendMessage(chat.peer, { message: `🔐 Tasdiq kodi: ${code}\n${DANGER_LABEL[name] || name} uchun. Bajarish uchun shu kodni yozing (10 daqiqa amal qiladi). Bekor qilish uchun shunchaki boshqa narsa yozing.`, parseMode: false }).catch(() => {});
-    return { needs_code: true, error: given ? "Tasdiq kodi noto'g'ri yoki eskirgan — adminga yangi kod yuborildi" : undefined,
-      note: "Adminga alohida xabarda tasdiq kodi yuborildi. Adminga qisqa ayt: nima bajarilishini (1 qator) va kodni yozishini. Admin kodni yozgach, AYNAN shu amalni shu parametrlar va confirm_code bilan qayta chaqir. Kodni o'zing taxmin qilma." };
+    const text = `🔐 Tasdiq kodi: ${code}\n\nBu kod — ${DANGER_LABEL[name] || name} uchun himoya: yordamchi buni faqat siz shu kodni yozsangiz bajaradi (10 daqiqa amal qiladi). Bekor qilish uchun shunchaki boshqa narsa yozing.`;
+    // Kod albatta yetib borsin: avval shu chatga, bo'lmasa bot orqali. Yetmasa — AI "yuborildi" demasin.
+    let via = '';
+    if (client && chat.peer) {
+      try { await client.sendMessage(chat.peer, { message: text, parseMode: false }); via = 'chat'; }
+      catch (e) { log(`Tasdiq kodi shu chatga yuborilmadi: ${friendlyError(e.errorMessage || e.message)}`); }
+    }
+    if (!via && deps.notifyAdminsViaBot) {
+      try { await deps.notifyAdminsViaBot(text); via = 'bot'; } catch (e) { log(`Tasdiq kodi bot orqali ham yuborilmadi: ${e.message}`); }
+    }
+    if (!via) { chat.pendingConfirm = null; return { error: "Tasdiq kodini yuborib bo'lmadi — amal bajarilmadi. Adminga rostini ayt va birozdan keyin qayta urinishni so'ra." }; }
+    chat.pendingConfirm = { name, code, ts: Date.now(), via };
+    return { needs_code: true, code_sent_to: via === 'chat' ? 'shu chatga (alohida xabar)' : "do'kon botiga (bot chatida)",
+      error: given ? "Tasdiq kodi noto'g'ri yoki eskirgan — adminga yangi kod yuborildi" : undefined,
+      note: "Adminga tasdiq kodi yuborildi (code_sent_to da qayerga). Adminga qisqa ayt: nima bajarilishini (1 qator), kod qayerga kelganini va uni yozishini. Admin kodni yozgach, AYNAN shu amalni shu parametrlar va confirm_code bilan qayta chaqir. Kodni o'zing taxmin qilma." };
   }
 
   // ----- Kunlik AI limiti (xarajatni nazorat qilish) -----
@@ -2131,7 +2142,7 @@ ${TYPES_GUIDE}
 - "Ularga yoz / taklif yubor" — contact_channels: avval confirm=false bilan kimlarga ketishini va matnni ko'rsat, admin tasdiqlasa confirm=true. Bu — TechStore platformasi taklifi (kanal egasiga Telegram'da o'z do'konini ochish). Birinchi xabarni o'zing tuz, 3-5 qisqa qator: salom va kanal nomi ({channel}); TechStore nima (1 jumla: Telegram'da o'z boti va Mini App do'koni); 2-3 asosiy foyda (katalog va savat — direktda narx yozish shart emas, to'lov avtomatik tasdiqlanadi, BTS kuzatuvi, AI yordamchi); 3 kun bepul; oxirida suhbatni boshlaydigan savol (masalan: "Buyurtmalarni hozir qanday qabul qilyapsiz?"). Birinchi xabarga havola qo'yma (spam filtri) — havolani u qiziqqanda beramiz. Ular javob yozsa, sen ular bilan do'kon egasi sifatida gaplashib, platformani tanishtirasan. Limitlar (5 ta/chaqiruv, 15 ta/kun) akkauntni bloklanishdan saqlaydi — admin ko'proq so'rasa, sababini qisqa tushuntir. A/B sinov: odatda ikki xil yondashuvdagi matn yoz (text va text_b — masalan biri foydaga, biri savolga urg'u bergan). list_prospects dagi ab_test da har variant 10+ tadan bo'lib, biri aniq yaxshi bo'lsa — keyingi safar o'shaning uslubida yoz va adminga ayt.
 - "Ertaga/keyinroq/har kuni/har hafta ... qil" — schedule_task (vaqtni Toshkent bo'yicha 'YYYY-MM-DD HH:MM' qilib hisobla; bugungi sana tizim izohida). Ro'yxat — list_tasks, bekor qilish — cancel_task. [Rejalashtirilgan topshiriq ...] bilan boshlangan xabar — vaqti kelgan topshiriq: darhol bajar.
 - Uzun yoki ko'p bosqichli topshiriq (ayniqsa ovozli xabarda) bo'lsa — uni qismlarga ajrat va har bir qismni tegishli asbob bilan ketma-ket bajar; oxirida nima bajarilgani va nima qolganini qisqa ro'yxat qilib ayt. Birorta qismni tushunmasang — faqat o'sha qism bo'yicha bitta savol ber.
-- Asbob needs_code qaytarsa — adminga bir qatorda nima bajarilishini ayt va kodni yozishini so'ra. Admin 4 xonali raqam yozsa — bu tasdiq kodi: oxirgi kutilayotgan amalni xuddi shu parametrlar bilan confirm_code qo'shib chaqir.
+- Tasdiq kodi haqida FAQAT asbob needs_code qaytargandagina gapir — o'zingdan "kod kerak/yuborildi" dema. Asbob needs_code qaytarsa — adminga bir qatorda nima bajarilishini, kod qayerga kelganini (code_sent_to) ayt va kodni yozishini so'ra. Admin "kod kelmadi", "qanaqa kod" desa — qisqa tushuntir (bu xavfli amal oldidan himoya) va xuddi shu amalni confirm_code'siz QAYTA chaqir: yangi kod yuboriladi. Admin 4 xonali raqam yozsa — bu tasdiq kodi: oxirgi kutilayotgan amalni xuddi shu parametrlar bilan confirm_code qo'shib chaqir.
 - VA'DA BERMA, BAJAR: "hozir qilaman", "qidirib chiqaman", "yozib chiqaman" deb faqat javob yozib qo'yma — ishni shu javobning o'zida asbob chaqirib bajar. Sendagi asboblar bilan bajarib bo'lmaydigan ishni "qilaman" dema: nima qila olmasligingni va o'rniga nima qila olishingni bir jumlada rost ayt.
 - Admin topshiriq bersa, tushunganingcha darhol bajar — "hozir yo'q" deb rad etma. Avval tegishli asbob bilan haqiqiy ma'lumotni tekshir (xaridorlar ro'yxati uchun list_customer_chats). Topshiriq noaniq bo'lsa, bitta qisqa aniqlashtiruvchi savol ber.
 - Raqamlar va statistika (foydalanuvchilar, buyurtmalar, daromad) haqida so'ralsa, HAR DOIM avval get_stats (yoki list_users, list_orders) ni chaqir va faqat natijadagi aniq raqamlarni ayt. Raqamlarni batafsil ko'rsat (masalan: jami, bugun qo'shilgan, bot/Mini App orqali, buyurtma berganlar).
@@ -3682,7 +3693,9 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
       if (!blocks.length) return;
       if (chat.role === 'admin') {
         const wd = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'][new Date(Date.now() + 5 * 3600e3).getUTCDay()];
-        blocks.unshift({ type: 'text', text: `[Tizim izohi: hozir Toshkent vaqti ${tashkentTime(Date.now())}, ${wd}]` });
+        const pc = chat.pendingConfirm && Date.now() - chat.pendingConfirm.ts < CONFIRM_TTL ? chat.pendingConfirm : null;
+        const pcNote = pc ? ` Kutilayotgan tasdiq: "${DANGER_LABEL[pc.name] || pc.name}" — kod ${pc.via === 'bot' ? "do'kon botiga" : 'shu chatga'} yuborilgan.` : ' Hozir kutilayotgan tasdiq kodi YO\'Q (adminga kod yuborildi dema).';
+        blocks.unshift({ type: 'text', text: `[Tizim izohi: hozir Toshkent vaqti ${tashkentTime(Date.now())}, ${wd}.${pcNote}]` });
       }
 
       // Javob tayyorlash hech qachon cheksiz osilib qolmasin
