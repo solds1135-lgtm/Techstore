@@ -4083,6 +4083,7 @@ let botUsername = '';
 const assistant = createAssistant({
   loadConfig: () => firebaseGet('settings/assistant'),
   saveConfig: (cfg) => firebasePut('settings/assistant', cfg),
+  getPlatformOwners: () => platformOwners(),
   getShopInfo: () => ({ botUsername, adminIds: ADMIN_IDS, adminContact: '@Jahongir_1220', appUrl: APP_URL,
     platform: platform ? { prices: platform.getPrices(), trialDays: require('./plans').TRIAL_DAYS } : null }),
   getStorageInfo,
@@ -4115,6 +4116,16 @@ const assistant = createAssistant({
     getOrder: (id) => firebaseGet(`orders/${id}`),
     shipOrder: (id, opts) => shipOrder(id, opts),
     listReviews: () => botFeatures.listAllReviews(),
+    // Yordamchi suhbatda olgan fikr: faqat xaridorning o'z, yetkazilgan va hali baholanmagan buyurtmasi
+    addOrderReview: async (orderId, user, rating, text) => {
+      const order = await firebaseGet(`orders/${orderId}`);
+      if (!order || String(order.userId) !== String(user.id)) return { error: 'Buyurtma topilmadi' };
+      if (order.review) return { error: 'Bu buyurtmaga fikr allaqachon qoldirilgan' };
+      if (!['shipped', 'delivered'].includes(order.status)) return { error: 'Buyurtma hali yetkazilmagan' };
+      if (order.status === 'shipped') await botFeatures.markDelivered(order, orderId);
+      await botFeatures.addReview({ order, orderId, userId: user.id, name: plainText(user.name) || plainText(order.userName) || 'Xaridor', rating, text });
+      return { ok: true };
+    },
     deleteReview: (pid, rid) => botFeatures.deleteReview(pid, rid),
     broadcast: (opts) => botFeatures.broadcastText(opts),
     remindPending: (hours) => remindPendingPayments(hours),
@@ -4926,6 +4937,17 @@ app.get('/api/admin/assistant', apiRateLimiter, verifyAdmin, (req, res) => {
   res.json(assistant.status());
 });
 
+// Platforma mijozlari (yordamchi taklif yozgan kanal egalari) va ularning holati
+// Faol suhbatlar va "suhbatni men olaman"
+app.get('/api/admin/assistant/chats', apiRateLimiter, verifyAdmin, (req, res) => res.json({ chats: assistant.listChats() }));
+app.post('/api/admin/assistant/chats/:id/takeover', apiRateLimiter, verifyAdmin, express.json(), (req, res) => {
+  try { res.json(assistant.setTakeover(req.params.id, !!(req.body && req.body.on), req.body && req.body.hours)); }
+  catch (e) { res.status(404).json({ error: e.message }); }
+});
+const platformOwners = () => platform ? [...platform._internals.shops.values()].filter(s => s && s.status !== 'deleted').map(s => s.ownerId) : [];
+app.get('/api/admin/assistant/prospects', apiRateLimiter, verifyAdmin, (req, res) => {
+  res.json({ prospects: assistant.listProspects(platformOwners()) });
+});
 app.post('/api/admin/assistant/settings', apiRateLimiter, verifyAdmin, assistantRoute(req => assistant.updateSettings(req.body || {})));
 
 app.post('/api/admin/assistant/send-code', apiRateLimiter, verifyAdmin, assistantRoute(req => assistant.sendCode({
@@ -5131,7 +5153,8 @@ function initializeTelegramBot() {
         })().catch(e => console.warn('Taklifni yozib bo\'lmadi:', e.message));
       }
       // Platforma taklifi havolasi: /start openshop — "O'z do'koningizni oching" oynasini darhol ochadigan tugma
-      if (payload === 'openshop' && !IS_TENANT) {
+      if (/^openshop(_\d+)?$/.test(payload) && !IS_TENANT) {
+        try { assistant.markProspect(String(msg.from?.id || ''), 'clickedAt'); } catch (_) {}
         bot.sendMessage(chatId, `👋 Salom, <b>${escHtml(firstName)}</b>!\n\n🏪 <b>Telegram'da o'z do'koningizni oching</b> — o'z botingiz, Mini App katalog, avtomatik to'lov va admin panel.\n\n🎁 Birinchi ${require('./plans').TRIAL_DAYS} kun bepul. Boshlash uchun tugmani bosing 👇`, {
           parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: "🏪 Do'kon ochish", web_app: { url: `${APP_URL}?openShop=1` } }]] },
         }).catch(() => {});
