@@ -4192,6 +4192,17 @@ details.ap-sec[open] > :not(summary) { animation: apOpen .28s ease both; }
 .as-textarea { resize:vertical; min-height:90px; font-family:inherit; font-size:13px !important; line-height:1.5; }
 .as-log-card { background:rgb(var(--fg-rgb) / 0.03); border:1px solid rgb(var(--fg-rgb) / 0.08); }
 .as-activity { display:flex; flex-direction:column; gap:8px; }
+.pr-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.pr-stat { padding: 10px 6px; border-radius: 14px; text-align: center; background: rgb(var(--fg-rgb) / 0.05); border: 1px solid rgb(var(--fg-rgb) / 0.08); }
+.pr-stat b { display: block; font-size: 18px; font-weight: 800; color: var(--text); }
+.pr-stat small { font-size: 10.5px; color: var(--text2); }
+.pr-list { display: flex; flex-direction: column; gap: 8px; }
+.pr-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgb(var(--fg-rgb) / 0.04); border: 1px solid rgb(var(--fg-rgb) / 0.07); }
+.pr-row > div { flex: 1; min-width: 0; }
+.pr-row b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-row small { display: block; font-size: 11px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-badge { flex: 0 0 auto; font-size: 10.5px; font-weight: 700; padding: 4px 9px; border-radius: 10px; background: rgb(var(--fg-rgb) / 0.08); color: var(--text2); }
+.pr-badge.ok { background: rgba(52, 211, 153, 0.14); color: #34d399; } .pr-badge.hot { background: rgb(var(--ac-rgb) / 0.18); color: rgb(var(--ac-rgb)); } .pr-badge.no { background: rgba(248, 113, 113, 0.12); color: #f87171; }
 .as-activity-item { display:flex; gap:10px; align-items:flex-start; font-size:12px; line-height:1.45; animation: as-pane-in .3s ease both; }
 .as-activity-item time { color:var(--text3); font-size:10.5px; flex-shrink:0; width:42px; margin-top:1px; }
 .as-empty { font-size:12px; color:var(--text3); text-align:center; padding:10px; }
@@ -6234,6 +6245,20 @@ html.tenant .pay-guide-btn { display: none; }
             <label class="form-label">Do'kon haqida qo'shimcha ma'lumot</label>
             <textarea class="form-input as-textarea" id="asInstructions" rows="4" maxlength="3000" placeholder="Masalan: Toshkent bo'ylab yetkazib berish bepul, 1 kunda. Barcha mahsulotlarga 1 yil kafolat. Ish vaqti 9:00-21:00."></textarea>
           </div>
+          <div class="form-group">
+            <label class="form-label">Muddatli to'lov shartlari</label>
+            <textarea class="form-input as-textarea" id="asInstallment" rows="2" maxlength="600" placeholder="Masalan: Uzum Nasiya orqali 3, 6, 12 oyga. Boshlang'ich to'lovsiz, pasport bilan."></textarea>
+            <div class="as-hint">Bo'sh qolsa, yordamchi xaridorga "hozircha muddatli to'lov yo'q" deydi.</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Kunlik AI javoblar limiti</label>
+            <input class="form-input" id="asDailyAiLimit" inputmode="numeric" placeholder="1500">
+            <div class="as-hint" id="asAiUsage">Limitga yetganda xaridorlarga javob to'xtaydi, sizga xabar keladi.</div>
+          </div>
+          <label class="as-toggle-row">
+            <span><b>Ertalabki hisobot</b><small>Har kuni 9:00 da kechagi savdo, kam qolgan mahsulotlar va to'lanmagan buyurtmalar</small></span>
+            <input type="checkbox" class="as-switch" id="asMorningReport">
+          </label>
           <button class="settings-save-btn btn-purple" id="asSaveBtn" onclick="saveAssistantSettings()"><i class="ti ti-device-floppy"></i> Saqlash</button>
           <button class="settings-save-btn as-btn-test" id="asTestBtn" onclick="testAssistantAI()"><i class="ti ti-robot"></i> AI'ni sinash</button>
           <div class="as-test-result" id="asTestResult" style="display:none"></div>
@@ -6243,6 +6268,21 @@ html.tenant .pay-guide-btn { display: none; }
         <div class="settings-section as-card as-log-card">
           <div class="settings-section-title"><i class="ti ti-list-details"></i> SO'NGGI FAOLIYAT</div>
           <div id="asActivity" class="as-activity"><div class="as-empty">Hali faoliyat yo'q</div></div>
+        </div>
+
+        <!-- Faol suhbatlar (o'zim olaman) -->
+        <div class="settings-section as-card" id="asChatsCard">
+          <div class="settings-section-title"><i class="ti ti-messages"></i> FAOL SUHBATLAR</div>
+          <div class="as-hint" style="margin-top:0">"Men olaman" bosilsa, yordamchi shu suhbatda 12 soat jim turadi — o'zingiz yozasiz.</div>
+          <div class="pr-list" id="asChats"><div class="as-empty">Hali suhbat yo'q</div></div>
+        </div>
+
+        <!-- Platforma mijozlari (taklif yozilgan kanal egalari) -->
+        <div class="settings-section as-card" data-feat="main" id="asProspectsCard">
+          <div class="settings-section-title"><i class="ti ti-building-store"></i> PLATFORMA MIJOZLARI</div>
+          <div class="as-hint" style="margin-top:0">Yordamchi taklif yozgan kanal egalari. Javob bermaganlarga 3 kundan keyin bitta eslatma ketadi. Yordamchiga "kompyuter do'konlari kanallarini top va taklif yubor" deb yozing.</div>
+          <div class="pr-stats" id="prStats"></div>
+          <div class="pr-list" id="prList"><div class="as-empty">Hali hech kimga yozilmagan</div></div>
         </div>
       </div>
 
@@ -10376,7 +10416,7 @@ function switchAdminTab(btn, tabId) {
   if(tabId==='adminUsers') renderUsersList();
   if(tabId==='adminSettings') { loadSettingsUI(); renderTenantPlanInfo(); loadAdminSettingsFromServer(); }
   if(tabId==='adminStats') loadAdminStats();
-  if(tabId==='adminAssistant') { loadAssistantStatus(); loadPaymentChannel(); } else stopAssistantPolling();
+  if(tabId==='adminAssistant') { loadAssistantStatus(); loadPaymentChannel(); loadProspects(); loadAssistantChats(); } else stopAssistantPolling();
 }
 
 function refreshAdminTab() {
@@ -13644,6 +13684,11 @@ function renderAssistantStatus(st) {
   if (active !== 'asName') document.getElementById('asName').value = st.name || '';
   if (active !== 'asAdminIds') document.getElementById('asAdminIds').value = (st.adminIds || '').split(',').filter(Boolean).join(', ');
   if (active !== 'asInstructions') document.getElementById('asInstructions').value = st.extraInstructions || '';
+  if (active !== 'asInstallment') document.getElementById('asInstallment').value = st.installmentInfo || '';
+  if (active !== 'asDailyAiLimit') document.getElementById('asDailyAiLimit').value = st.dailyAiLimit ?? 1500;
+  document.getElementById('asMorningReport').checked = st.morningReport !== false;
+  const use = st.aiUsage || {};
+  document.getElementById('asAiUsage').innerHTML = `Bugun: <b>${Number(use.count) || 0} / ${Number(st.dailyAiLimit ?? 1500)}</b> javob. Limitga yetganda xaridorlarga javob to'xtaydi, sizga xabar keladi.`;
   const hint = document.getElementById('asAiKeyHint');
   const envKey = st.providers?.[st.provider]?.envKey || '';
   hint.innerHTML = st.aiKeySource === 'panel' ? `✅ Kalit saqlangan: <b>${escHtml(st.aiKeyMasked)}</b> (yangisini kiritsangiz almashadi)`
@@ -13662,6 +13707,42 @@ function renderAssistantStatus(st) {
   }
 }
 
+async function loadAssistantChats() {
+  const box = document.getElementById('asChats'); if (!box || !shopHas('assistant')) return;
+  try {
+    const r = await fetch('/api/admin/assistant/chats', { headers: { 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' } });
+    if (!r.ok) return;
+    const list = ((await r.json()).chats || []).filter(x => x.role !== 'admin').slice(0, 30);
+    const roleTxt = { customer: 'Xaridor', prospect: "Do'kon egasi" };
+    box.innerHTML = list.length ? list.map(x => {
+      const human = !!x.manual;
+      return `<div class="pr-row"><div><b>${escText(x.name || x.id)}</b><small>${escText(roleTxt[x.role] || x.role || '')}${x.lastText ? ' · ' + escText(String(x.lastText).slice(0, 60)) : ''}</small></div>
+        <button class="pr-badge ${human ? 'hot' : ''}" style="border:0;cursor:pointer" onclick="toggleTakeover('${escText(String(x.id))}', ${!human})">${human ? 'Yordamchiga qaytar' : 'Men olaman'}</button></div>`;
+    }).join('') : '<div class="as-empty">Hali suhbat yo\'q</div>';
+  } catch (_) {}
+}
+async function toggleTakeover(id, on) {
+  try {
+    const r = await fetch('/api/admin/assistant/chats/' + encodeURIComponent(id) + '/takeover', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' }, body: JSON.stringify({ on, hours: 12 }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Xatolik');
+    showToast(on ? 'Suhbat sizda — yordamchi jim' : 'Yordamchi qaytdi', '✓', 'var(--green)');
+    loadAssistantChats();
+  } catch (e) { showToast(e.message, '✗', 'var(--red)'); }
+}
+async function loadProspects() {
+  const box = document.getElementById('prList'); if (!box || !shopHas('assistant')) return;
+  try {
+    const r = await fetch('/api/admin/assistant/prospects', { headers: { 'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '' } });
+    if (!r.ok) return;
+    const list = (await r.json()).prospects || [];
+    const c = k => list.filter(x => x[k]).length;
+    document.getElementById('prStats').innerHTML = [[list.length, 'Yozildi'], [c('repliedAt'), 'Javob berdi'], [c('interestedAt'), 'Qiziqdi'], [c('clickedAt'), 'Havolani bosdi'], [c('opened'), "Do'kon ochdi"], [c('declinedAt'), 'Rad etdi']]
+      .map(([n, t]) => `<div class="pr-stat"><b>${n}</b><small>${t}</small></div>`).join('');
+    const cls = x => x.opened ? 'ok' : x.declinedAt ? 'no' : (x.clickedAt || x.interestedAt) ? 'hot' : '';
+    box.innerHTML = list.length ? list.slice(0, 50).map(x => `<div class="pr-row"><div><b>${escText(x.channel || x.username)}</b><small>${escText(x.username)} · ${new Date(x.ts).toLocaleDateString('uz-UZ')}${x.note ? ' · ' + escText(x.note) : ''}${x.failed ? ' · ⚠️ ' + escText(x.failed) : ''}</small></div><span class="pr-badge ${cls(x)}">${escText(x.status)}</span></div>`).join('')
+      : '<div class="as-empty">Hali hech kimga yozilmagan</div>';
+  } catch (_) {}
+}
 async function loadAssistantStatus() {
   try {
     renderAssistantStatus(await assistantApi(''));
@@ -13857,7 +13938,10 @@ async function saveAssistantSettings() {
     model: document.getElementById('asModel').value.trim(),
     name: document.getElementById('asName').value.trim(),
     adminIds: document.getElementById('asAdminIds').value.replace(/\s+/g, ''),
-    extraInstructions: document.getElementById('asInstructions').value.trim()
+    extraInstructions: document.getElementById('asInstructions').value.trim(),
+    installmentInfo: document.getElementById('asInstallment').value.trim(),
+    morningReport: document.getElementById('asMorningReport').checked,
+    dailyAiLimit: Number(document.getElementById('asDailyAiLimit').value || 0) || 1500
   };
   const key = document.getElementById('asAiKey').value.trim();
   if (key) body.aiKey = key;
