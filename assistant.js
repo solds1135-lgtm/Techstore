@@ -378,6 +378,16 @@ const PROSPECT_TOOL_DEFS = {
   },
 };
 const NEW_ADMIN_TOOL_DEFS = {
+  ai_cost: {
+    name: 'ai_cost',
+    description: "Yordamchining AI xarajati (taxminiy, $ va so'mda): bugun, shu hafta, shu oy va oxirgi 14 kun. 'AI qancha pul ketdi?', 'xarajat qancha?' savollarida.",
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  import_post: {
+    name: 'import_post',
+    description: "Telegram kanal postidan (t.me/kanal/123 havolasi) mahsulot ma'lumotini oladi: matn, narx va barcha rasmlar (albom ham). Rasmlar image_ids sifatida qaytadi — keyin add_product bilan qo'shiladi. 'Shu postni do'konga qo'sh', 'raqobatchidagi mana bu mahsulotni bizga ham qo'y' kabi buyruqlarda. 5 tagacha havola.",
+    input_schema: { type: 'object', properties: { links: { type: 'array', items: { type: 'string' }, description: 't.me/kanal/123 ko\'rinishidagi post havolalari' } }, required: ['links'], additionalProperties: false },
+  },
   takeover_chat: {
     name: 'takeover_chat',
     description: "Xaridor bilan suhbatni admin o'zi oladi (yordamchi shu chatda jim turadi) yoki yordamchiga qaytaradi. 'Ali bilan o'zim gaplashaman', 'falonchini yordamchiga qaytar'.",
@@ -441,6 +451,7 @@ const NEW_ADMIN_TOOL_DEFS = {
       properties: {
         usernames: { type: 'array', items: { type: 'string' }, description: "Kontaktlar (@username), find_channels natijasidagi 'contacts' dan" },
         text: { type: 'string', description: "Xabar matni — shaxsiy, qisqa, hurmatli (kanal nomini qo'shish mumkin: {channel})" },
+        text_b: { type: 'string', description: "Ixtiyoriy ikkinchi variant (A/B sinov): qabul qiluvchilar navbat bilan A va B matnni oladi, qaysi biri ko'proq javob olgani list_prospects da ko'rinadi" },
         confirm: { type: 'boolean' },
       },
       required: ['usernames', 'text'],
@@ -772,12 +783,32 @@ for (const n of Object.keys(DANGER_TOOLS)) {
   if (TOOL_DEFS[n]) TOOL_DEFS[n].input_schema.properties.confirm_code = { type: 'string', description: "Admin yozgan 4 xonali tasdiq kodi (kod adminga alohida yuboriladi — o'zing to'qima)" };
 }
 const DEFAULT_DAILY_AI_LIMIT = 1500;
+// Taxminiy narxlar, $ / 1M token: [kirish, chiqish, keshdan o'qish]. Noma'lum model — o'rtacha baho.
+const AI_PRICES = [
+  [/opus-5-5/, 4, 20, 0.2], [/opus/, 5, 25, 0.5], [/sonnet-5-5/, 2, 10, 0.1], [/sonnet/, 3, 15, 0.3],
+  [/haiku-5-5/, 0.1, 0.5, 0.01], [/haiku/, 1, 5, 0.1], [/fable/, 8, 40, 0.2],
+  [/gemini.*flash-lite/, 0.1, 0.4, 0.025], [/gemini.*flash/, 0.3, 2.5, 0.075], [/gemini.*pro/, 1.25, 10, 0.31],
+  [/gpt-4o-mini|mini/, 0.15, 0.6, 0.075], [/./, 1, 4, 0.25],
+];
+function aiPriceUsd(model, inTok, outTok, cacheRead, cacheWrite) {
+  const [, i, o, c] = AI_PRICES.find(([re]) => re.test(String(model || '').toLowerCase()));
+  return ((Number(inTok) || 0) * i + (Number(outTok) || 0) * o + (Number(cacheRead) || 0) * c + (Number(cacheWrite) || 0) * i * 1.25) / 1e6;
+}
+// Matn tili: kirill — rus, ko'p inglizcha so'z — ingliz, aks holda o'zbek
+function detectLang(text) {
+  const t = String(text || '');
+  const cyr = (t.match(/[а-яё]/gi) || []).length, lat = (t.match(/[a-z]/gi) || []).length;
+  if (cyr > lat && cyr > 3) return /[ўқғҳ]/i.test(t) ? 'uz' : 'ru';
+  if (/\b(the|is|do you|have|price|how much|hello|hi|please|thanks|want)\b/i.test(t) && !/\b(bormi|qancha|narx|salom|rahmat|kerak)\b/i.test(t)) return 'en';
+  return 'uz';
+}
 
 const ADMIN_TOOLS = ['list_products', 'get_product', 'send_product_photo', 'add_product', 'update_product', 'delete_product',
   'list_orders', 'update_order_status', 'get_stats', 'list_users', 'list_customer_chats', 'send_message_to_customer', 'message_customers',
   ...Object.keys(NEW_ADMIN_TOOL_DEFS), ...Object.keys(SHARED_TOOL_DEFS)];
 const PROSPECT_TOOLS = ['notify_admin', 'lead_status'];
-const toolsForRole = (role) => role === 'admin' ? ADMIN_TOOLS : role === 'prospect' ? PROSPECT_TOOLS : CUSTOMER_TOOLS;
+const COMMENTER_TOOLS = ['list_products', 'get_product'];
+const toolsForRole = (role) => role === 'admin' ? ADMIN_TOOLS : role === 'prospect' ? PROSPECT_TOOLS : role === 'commenter' ? COMMENTER_TOOLS : CUSTOMER_TOOLS;
 const CUSTOMER_TOOLS = ['list_products', 'get_product', 'send_product_photo', 'notify_admin', 'save_review', ...Object.keys(CUSTOMER_EXTRA_TOOL_DEFS), ...Object.keys(SHARED_TOOL_DEFS)];
 
 function buildTools(names) {
@@ -966,6 +997,64 @@ function createAssistant(deps) {
     return true;
   }
 
+  // ----- AI xarajati (taxminiy, $): kunlik va oylik -----
+  function trackCost(inTok, outTok, cacheRead, cacheWrite) {
+    const usd = aiPriceUsd(config.model, inTok, outTok, cacheRead, cacheWrite);
+    if (!usd) return;
+    const day = tashkentTime(Date.now()).slice(0, 10);
+    const c = config.aiCost && typeof config.aiCost === 'object' ? config.aiCost : (config.aiCost = { days: {} });
+    c.days = c.days || {};
+    const d = c.days[day] || (c.days[day] = { usd: 0, calls: 0, tokens: 0 });
+    d.usd = Math.round((d.usd + usd) * 1e6) / 1e6; d.calls++; d.tokens += (Number(inTok) || 0) + (Number(outTok) || 0) + (Number(cacheRead) || 0);
+    const keys = Object.keys(c.days).sort();
+    while (keys.length > 62) delete c.days[keys.shift()];
+    if (d.calls % 10 === 0) persist().catch(() => {});
+  }
+  function costSummary() {
+    const days = (config.aiCost && config.aiCost.days) || {};
+    const today = tashkentTime(Date.now()).slice(0, 10), month = today.slice(0, 7);
+    const sum = (f) => Object.entries(days).filter(([k]) => f(k)).reduce((a, [, v]) => a + (v.usd || 0), 0);
+    const week = new Set(Array.from({ length: 7 }, (_, i) => tashkentTime(Date.now() - i * 86400e3).slice(0, 10)));
+    const rate = Number(config.usdRate) || 12800;
+    const r = (x) => Math.round(x * 100) / 100;
+    return { today_usd: r(sum(k => k === today)), week_usd: r(sum(k => week.has(k))), month_usd: r(sum(k => k.startsWith(month))),
+      today_calls: (days[today] || {}).calls || 0, usd_rate: rate, model: config.model,
+      last14: Object.entries(days).sort().slice(-14).map(([k, v]) => ({ day: k, usd: r(v.usd || 0), calls: v.calls || 0 })) };
+  }
+
+  // ----- Zaxira: maxfiy bo'lmagan sozlamalar, topshiriqlar va platforma mijozlari (kalit/sessiya kirmaydi) -----
+  const BACKUP_KEYS = ['name', 'extraInstructions', 'installmentInfo', 'adminIds', 'morningReport', 'weeklyVoiceReport', 'dailyAiLimit', 'usdRate',
+    'replyToCustomers', 'voiceReplies', 'voiceGender', 'voiceLimit', 'commentsChannel', 'commentsReply', 'tasks', 'outreach', 'aiCost', 'feedbackAsked', 'provider', 'model', 'customBaseUrl'];
+  function backupData() {
+    const out = {};
+    for (const k of BACKUP_KEYS) if (config[k] !== undefined) out[k] = JSON.parse(JSON.stringify(config[k]));
+    return out;
+  }
+  // Faqat YO'Q narsalar qo'shiladi: bo'sh sozlamalar, yangi topshiriqlar va platforma mijozlari
+  async function restoreBackup(b) {
+    if (!b || typeof b !== 'object') return { restored: 0 };
+    let n = 0;
+    for (const k of BACKUP_KEYS) {
+      if (['tasks', 'outreach', 'aiCost', 'feedbackAsked'].includes(k)) continue;
+      const empty = config[k] === undefined || config[k] === '' || config[k] === null;
+      if (empty && b[k] !== undefined && b[k] !== '' && b[k] !== null && typeof b[k] !== 'object') { config[k] = b[k]; n++; }
+    }
+    if (Array.isArray(b.tasks)) {
+      config.tasks = config.tasks || [];
+      const have = new Set(config.tasks.map(t => t.id));
+      for (const t of b.tasks) if (t && t.id && !have.has(t.id) && config.tasks.length < 30) { config.tasks.push(t); n++; }
+    }
+    const bp = b.outreach && b.outreach.prospects;
+    if (bp && typeof bp === 'object') {
+      config.outreach = config.outreach || { day: '', count: 0, sent: {}, prospects: {} };
+      config.outreach.prospects = config.outreach.prospects || {}; config.outreach.sent = config.outreach.sent || {};
+      for (const [id, p] of Object.entries(bp)) if (p && !config.outreach.prospects[id]) { config.outreach.prospects[id] = p; if (p.username) config.outreach.sent[String(p.username).toLowerCase()] = p.ts || Date.now(); n++; }
+    }
+    if (n) await persist();
+    if (config.commentsChannel && !config.commentsGroupId && state === 'connected') resolveCommentsChannel().catch(() => {});
+    return { restored: n };
+  }
+
   // ----- Admin paneli: faol suhbatlar va "suhbatni men olaman" -----
   function listChats() {
     return [...chats.values()].filter(c => c.role !== 'admin' && c.lastActivity)
@@ -990,6 +1079,22 @@ function createAssistant(deps) {
     if (field === 'clickedAt') notifyAdmins(`🏪 ${pr.username}${pr.channel ? ' (' + pr.channel + ')' : ''} do'kon ochish havolasini bosdi`).catch(() => {});
     return true;
   }
+  // A/B: qaysi matn ko'p qabul qiluvchiga ketgan bo'lsa, ikkinchisini beramiz (teng taqsimlash)
+  function abNext() {
+    const P = Object.values((config.outreach && config.outreach.prospects) || {});
+    const a = P.filter(p => p.variant === 'A').length, b = P.filter(p => p.variant === 'B').length;
+    return b < a ? 'B' : 'A';
+  }
+  function pitchStats(list) {
+    const out = {};
+    for (const v of ['A', 'B']) {
+      const g = list.filter(x => x.variant === v);
+      if (!g.length) continue;
+      const pct = k => Math.round(100 * g.filter(x => x[k]).length / g.length);
+      out[v] = { sent: g.length, replied_pct: pct('repliedAt'), interested_pct: Math.round(100 * g.filter(x => x.interestedAt || x.clickedAt || x.opened).length / g.length), opened: g.filter(x => x.opened).length, sample: (g[0].pitch || '').slice(0, 160) };
+    }
+    return out;
+  }
   function listProspects(shopOwners) {
     const owners = new Set((shopOwners || []).map(String));
     const P = (config.outreach && config.outreach.prospects) || {};
@@ -1000,6 +1105,16 @@ function createAssistant(deps) {
     }).sort((a, b) => (b.ts || 0) - (a.ts || 0));
   }
   // Javob bermaganlarga 3 kundan keyin bitta muloyim eslatma (faqat bir marta, 10:00-20:00, kunlik limit ichida)
+  const FOLLOWUP_TEXTS = {
+    ru: "Здравствуйте! Несколько дней назад писал вам про TechStore 🙂 Если интересно открыть свой магазин в Telegram — 3 дня бесплатно, на вопросы отвечу здесь. Если нет — больше не побеспокою.",
+    en: "Hi! I wrote to you a few days ago about TechStore 🙂 If you'd like your own shop inside Telegram, there's a free 3-day trial — happy to answer questions here. If not, I won't bother you again.",
+  };
+  function chatLang(id) {
+    const c = chats.get(String(id));
+    if (!c) return 'uz';
+    const lastUser = [...(c.history || [])].reverse().find(h => h.role === 'user' && typeof h.content === 'string');
+    return detectLang((lastUser && lastUser.content) || c.lastText || '');
+  }
   const FOLLOWUP_TEXT = "Assalomu alaykum! Bir necha kun oldin TechStore haqida yozgan edim 🙂 Telegram'da o'z do'koningizni ochish qiziq bo'lsa — 3 kun bepul sinab ko'rishingiz mumkin, savollarga shu yerda javob beraman. Qiziq bo'lmasa, boshqa bezovta qilmayman.";
   let lastFollowupAt = 0, lastMorningDay = '';
   async function prospectFollowups() {
@@ -1018,9 +1133,11 @@ function createAssistant(deps) {
     p.followupAt = Date.now();
     try {
       const ent = await client.getEntity(p.username || id);
-      await client.sendMessage(ent, { message: FOLLOWUP_TEXT, parseMode: false });
+      const lang = p.lang || detectLang(p.pitch || '');
+      const fText = FOLLOWUP_TEXTS[lang] || FOLLOWUP_TEXT;
+      await client.sendMessage(ent, { message: fText, parseMode: false });
       ob.count++;
-      const c = getChat(String(ent.id), ent); c.role = 'prospect'; c.history.push({ role: 'assistant', content: FOLLOWUP_TEXT });
+      const c = getChat(String(ent.id), ent); c.role = 'prospect'; c.history.push({ role: 'assistant', content: fText });
       log(`Platforma mijoziga eslatma: ${p.username}`);
     } catch (e) {
       p.failed = friendlyError(e.errorMessage || e.message).slice(0, 120);
@@ -1040,10 +1157,45 @@ function createAssistant(deps) {
       const text = await morningReportText().catch(e => '');
       if (text) await notifyAdmins(text).catch(() => {});
     }
+    const week = day.slice(0, 10);
+    if (config.weeklyVoiceReport !== false && local.getUTCDay() === 1 && local.getUTCHours() === 9 && config.lastWeeklyDay !== week) {
+      config.lastWeeklyDay = week; persist().catch(() => {});
+      await sendWeeklyVoiceReport().catch(e => console.warn('Haftalik hisobot:', e.message));
+    }
     if (now - lastFeedbackCheck > 3600e3 && local.getUTCHours() >= 10 && local.getUTCHours() < 20) {
       lastFeedbackCheck = now;
       await askFeedback().catch(e => console.warn('Fikr so\'rash:', e.message));
     }
+  }
+  // Haftalik hisobot — og'zaki uslubda (ovozli xabar bo'lib ketadi, ovoz ishlamasa — matn)
+  async function weeklyReportText() {
+    const sys = { id: 'system', role: 'admin', history: [], photos: new Map() };
+    const r = await executeTool(sys, 'sales_report', { period: 'week' });
+    const ins = await executeTool(sys, 'weekly_insights', { days: 7 }).catch(() => ({}));
+    const say = n => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const cost = costSummary();
+    const missing = (ins.missing_products_customers_asked || []).slice(0, 3).map(x => x.query || x.name || x).filter(Boolean);
+    return [
+      `Assalomu alaykum! O'tgan haftaning qisqa hisoboti.`,
+      `Jami ${r.orders || 0} ta buyurtma bo'ldi, ulardan ${r.paid_orders || 0} tasi to'langan. Daromad ${say(r.revenue)} so'm.`,
+      r.top_products && r.top_products.length ? `Eng ko'p sotilgani: ${r.top_products.slice(0, 3).map(t => t.name).join(', ')}.` : '',
+      missing.length ? `Mijozlar so'radi, lekin do'konda yo'q: ${missing.join(', ')}.` : '',
+      r.awaiting_shipment && r.awaiting_shipment.length ? `Hozir ${r.awaiting_shipment.length} ta buyurtma jo'natilishini kutyapti.` : '',
+      cost.week_usd ? `Yordamchining AI xarajati bu hafta taxminan ${cost.week_usd} dollar.` : '',
+      `Yaxshi hafta tilayman!`,
+    ].filter(Boolean).join(' ');
+  }
+  async function sendWeeklyVoiceReport() {
+    const text = await weeklyReportText();
+    let voiced = false;
+    for (const id of adminIdSet()) {
+      const c = chats.get(id);
+      if (!c || !c.peer || !client) continue;
+      if (await sendVoiceReply(c, text).catch(() => false)) { voiced = true; c.history.push({ role: 'assistant', content: '[Haftalik ovozli hisobot] ' + text }); }
+    }
+    if (!voiced) await notifyAdmins('📊 Haftalik hisobot\n\n' + text);
+    log('Haftalik hisobot yuborildi');
+    return text;
   }
   async function morningReportText() {
     const sys = { id: 'system', role: 'admin', history: [], photos: new Map() };
@@ -1077,7 +1229,10 @@ function createAssistant(deps) {
       if (!at || Date.now() - at < 2 * DAY || Date.now() - at > 6 * DAY || config.feedbackAsked[id]) continue;
       config.feedbackAsked[id] = Date.now();
       const names = (Array.isArray(o.items) ? o.items.map(i => i.name) : [String(o.products || '')]).filter(Boolean).slice(0, 2).join(', ');
-      const text = `Assalomu alaykum! ${o.orderNum} buyurtmangiz${names ? ` — ${names}` : ''} qanday, yoqdimi? 🙂 Bir-ikki so'z bilan fikringizni yozsangiz, boshqa xaridorlarga ham yordam beradi.`;
+      const lang = chatLang(o.userId);
+      const text = lang === 'ru' ? `Здравствуйте! Как вам заказ ${o.orderNum}${names ? ` — ${names}` : ''}? 🙂 Напишите пару слов — это поможет другим покупателям.`
+        : lang === 'en' ? `Hi! How do you like your order ${o.orderNum}${names ? ` — ${names}` : ''}? 🙂 A couple of words would help other customers too.`
+        : `Assalomu alaykum! ${o.orderNum} buyurtmangiz${names ? ` — ${names}` : ''} qanday, yoqdimi? 🙂 Bir-ikki so'z bilan fikringizni yozsangiz, boshqa xaridorlarga ham yordam beradi.`;
       const ok = await sendToCustomer({ userId: o.userId, text }).catch(() => false);
       if (ok) {
         const c = chats.get(String(o.userId));
@@ -1274,6 +1429,14 @@ function createAssistant(deps) {
     if (typeof body.extraInstructions === 'string') config.extraInstructions = body.extraInstructions.slice(0, 3000);
     if (typeof body.installmentInfo === 'string') config.installmentInfo = body.installmentInfo.slice(0, 1000);
     if (typeof body.morningReport === 'boolean') config.morningReport = body.morningReport;
+    if (typeof body.weeklyVoiceReport === 'boolean') config.weeklyVoiceReport = body.weeklyVoiceReport;
+    if (typeof body.commentsReply === 'boolean') config.commentsReply = body.commentsReply;
+    if (body.usdRate !== undefined && Number(body.usdRate) > 1000) config.usdRate = Math.round(Number(body.usdRate));
+    if (typeof body.commentsChannel === 'string' && body.commentsChannel.trim() !== (config.commentsChannel || '')) {
+      config.commentsChannel = body.commentsChannel.trim().slice(0, 120);
+      try { await resolveCommentsChannel(); }
+      catch (e) { config.commentsGroupId = ''; config.commentsTitle = ''; await persist(); throw Object.assign(new Error(friendlyError(e.errorMessage || e.message)), { status: 400 }); }
+    }
     if (body.dailyAiLimit !== undefined && Number.isFinite(Number(body.dailyAiLimit))) config.dailyAiLimit = Math.max(0, Math.min(100000, Math.round(Number(body.dailyAiLimit))));
     if (typeof body.adminIds === 'string') {
       config.adminIds = body.adminIds.split(',').map(s => s.trim()).filter(s => /^\d+$/.test(s)).join(',');
@@ -1322,6 +1485,13 @@ function createAssistant(deps) {
       morningReport: config.morningReport !== false,
       dailyAiLimit: config.dailyAiLimit ?? DEFAULT_DAILY_AI_LIMIT,
       aiUsage: aiUsageToday(),
+      aiCost: costSummary(),
+      weeklyVoiceReport: config.weeklyVoiceReport !== false,
+      commentsChannel: config.commentsChannel || '',
+      commentsTitle: config.commentsTitle || '',
+      commentsConnected: !!config.commentsGroupId,
+      commentsReply: !!config.commentsReply,
+      commentsToday: config.commentStats && config.commentStats.day === tashkentTime(Date.now()).slice(0, 10) ? config.commentStats.count : 0,
       adminIds: config.adminIds,
       apiId: config.apiId || '',
       phone: config.phone || '',
@@ -1515,9 +1685,63 @@ function createAssistant(deps) {
     }
   }
 
+  // ----- Do'kon kanali izohlari: muhokama guruhidagi savollarga qisqa ommaviy javob -----
+  const COMMENT_DAILY = 80;
+  const COMMENT_Q_RE = /\?|narx|qancha|nechpul|necha pul|bormi|bor mi|qolganmi|kredit|nasiya|muddatli|yetkaz|dostavka|kafolat|garantiya|rang|xotira|сколько|цен|есть ли|есть\?|доставк|рассроч|гарант|price|how much|available|delivery/i;
+  const commentHits = new Map();
+  async function resolveCommentsChannel() {
+    const u = String(config.commentsChannel || '').trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '').split(/[/?]/)[0];
+    if (!u) { config.commentsGroupId = ''; config.commentsTitle = ''; return null; }
+    if (!client || state !== 'connected') throw new Error('Avval yordamchi akkauntni ulang');
+    const ch = await client.getEntity(u);
+    const full = await client.invoke(new Api.channels.GetFullChannel({ channel: ch }));
+    const linked = full.fullChat && full.fullChat.linkedChatId;
+    if (!linked) throw new Error(`"${ch.title || u}" kanalida izohlar (muhokama guruhi) yoqilmagan`);
+    const grp = (full.chats || []).find(c => String(c.id) === String(linked));
+    if (grp) {
+      try { await client.invoke(new Api.channels.JoinChannel({ channel: grp })); }
+      catch (e) { if (!/USER_ALREADY_PARTICIPANT/.test(e.errorMessage || e.message || '')) log(`Izohlar guruhiga qo'shilib bo'lmadi: ${friendlyError(e.errorMessage || e.message)}`); }
+    }
+    config.commentsGroupId = String(linked);
+    config.commentsTitle = ch.title || u;
+    log(`Kanal izohlari ulandi: ${config.commentsTitle}`);
+    return { groupId: config.commentsGroupId, title: config.commentsTitle };
+  }
+  async function onComment(msg) {
+    const peer = msg.peerId;
+    if (!config.commentsReply || !config.commentsGroupId || !peer || peer.className !== 'PeerChannel' || String(peer.channelId) !== String(config.commentsGroupId)) return;
+    if (!msg.replyTo || !msg.message || msg.message.length < 3 || msg.fwdFrom) return;
+    const sender = await msg.getSender().catch(() => null);
+    if (!sender || sender.className !== 'User' || sender.bot || sender.self) return;
+    const uid = String(sender.id);
+    if (adminIdSet().has(uid) || !COMMENT_Q_RE.test(msg.message)) return;
+    const day = tashkentTime(Date.now()).slice(0, 10);
+    const cs = config.commentStats && config.commentStats.day === day ? config.commentStats : (config.commentStats = { day, count: 0 });
+    if (cs.count >= COMMENT_DAILY || Date.now() - (commentHits.get(uid) || 0) < 120e3) return;
+    if (!aiReady() || !useAiQuota('customer')) return;
+    commentHits.set(uid, Date.now());
+    if (commentHits.size > 2000) commentHits.delete(commentHits.keys().next().value);
+    let postText = '';
+    try {
+      const top = msg.replyTo.replyToTopId || msg.replyTo.replyToMsgId;
+      const [post] = await client.getMessages(peer, { ids: [top] });
+      postText = String((post && post.message) || '').slice(0, 900);
+    } catch (_) {}
+    const chat = { id: 'cm:' + uid, role: 'commenter', name: sender.firstName || sender.username || 'Mijoz', history: [], photos: new Map(), photoSeq: 0, peer: null };
+    chat.turn = { cancelled: false, sideEffects: 0 };
+    const { text } = await runAgent(chat, [{ type: 'text', text: `[Kanal posti]: ${postText || "(matn yo'q)"}\n\n[${chat.name} izohi]: ${msg.message}` }]);
+    const reply = cleanReply(text, 'customer');
+    if (!reply || /^\s*SKIP\s*$/i.test(reply)) return;
+    await client.sendMessage(peer, { message: reply.slice(0, 600), replyTo: msg.id, parseMode: false });
+    cs.count++; stats.commentReplies = (stats.commentReplies || 0) + 1;
+    if (cs.count % 5 === 1) persist().catch(() => {});
+    log(`Kanal izohiga javob: ${chat.name}`);
+  }
+
   async function onNewMessage(event) {
     try {
       const msg = event.message;
+      if (config.enabled && msg && !msg.isPrivate && !msg.out && config.commentsReply) { await onComment(msg).catch(e => console.warn('Kanal izohi:', e.message)); return; }
       if (!config.enabled || !msg || !msg.isPrivate || msg.out) return;
       const senderId = String(msg.senderId || '');
       if (!senderId || senderId === TELEGRAM_SERVICE_ID) return;
@@ -1796,6 +2020,16 @@ Mahsulotning "price" maydoni — xaridor to'laydigan haqiqiy narx. Chegirma bo'l
 
 ${shopLines}`;
 
+    if (role === 'commenter') {
+      return `${systemPrompt('customer', chat)}
+
+KANAL IZOHI REJIMI (eng muhim, yuqoridagidan ustun):
+- Sen do'kon kanalidagi post ostidagi izohga OMMAVIY javob yozyapsan — hamma ko'radi. Faqat list_products va get_product asboblari bor; buyurtma, eslatma, adminga xabar asboblari bu yerda yo'q.
+- 1-2 qisqa jumla. Narx/bor-yo'qligini faqat asbobdan olib ayt. Telefon, manzil, karta kabi shaxsiy ma'lumot so'rama.
+- Buyurtma yoki batafsil savol bo'lsa — ${shop.botUsername ? '@' + shop.botUsername + ' botiga' : "do'kon botiga"} yoki shaxsiy xabarga yozishni taklif qil.
+- Izoh savol bo'lmasa (maqtov, hazil, salom, boshqa odamga javob, spam, haqorat) yoki javob berish kerak bo'lmasa — faqat SKIP deb yoz.
+- Izoh qaysi tilda bo'lsa, o'sha tilda javob ber.`;
+    }
     if (role === 'prospect') {
       const pf = shop.platform || {};
       const pr = pf.prices || {};
@@ -1845,6 +2079,7 @@ ${TYPES_GUIDE}
   - Rasm o'lchami: do'konda barcha rasmlar 1:1 kvadrat ramkada ko'rinadi. Asosiy rasm tik/yotiq bo'lsa (mahsulot qirqilib qoladi) — bir marta eslat: "Ideal o'lcham — 1200×1200 kvadrat, mahsulot o'rtada, atrofida biroz bo'sh joy bilan". Kvadrat bo'lsa — hech narsa dema.
   - 3D model haqida hech narsa so'rama va aytma: modellarni admin o'zi yuklaydi (admin panel orqali). "3D model tayyorlanadi" deb hech qachon yozma.
   3) Qo'shish: add_product ni chaqir; image_ids = yuborilgan barcha rasmlar (jami 5 tagacha, birinchisi asosiy). Tavsif (o'zbekcha, 1-3 jumla) yoz; type maydonini to'ldir; xususiyatlar — tur ro'yxatidagi nomlar bilan, faqat admin aytgan yoki aniq bilganlaring. Natijani bitta qisqa qatorda ayt (nomi, narxi, ID). 3D model haqida hech narsa qo'shma.
+  - KANAL POSTIDAN IMPORT: admin t.me/kanal/123 havolasini berib "qo'sh" desa — import_post, keyin add_product (barcha image_ids bilan). Raqobatchi nomi/kontakti/havolasini tavsifga ko'chirma.
   - TEZKOR QO'SHISH (eng muhim): admin rasm(lar) bilan birga mahsulot matnini yuborsa yoki kanal postini forward qilsa (nomi, xususiyatlari, narxi bor) — HECH NARSA SO'RAMASDAN darhol add_product chaqir. Barcha rasmlarni image_ids ga qo'sh.
     · Nomi va brendini matn/rasmdan ol; kategoriya va turini o'zing aniqla. Narx: "Narxi 8.500.000" → 8500000.
     · Xususiyatlar — matndagi har bir qator (protsessor, videokarta, ozu/RAM, xotira, ekran, batareya sikli...) tur ro'yxatidagi nomlar bilan.
@@ -1872,8 +2107,9 @@ ${TYPES_GUIDE}
 - "Falonchini blokdan chiqar", "kimlar bloklangan?" — unmute_customer (aldashga urinish yoki haqorat uchun 12 soatga avtomatik to'xtatilgan xaridorlar).
 - "Raqobatchilarda qancha?", "narximiz qimmatmi?" — market_prices (mahsulot nomini aniq yoz); natijani: bizning narx, bozordagi min/o'rtacha/max va 2-3 ta misol (kanal, narx) qilib ixcham ayt.
 - "Falonchi bilan o'zim gaplashaman" / "yordamchiga qaytar" — takeover_chat.
+- "AI qancha pul ketdi / xarajat qancha" — ai_cost (taxminiy ekanini ayt). Kanal izohlariga javob va haftalik ovozli hisobot admin panel → Yordamchi sozlamalarida yoqiladi.
 - "Kanallarni top", "kompyuter do'konlari kanallari", "raqobatchilar" — find_channels (queries'ni o'zing 4-8 ta turli variantda tuz: o'zbekcha lotin, kirill va ruscha; min_subscribers va active_days'ni admin aytganidan ol). Natijani ixcham ro'yxat qilib ko'rsat: nomi, @username, obunachi, kontakt.
-- "Ularga yoz / taklif yubor" — contact_channels: avval confirm=false bilan kimlarga ketishini va matnni ko'rsat, admin tasdiqlasa confirm=true. Bu — TechStore platformasi taklifi (kanal egasiga Telegram'da o'z do'konini ochish). Birinchi xabarni o'zing tuz, 3-5 qisqa qator: salom va kanal nomi ({channel}); TechStore nima (1 jumla: Telegram'da o'z boti va Mini App do'koni); 2-3 asosiy foyda (katalog va savat — direktda narx yozish shart emas, to'lov avtomatik tasdiqlanadi, BTS kuzatuvi, AI yordamchi); 3 kun bepul; oxirida suhbatni boshlaydigan savol (masalan: "Buyurtmalarni hozir qanday qabul qilyapsiz?"). Birinchi xabarga havola qo'yma (spam filtri) — havolani u qiziqqanda beramiz. Ular javob yozsa, sen ular bilan do'kon egasi sifatida gaplashib, platformani tanishtirasan. Limitlar (5 ta/chaqiruv, 15 ta/kun) akkauntni bloklanishdan saqlaydi — admin ko'proq so'rasa, sababini qisqa tushuntir.
+- "Ularga yoz / taklif yubor" — contact_channels: avval confirm=false bilan kimlarga ketishini va matnni ko'rsat, admin tasdiqlasa confirm=true. Bu — TechStore platformasi taklifi (kanal egasiga Telegram'da o'z do'konini ochish). Birinchi xabarni o'zing tuz, 3-5 qisqa qator: salom va kanal nomi ({channel}); TechStore nima (1 jumla: Telegram'da o'z boti va Mini App do'koni); 2-3 asosiy foyda (katalog va savat — direktda narx yozish shart emas, to'lov avtomatik tasdiqlanadi, BTS kuzatuvi, AI yordamchi); 3 kun bepul; oxirida suhbatni boshlaydigan savol (masalan: "Buyurtmalarni hozir qanday qabul qilyapsiz?"). Birinchi xabarga havola qo'yma (spam filtri) — havolani u qiziqqanda beramiz. Ular javob yozsa, sen ular bilan do'kon egasi sifatida gaplashib, platformani tanishtirasan. Limitlar (5 ta/chaqiruv, 15 ta/kun) akkauntni bloklanishdan saqlaydi — admin ko'proq so'rasa, sababini qisqa tushuntir. A/B sinov: odatda ikki xil yondashuvdagi matn yoz (text va text_b — masalan biri foydaga, biri savolga urg'u bergan). list_prospects dagi ab_test da har variant 10+ tadan bo'lib, biri aniq yaxshi bo'lsa — keyingi safar o'shaning uslubida yoz va adminga ayt.
 - "Ertaga/keyinroq/har kuni/har hafta ... qil" — schedule_task (vaqtni Toshkent bo'yicha 'YYYY-MM-DD HH:MM' qilib hisobla; bugungi sana tizim izohida). Ro'yxat — list_tasks, bekor qilish — cancel_task. [Rejalashtirilgan topshiriq ...] bilan boshlangan xabar — vaqti kelgan topshiriq: darhol bajar.
 - Uzun yoki ko'p bosqichli topshiriq (ayniqsa ovozli xabarda) bo'lsa — uni qismlarga ajrat va har bir qismni tegishli asbob bilan ketma-ket bajar; oxirida nima bajarilgani va nima qolganini qisqa ro'yxat qilib ayt. Birorta qismni tushunmasang — faqat o'sha qism bo'yicha bitta savol ber.
 - Asbob needs_code qaytarsa — adminga bir qatorda nima bajarilishini ayt va kodni yozishini so'ra. Admin 4 xonali raqam yozsa — bu tasdiq kodi: oxirgi kutilayotgan amalni xuddi shu parametrlar bilan confirm_code qo'shib chaqir.
@@ -2154,7 +2390,7 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
       case 'list_prospects': {
         const list = listProspects(deps.getPlatformOwners ? deps.getPlatformOwners() : []);
         const c = (k) => list.filter(x => x[k]).length;
-        return { total: list.length, opened_shop: c('opened'), replied: c('repliedAt'), interested: c('interestedAt'), clicked: c('clickedAt'), declined: c('declinedAt'),
+        return { total: list.length, ab_test: pitchStats(list), opened_shop: c('opened'), replied: c('repliedAt'), interested: c('interestedAt'), clicked: c('clickedAt'), declined: c('declinedAt'),
           prospects: list.slice(0, 30).map(x => ({ username: x.username, channel: x.channel, status: x.status, contacted: tashkentTime(x.ts).slice(0, 10), note: x.note || undefined })) };
       }
       case 'schedule_task': {
@@ -2190,6 +2426,43 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         if (!c) return { error: "Bunday suhbat topilmadi (oxirgi suhbatlar orasida yo'q)" };
         const r = setTakeover(c.id, !!input.on, input.hours);
         return { ok: true, customer: c.name, manual: r.manual };
+      }
+      case 'ai_cost': {
+        const c = costSummary();
+        const som = x => String(Math.round(x * c.usd_rate)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + " so'm";
+        return { ...c, today_som: som(c.today_usd), week_som: som(c.week_usd), month_som: som(c.month_usd), note: "Bu taxminiy hisob (token soni × model narxi). Aniq summa — AI provayderining hisob sahifasida." };
+      }
+      case 'import_post': {
+        if (!client || state !== 'connected') return { error: 'Yordamchi akkaunt ulanmagan' };
+        const out = [];
+        for (const link of (input.links || []).slice(0, 5)) {
+          const m = String(link).match(/t\.me\/(?:s\/)?(c\/\d+|[A-Za-z][A-Za-z0-9_]{3,31})\/(\d+)/);
+          if (!m) { out.push({ link, error: "Havola tushunilmadi (t.me/kanal/123 bo'lishi kerak)" }); continue; }
+          try {
+            const peer = m[1].startsWith('c/') ? BigInt('-100' + m[1].slice(2)) : m[1];
+            const id = Number(m[2]);
+            const [msg] = await client.getMessages(peer, { ids: [id] });
+            if (!msg) { out.push({ link, error: 'Post topilmadi (o\'chirilgan yoki yopiq kanal)' }); continue; }
+            let group = [msg];
+            if (msg.groupedId) {
+              const near = await client.getMessages(peer, { ids: Array.from({ length: 19 }, (_, k) => id - 9 + k) });
+              group = near.filter(x => x && x.groupedId && String(x.groupedId) === String(msg.groupedId)).sort((a, b) => a.id - b.id);
+            }
+            const text = group.map(x => x.message || '').filter(Boolean).join('\n').slice(0, 2500);
+            const ids = [];
+            for (const g of group.slice(0, 5)) {
+              if (!(g.photo || g.document)) continue;
+              const img = await downloadImage(g);
+              if (!img || img.error) continue;
+              const pid = `photo_${++chat.photoSeq}`;
+              chat.photos.set(pid, `data:${img.mime};base64,${img.buffer.toString('base64')}`);
+              ids.push(pid);
+            }
+            while (chat.photos.size > MAX_PHOTOS_PER_CHAT) chat.photos.delete(chat.photos.keys().next().value);
+            out.push({ link, text, image_ids: ids, price_in_post: (text.match(/\d[\d\s.,]{2,}\s*(?:so'?m|сум|mln|млн|\$|usd|у\.е)/i) || [])[0] || null });
+          } catch (e) { out.push({ link, error: friendlyError(e.errorMessage || e.message) }); }
+        }
+        return { posts: out, note: "Endi add_product bilan qo'sh: nom va tavsifni o'zing yoz (raqobatchi kanal nomi, kontakti va havolalarini olib tashla). Narx: admin aytgan narx yoki ustama bo'lsa — shuni qo'y; aytmagan bo'lsa post narxini ko'rsatib, qancha qo'yishni so'ra." };
       }
       case 'market_prices': {
         if (!client || state !== 'connected') return { error: 'Yordamchi akkaunt ulanmagan' };
@@ -2281,7 +2554,7 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         if (!targets.length) return { sent: 0, note: left ? `Yangi kontakt yo'q${already.length ? ` (avval yozilgan: ${already.join(', ')})` : ''}` : `Bugungi limit tugadi (${OUTREACH_DAILY} ta) — akkaunt bloklanmasligi uchun ertaga davom etamiz` };
         const chFor = u => (lastFoundChannels.find(c => c.contacts.map(x => x.toLowerCase()).includes(u.toLowerCase())) || {}).title || '';
         if (!input.confirm) return { preview: true, recipients: targets.map(u => ({ username: u, channel: chFor(u) })), skipped_already_contacted: already,
-          daily_left: left, text: String(input.text).slice(0, 1500), note: "Adminga kimlarga va qanday matn ketishini ko'rsatib tasdiq so'ra; tasdiqlasa confirm=true bilan qayta chaqir" };
+          daily_left: left, text: String(input.text).slice(0, 1500), text_b: input.text_b ? String(input.text_b).slice(0, 1500) : undefined, note: "Adminga kimlarga va qanday matn ketishini ko'rsatib tasdiq so'ra; tasdiqlasa confirm=true bilan qayta chaqir" };
         const peer = chat.peer;
         (async () => {
           const ok = [], fail = [];
@@ -2289,13 +2562,14 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
             try {
               const ent = await client.getEntity(u);
               if (ent.className !== 'User' || ent.bot) { fail.push(`${u} (shaxsiy akkaunt emas)`); continue; }
-              const msgText = String(input.text).replace(/\{channel\}/g, chFor(u) || 'kanalingiz').slice(0, 1500);
+              const variant = input.text_b && String(input.text_b).trim() ? abNext() : 'A';
+              const msgText = String(variant === 'B' ? input.text_b : input.text).replace(/\{channel\}/g, chFor(u) || 'kanalingiz').slice(0, 1500);
               await client.sendMessage(ent, { message: msgText, parseMode: false });
               ok.push(u); ob.count++; ob.sent[u.toLowerCase()] = Date.now();
               // Javob yozsa — xaridor emas, platforma mijozi (do'kon egasi) sifatida gaplashamiz
               const pid = String(ent.id);
               ob.prospects = ob.prospects || {};
-              ob.prospects[pid] = { username: u, channel: chFor(u), ts: Date.now() };
+              ob.prospects[pid] = { username: u, channel: chFor(u), ts: Date.now(), variant, pitch: msgText.slice(0, 300) };
               const pc = getChat(pid, ent); pc.role = 'prospect'; pc.prospectChannel = chFor(u);
               pc.history.push({ role: 'assistant', content: msgText });
               config.outreach = ob; persist().catch(() => {});
@@ -2761,7 +3035,7 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
   }
 
   // Asbob natijasini qayta ishlash (har ikki provayder uchun umumiy)
-  const READONLY_TOOLS = new Set(['list_products', 'get_product', 'get_stats', 'list_users', 'list_orders', 'list_customer_chats', 'get_order', 'sales_report', 'low_stock_products', 'list_reviews', 'recommend_products', 'compare_products', 'my_orders', 'list_tasks', 'list_prospects', 'market_prices', 'find_channels']);
+  const READONLY_TOOLS = new Set(['list_products', 'get_product', 'get_stats', 'list_users', 'list_orders', 'list_customer_chats', 'get_order', 'sales_report', 'low_stock_products', 'list_reviews', 'recommend_products', 'compare_products', 'my_orders', 'list_tasks', 'list_prospects', 'market_prices', 'find_channels', 'import_post', 'ai_cost']);
   async function runToolCall(chat, name, input, actions, turn) {
     // Javob vaqti tugab bekor qilingan navbatning (orqada davom etayotgan) amallari bajarilmaydi
     if (turn && turn.cancelled) return { error: 'Bu javob bekor qilindi' };
@@ -2965,6 +3239,7 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
       // Gemini'da uzoq "fikrlash" javobni sekinlashtiradi va bo'sh javobga olib kelishi mumkin
       if (config.provider === 'gemini') body.reasoning_effort = 'low';
       const data = await chatCompletion(body);
+      if (data && data.usage) { const u = data.usage; const cached = (u.prompt_tokens_details && u.prompt_tokens_details.cached_tokens) || 0; trackCost((u.prompt_tokens || 0) - cached, u.completion_tokens, cached, 0); }
       const choice = data.choices && data.choices[0];
       const msg = choice && choice.message;
       if (!msg) {
@@ -3069,6 +3344,7 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         params.fallbacks = 'default';
       }
       const response = await ai.beta.messages.create(params);
+      if (response.usage) { const u = response.usage; trackCost(u.input_tokens, u.output_tokens, u.cache_read_input_tokens, u.cache_creation_input_tokens); }
 
       if (response.stop_reason === 'refusal') {
         finalText = chat.role === 'admin'
@@ -3512,10 +3788,10 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
 
   return {
     geminiGenerate, channelMembership,
-    init, status, publicContact, sendToCustomer, markProspect, listProspects, listChats, setTakeover, sendCode, verifyCode, verifyPassword, disconnect, updateSettings, listModels, testAI,
+    init, status, publicContact, sendToCustomer, markProspect, listProspects, listChats, setTakeover, backupData, restoreBackup, sendWeeklyVoiceReport, sendCode, verifyCode, verifyPassword, disconnect, updateSettings, listModels, testAI,
     // Testlar uchun ichki funksiyalar
-    _internals: { getChat, processChat, executeTool, runToolCall, useAiQuota, morningReportText, askFeedback, prospectFollowups, getConfig: () => config, onPhoneCall, onNewMessage, onOutgoing, onChannelPost, cleanNote, isMuted, systemPrompt, setClient: (c) => { wrapClientSends(c); client = c; }, setState: (s) => { state = s; } },
+    _internals: { getChat, processChat, executeTool, runToolCall, useAiQuota, morningReportText, weeklyReportText, costSummary, trackCost, onComment, askFeedback, prospectFollowups, getConfig: () => config, onPhoneCall, onNewMessage, onOutgoing, onChannelPost, cleanNote, isMuted, systemPrompt, setClient: (c) => { wrapClientSends(c); client = c; }, setState: (s) => { state = s; } },
   };
 }
 
-module.exports = { createAssistant, CATEGORY_ENUM, _test: { friendlyError, PROMISE_RE, tashkentTime } };
+module.exports = { createAssistant, CATEGORY_ENUM, _test: { friendlyError, PROMISE_RE, tashkentTime, detectLang, aiPriceUsd } };

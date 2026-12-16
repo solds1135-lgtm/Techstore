@@ -3807,7 +3807,7 @@ function parseBackupFile(buf) {
   } catch (_) { throw Object.assign(new Error('Faylni ochib bo\'lmadi (.json.gz buzilgan)'), { status: 400 }); }
   let d;
   try { d = JSON.parse(raw.toString('utf8')); } catch (_) { throw Object.assign(new Error('Bu zaxira fayli emas (JSON o\'qilmadi)'), { status: 400 }); }
-  if (!d || typeof d !== 'object' || Array.isArray(d) || !['products', 'orders', 'users', 'reviews'].some(k => k in d)) {
+  if (!d || typeof d !== 'object' || Array.isArray(d) || !['products', 'orders', 'users', 'reviews', 'assistantBackup'].some(k => k in d)) {
     throw Object.assign(new Error('Bu zaxira fayli emas: mahsulot, buyurtma yoki mijozlar topilmadi'), { status: 400 });
   }
   return d;
@@ -3852,7 +3852,8 @@ async function applyRestore(d, plan) {
   for (const [pid, rid, r] of plan.reviews) { if (!byPid.has(pid)) byPid.set(pid, []); byPid.get(pid).push([rid, r]); }
   for (const [pid, rs] of byPid) await patchInChunks(`reviews/${pid}`, rs);
   if (plan.reviews.length) invalidateRatings();
-  return { products: addedProducts, orders: plan.orders.length, users: plan.users.length, reviews: plan.reviews.length };
+  const asst = d.assistantBackup ? await assistant.restoreBackup(d.assistantBackup).catch(e => { console.warn('Yordamchi zaxirasi tiklanmadi:', e.message); return { restored: 0 }; }) : { restored: 0 };
+  return { products: addedProducts, orders: plan.orders.length, users: plan.users.length, reviews: plan.reviews.length, ...(d.assistantBackup ? { assistant: asst.restored } : {}) };
 }
 let restoreBusy = false;
 app.post('/api/admin/backup/restore', apiRateLimiter, verifyAdmin, express.raw({ type: () => true, limit: '60mb' }), async (req, res) => {
@@ -3861,7 +3862,7 @@ app.post('/api/admin/backup/restore', apiRateLimiter, verifyAdmin, express.raw({
   try {
     const d = parseBackupFile(req.body);
     const plan = await planRestore(d);
-    const add = { products: plan.products.length, orders: plan.orders.length, users: plan.users.length, reviews: plan.reviews.length };
+    const add = { products: plan.products.length, orders: plan.orders.length, users: plan.users.length, reviews: plan.reviews.length, ...(d.assistantBackup ? { assistant: 1 } : {}) };
     if (req.query.dry === '1') return res.json({ dry: true, found: plan.found, add });
     if (!Object.values(add).some(Boolean)) return res.json({ success: true, added: add, note: 'Hammasi allaqachon bor — hech narsa qo\'shilmadi' });
     // Tiklashdan oldin hozirgi holat adminlarga zaxira qilib yuboriladi (xato bo'lsa ham qaytish yo'li qolsin)
@@ -4571,6 +4572,8 @@ const botFeatures = createBotFeatures({
         d.settings = { ...d.settings };
         delete d.settings.bot; delete d.settings.assistant;
       }
+      // Yordamchining maxfiy bo'lmagan sozlamalari, topshiriqlari va platforma mijozlari (kalit/sessiyasiz)
+      try { d.assistantBackup = assistant.backupData(); } catch (_) {}
     }
     return d;
   },

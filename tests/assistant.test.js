@@ -128,3 +128,120 @@ test('yetkazilgan buyurtma bo\'yicha fikr so\'raladi va saqlanadi', async () => 
   const other = a._internals.getChat('556', { id: 556, firstName: 'Vali' }); other.role = 'customer';
   assert.ok((await a._internals.executeTool(other, 'save_review', { order_number: '1042', rating: 1 })).error, 'boshqa odam buyurtmasiga fikr yoza olmaydi');
 });
+
+// ---- 2-bosqich: A/B, import, izohlar, xarajat, til, zaxira ----
+function fakeAI(a, reply, usage = { prompt_tokens: 1000, completion_tokens: 200 }) {
+  const cfg = a._internals.getConfig();
+  cfg.provider = 'custom'; cfg.customBaseUrl = 'https://ai.test/v1'; cfg.model = 'test-model';
+  process.env.CUSTOM_AI_API_KEY = 'k';
+  const calls = [];
+  global.fetch = async (url, o) => { calls.push(JSON.parse(o.body)); return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: reply } }], usage }) }; };
+  return calls;
+}
+
+test('til aniqlash va AI narx hisobi', () => {
+  const { detectLang, aiPriceUsd } = require('../assistant')._test;
+  assert.equal(detectLang('Сколько стоит iPhone?'), 'ru');
+  assert.equal(detectLang('iPhone bormi, narxi qancha?'), 'uz');
+  assert.equal(detectLang('How much is the price?'), 'en');
+  assert.equal(aiPriceUsd('claude-opus-5-5', 1e6, 1e6, 0, 0), 24);
+  assert.equal(aiPriceUsd('claude-haiku-5-5', 1e6, 0, 0, 0), 0.1);
+});
+
+test('AI xarajati hisoblanadi va ai_cost asbobi qaytaradi', async () => {
+  const { a, admin } = makeAssistant();
+  a._internals.getConfig().model = 'claude-sonnet-5-5';
+  a._internals.trackCost(1e6, 100000, 0, 0); // 2$ + 1$ = 3$
+  const r = await a._internals.executeTool(admin, 'ai_cost', {});
+  assert.equal(r.today_usd, 3);
+  assert.equal(r.month_usd, 3);
+  assert.match(r.today_som, /38 400 so'm/);
+  assert.equal(a.status().aiCost.today_usd, 3);
+});
+
+test('A/B: list_prospects har variant natijasini ko\'rsatadi', async () => {
+  const { a, admin } = makeAssistant();
+  const cfg = a._internals.getConfig();
+  cfg.outreach = { day: '', count: 0, sent: {}, prospects: {
+    1: { username: '@a1', ts: 1, variant: 'A', pitch: 'Salom A', repliedAt: 2 },
+    2: { username: '@a2', ts: 1, variant: 'A', pitch: 'Salom A' },
+    3: { username: '@b1', ts: 1, variant: 'B', pitch: 'Salom B', repliedAt: 2, interestedAt: 3 },
+  } };
+  const r = await a._internals.executeTool(admin, 'list_prospects', {});
+  assert.equal(r.ab_test.A.sent, 2);
+  assert.equal(r.ab_test.A.replied_pct, 50);
+  assert.equal(r.ab_test.B.interested_pct, 100);
+});
+
+test('import_post: albomdagi barcha rasm va matn olinadi', async () => {
+  const { a, admin } = makeAssistant();
+  const photo = { sizes: [] };
+  const msgs = { 10: { id: 10, groupedId: 77, message: 'iPhone 15 Pro 256GB — 14 500 000 so\'m', photo }, 11: { id: 11, groupedId: 77, message: '', photo }, 12: { id: 12, message: 'boshqa post' } };
+  const client = {
+    getMessages: async (peer, { ids }) => ids.map(i => msgs[i]).filter(Boolean),
+    downloadMedia: async () => Buffer.from('jpegdata'),
+    sendMessage: async () => ({}), invoke: async () => ({}),
+  };
+  a._internals.setClient(client);
+  const r = await a._internals.executeTool(admin, 'import_post', { links: ['https://t.me/raqobatchi/10', 'yomon havola'] });
+  assert.equal(r.posts[0].image_ids.length, 2);
+  assert.match(r.posts[0].text, /iPhone 15 Pro/);
+  assert.match(r.posts[0].price_in_post, /14 500 000 so'm/);
+  assert.ok(r.posts[1].error);
+  assert.ok(admin.photos.has(r.posts[0].image_ids[1]));
+});
+
+test('kanal izohi: savolga javob, savol bo\'lmasa jim, SKIP yuborilmaydi', async () => {
+  const { a } = makeAssistant();
+  const cfg = a._internals.getConfig();
+  cfg.enabled = true; cfg.commentsReply = true; cfg.commentsGroupId = '500';
+  const out = [];
+  a._internals.setClient({
+    sendMessage: async (peer, o) => { out.push(o); return {}; }, invoke: async () => ({}),
+    getMessages: async () => [{ id: 5, message: 'Yangi iPhone 16 keldi!' }],
+  });
+  const calls = fakeAI(a, 'Ha, bor 🙂 Narxi 16 000 000 so\'m. Buyurtma uchun @Tech_uzbot ga yozing.');
+  const mk = (text, uid) => ({ peerId: { className: 'PeerChannel', channelId: 500 }, id: 42, message: text, replyTo: { replyToMsgId: 5, replyToTopId: 5 }, getSender: async () => ({ className: 'User', id: uid, firstName: 'Vali' }) });
+  await a._internals.onComment(mk('Zo\'r post 👍', 1));
+  assert.equal(out.length, 0);
+  await a._internals.onComment(mk('Narxi qancha?', 2));
+  assert.equal(out.length, 1);
+  assert.equal(out[0].replyTo, 42);
+  assert.match(calls[0].messages[0].content, /KANAL IZOHI REJIMI/);
+  assert.deepEqual(calls[0].tools.map(t => t.function.name).sort(), ['get_product', 'list_products']);
+  await a._internals.onComment(mk('Yana bormi?', 2)); // 2 daqiqa ichida qayta — javob yo'q
+  assert.equal(out.length, 1);
+  fakeAI(a, 'SKIP');
+  await a._internals.onComment(mk('Qachon keladi?', 3));
+  assert.equal(out.length, 1);
+});
+
+test('zaxira: maxfiy narsa kirmaydi, tiklashda faqat yo\'q narsalar qo\'shiladi', async () => {
+  const { a } = makeAssistant();
+  const cfg = a._internals.getConfig();
+  cfg.installmentInfo = 'Uzum Nasiya 12 oy';
+  cfg.tasks = [{ id: 't1', text: 'hisobot' }];
+  cfg.outreach = { prospects: { 9: { username: '@p9', ts: 5 } }, sent: {} };
+  const b = a.backupData();
+  const json = JSON.stringify(b);
+  assert.ok(!/secretsEnc|session|aiKey|apiHash/.test(json));
+  assert.equal(b.installmentInfo, 'Uzum Nasiya 12 oy');
+  const { a: a2 } = makeAssistant();
+  a2._internals.getConfig().installmentInfo = 'Mavjud';
+  const r = await a2.restoreBackup(b);
+  const c2 = a2._internals.getConfig();
+  assert.equal(c2.installmentInfo, 'Mavjud');
+  assert.equal(c2.tasks.length, 1);
+  assert.ok(c2.outreach.prospects[9]);
+  assert.ok(r.restored >= 2);
+  assert.equal((await a2.restoreBackup(b)).restored, 0);
+});
+
+test('haftalik hisobot matni og\'zaki va ovoz bo\'lmasa matn bo\'lib ketadi', async () => {
+  const { a, sent } = makeAssistant({ store: { listProducts: async () => [], listOrders: async () => ({ o1: { orderNum: '#1', status: 'paid', total: 2000000, createdAt: Date.now() - 86400e3, items: [{ name: 'AirPods', qty: 1 }] } }), getStats: async () => ({}), weeklyInsights: async () => ({ missing_products_customers_asked: [{ query: 'PS5', times: 4 }] }) } });
+  const t = await a._internals.weeklyReportText();
+  assert.match(t, /1 ta buyurtma/);
+  assert.match(t, /AirPods/);
+  assert.match(t, /PS5/);
+  assert.ok(!/[*#]/.test(t));
+});
