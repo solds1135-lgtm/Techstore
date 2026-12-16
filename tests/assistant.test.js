@@ -327,3 +327,11 @@ test('find_channels: postlardan va o\'xshash kanallardan topadi, saralaydi, avva
   const all = await a._internals.executeTool(admin, 'find_channels', { queries: ['noutbuk toshkent'], only_new: false });
   assert.ok(all.found >= 3);
 });
+
+test('kanallarga taklif yuborishda tasdiq kodi so\'ralmaydi', async () => {
+  const { a, admin, sent } = makeAssistant();
+  const r = await a._internals.runToolCall(admin, 'contact_channels', { usernames: ['@test_admin'], text: 'Salom', confirm: true }, [], { sideEffects: 0 });
+  assert.ok(!r.needs_code);
+  assert.ok(!sent.some(m => /Tasdiq kodi/.test(m.t)));
+  assert.equal(r.started, true);
+});
