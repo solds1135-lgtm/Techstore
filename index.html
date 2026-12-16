@@ -13914,7 +13914,7 @@ async function initFirebaseAndLoad() {
   applyLang();
   openProductFromLink();
   // Asosiy botdagi "Tarifni to'lash" tugmasi: ?shopPay=1 — "Mening do'konim" oynasi
-  if (!window.SHOP_INFO && /[?&]shopPay=1\b/.test(location.search)) setTimeout(() => openShopModal(), 600);
+  if (!window.SHOP_INFO && /[?&](shopPay|openShop)=1\b/.test(location.search)) setTimeout(() => openShopModal(), 600);
 }
 
 // ===== RUS TILI: mijoz ekranlaridagi matnlar lug'at orqali tarjima qilinadi =====

@@ -4083,7 +4083,8 @@ let botUsername = '';
 const assistant = createAssistant({
   loadConfig: () => firebaseGet('settings/assistant'),
   saveConfig: (cfg) => firebasePut('settings/assistant', cfg),
-  getShopInfo: () => ({ botUsername, adminIds: ADMIN_IDS, adminContact: '@Jahongir_1220', appUrl: APP_URL }),
+  getShopInfo: () => ({ botUsername, adminIds: ADMIN_IDS, adminContact: '@Jahongir_1220', appUrl: APP_URL,
+    platform: platform ? { prices: platform.getPrices(), trialDays: require('./plans').TRIAL_DAYS } : null }),
   getStorageInfo,
   dataDir: VOLUME_DIR ? path.join(VOLUME_DIR, '.data') : null,
   // Bank botlarini karta kuzatuvi (paywatch) kuzatayotgan bo'lsa, yordamchi ularni qayta tekshirmaydi
@@ -5128,6 +5129,13 @@ function initializeTelegramBot() {
           const who = escHtml([msg.from.first_name, msg.from.last_name].filter(Boolean).join(' ') || 'Do\'stingiz');
           bot.sendMessage(rm[1], `🎉 <b>${who}</b> sizning taklifingiz bilan ${escHtml(SHOP_NAME)}'ga qo'shildi! Do'konimizni tavsiya qilganingiz uchun rahmat 💜`, { parse_mode: 'HTML' }).catch(() => {});
         })().catch(e => console.warn('Taklifni yozib bo\'lmadi:', e.message));
+      }
+      // Platforma taklifi havolasi: /start openshop — "O'z do'koningizni oching" oynasini darhol ochadigan tugma
+      if (payload === 'openshop' && !IS_TENANT) {
+        bot.sendMessage(chatId, `👋 Salom, <b>${escHtml(firstName)}</b>!\n\n🏪 <b>Telegram'da o'z do'koningizni oching</b> — o'z botingiz, Mini App katalog, avtomatik to'lov va admin panel.\n\n🎁 Birinchi ${require('./plans').TRIAL_DAYS} kun bepul. Boshlash uchun tugmani bosing 👇`, {
+          parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: "🏪 Do'kon ochish", web_app: { url: `${APP_URL}?openShop=1` } }]] },
+        }).catch(() => {});
+        return;
       }
       const pm = payload.match(/^p_(\d+)$/);
       if (pm) {
