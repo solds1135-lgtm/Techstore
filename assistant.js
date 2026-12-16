@@ -70,6 +70,8 @@ const AI_REQUEST_TIMEOUT_MS = 25000;   // bitta AI so'rovi shundan oshsa — key
 const MODEL_COOLDOWN_MS = { busy: 5 * 60000, limit: 30 * 60000 }; // band/limitli model shuncha vaqt chetlab o'tiladi
 const TURN_TIMEOUT_MS = 150000;        // bitta javob tayyorlash umumiy chegarasi
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+// Notanish odamlarga yozish (kanal adminlariga taklif) — akkaunt spam deb bloklanmasligi uchun qat'iy cheklov
+const OUTREACH_PER_CALL = 5, OUTREACH_DAILY = 15;
 const MAX_HISTORY = 40;            // har bir chat uchun saqlanadigan xabarlar (matn ko'rinishida)
 const MAX_TOOL_ROUNDS = 10;        // bir javob ichida asboblardan foydalanish chegarasi
 const MAX_PHOTOS_PER_CHAT = 12;
@@ -340,6 +342,35 @@ const SHARED_TOOL_DEFS = {
 };
 
 const NEW_ADMIN_TOOL_DEFS = {
+  find_channels: {
+    name: 'find_channels',
+    description: "Telegram global qidiruvidan ochiq kanallarni topadi va filtrlaydi: obunachilar soni, o'zbekcha ekani, faolligi (oxirgi post qachon). Har bir kanal uchun nomi, @username, obunachilar, oxirgi post sanasi va tavsifidagi admin kontaktlari (@username, telefon) qaytadi. 'Kompyuter/telefon do'konlari kanallarini top', 'raqobatchilar ro'yxati', 'hamkor kanallar' kabi topshiriqlarda.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        queries: { type: 'array', items: { type: 'string' }, description: "Qidiruv so'zlari (3-8 ta, turli variantlar: \"kompyuter do'kon\", \"noutbuk toshkent\", \"telefon savdo\", \"pc sborka\", \"компьютеры ташкент\")" },
+        min_subscribers: { type: 'integer', description: 'Kamida nechta obunachi (standart 500)' },
+        active_days: { type: 'integer', description: "Oxirgi post shuncha kun ichida bo'lsin (standart 14)" },
+        uzbek_only: { type: 'boolean', description: "Faqat O'zbekistonga tegishli kanallar (standart true)" },
+      },
+      required: ['queries'],
+      additionalProperties: false,
+    },
+  },
+  contact_channels: {
+    name: 'contact_channels',
+    description: "find_channels topgan kanallar adminlariga (tavsifdagi @username kontaktiga) shaxsiy taklif xabarini yuboradi. Avval confirm=false — kimlarga ketishini ko'rsatib, admindan tasdiq so'ra; tasdiqlasa confirm=true. Akkaunt spam deb bloklanmasligi uchun: bir chaqiruvda 5 tagacha, kuniga 15 tagacha, har biriga 1-2 daqiqa oraliq, avval yozilganlarga qayta yozilmaydi.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        usernames: { type: 'array', items: { type: 'string' }, description: "Kontaktlar (@username), find_channels natijasidagi 'contacts' dan" },
+        text: { type: 'string', description: "Xabar matni — shaxsiy, qisqa, hurmatli (kanal nomini qo'shish mumkin: {channel})" },
+        confirm: { type: 'boolean' },
+      },
+      required: ['usernames', 'text'],
+      additionalProperties: false,
+    },
+  },
   weekly_insights: {
     name: 'weekly_insights',
     description: "Tahlil: mijozlar so'ragan, lekin do'konda yo'q mahsulotlar; ko'p ko'rilgan-u sotilmagan mahsulotlar; eng ko'p sotilganlar; mijozlarning eng ko'p beradigan savollari; savdo oldingi davr bilan solishtirilgan. 'Haftalik tahlil', 'nima olib kelay', 'mijozlar nima so'rayapti' kabi savollarda.",
@@ -696,6 +727,7 @@ function createAssistant(deps) {
   let anthropic = null;
   let anthropicKey = '';
   const chats = new Map();
+  let lastFoundChannels = [];
   const activity = [];
   const stats = { adminMessages: 0, customerMessages: 0, actions: 0, startedAt: Date.now() };
 
@@ -1506,6 +1538,9 @@ ${TYPES_GUIDE}
 - "Shuni kanalga joyla" — post_to_channel (text'ni o'zing mahsulotning haqiqiy ma'lumotidan qisqa va jozibali yoz).
 - "Men 2 kun yo'qman" / "qaytdim" — set_away_mode.
 - "Falonchini blokdan chiqar", "kimlar bloklangan?" — unmute_customer (aldashga urinish yoki haqorat uchun 12 soatga avtomatik to'xtatilgan xaridorlar).
+- "Kanallarni top", "kompyuter do'konlari kanallari", "raqobatchilar" — find_channels (queries'ni o'zing 4-8 ta turli variantda tuz: o'zbekcha lotin, kirill va ruscha; min_subscribers va active_days'ni admin aytganidan ol). Natijani ixcham ro'yxat qilib ko'rsat: nomi, @username, obunachi, kontakt.
+- "Ularga yoz / taklif yubor" — contact_channels: avval confirm=false bilan kimlarga ketishini va matnni ko'rsat, admin tasdiqlasa confirm=true. Matnni shaxsiy, qisqa va hurmatli qilib o'zing tuz ({channel} — kanal nomi). Limitlar (5 ta/chaqiruv, 15 ta/kun) akkauntni bloklanishdan saqlaydi — admin ko'proq so'rasa, sababini qisqa tushuntir.
+- VA'DA BERMA, BAJAR: "hozir qilaman", "qidirib chiqaman", "yozib chiqaman" deb faqat javob yozib qo'yma — ishni shu javobning o'zida asbob chaqirib bajar. Sendagi asboblar bilan bajarib bo'lmaydigan ishni "qilaman" dema: nima qila olmasligingni va o'rniga nima qila olishingni bir jumlada rost ayt.
 - Admin topshiriq bersa, tushunganingcha darhol bajar — "hozir yo'q" deb rad etma. Avval tegishli asbob bilan haqiqiy ma'lumotni tekshir (xaridorlar ro'yxati uchun list_customer_chats). Topshiriq noaniq bo'lsa, bitta qisqa aniqlashtiruvchi savol ber.
 - Raqamlar va statistika (foydalanuvchilar, buyurtmalar, daromad) haqida so'ralsa, HAR DOIM avval get_stats (yoki list_users, list_orders) ni chaqir va faqat natijadagi aniq raqamlarni ayt. Raqamlarni batafsil ko'rsat (masalan: jami, bugun qo'shilgan, bot/Mini App orqali, buyurtma berganlar).
 - Bilmagan narsangni to'qib chiqarma va taxminiy tushuntirish berma. Ma'lumotda biror narsa bo'lmasa, aniq ayt: nima hisoblanadi va nima hisoblanmaydi (get_stats natijasidagi note'ga tayan).`;
@@ -1756,6 +1791,84 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         stats.actions++;
         log(`Xaridorga xabar yuborildi: ${target.name}`);
         return { sent: true };
+      }
+      case 'find_channels': {
+        if (!client || state !== 'connected') return { error: 'Yordamchi akkaunt ulanmagan' };
+        const minSubs = Math.max(0, parseInt(input.min_subscribers) || 500);
+        const activeDays = Math.max(1, parseInt(input.active_days) || 14);
+        const uzOnly = input.uzbek_only !== false;
+        const queries = (Array.isArray(input.queries) ? input.queries : []).map(q => String(q).trim()).filter(Boolean).slice(0, 8);
+        if (!queries.length) return { error: "Qidiruv so'zlari kerak" };
+        const seen = new Map();
+        for (const q of queries) {
+          try {
+            const r = await client.invoke(new Api.contacts.Search({ q, limit: 40 }));
+            for (const c of r.chats || []) if (c.className === 'Channel' && c.broadcast && !seen.has(String(c.id))) seen.set(String(c.id), c);
+          } catch (e) { if (/FLOOD/.test(e.errorMessage || e.message || '')) break; }
+          await sleep(1200);
+        }
+        const uzRe = /[ўқғҳЎҚҒҲ]|o['‘’ʻ`]|g['‘’ʻ`]|o'zbek|toshkent|ташкент|узбекистан|uzbekistan|samarqand|andijon|farg|namangan|buxoro|so'm|сум\b|narx|yetkaz|do'kon|dokon|buyurtma|sotuv|arzon/i;
+        const out = [];
+        const now = Date.now() / 1000;
+        for (const c of [...seen.values()].slice(0, 40)) {
+          try {
+            const full = await client.invoke(new Api.channels.GetFullChannel({ channel: c }));
+            const subs = full.fullChat.participantsCount || c.participantsCount || 0;
+            if (subs < minSubs) continue;
+            const about = String(full.fullChat.about || '');
+            const uname = c.username || (c.usernames && c.usernames.find(u => u.active)?.username) || '';
+            if (uzOnly && !uzRe.test(`${c.title} ${about} ${uname}`)) continue;
+            const last = (await client.getMessages(c, { limit: 1 }))[0];
+            const lastDate = last && last.date ? last.date : 0;
+            if (!lastDate || now - lastDate > activeDays * 86400) continue;
+            const contacts = [...new Set((about.match(/@[A-Za-z][A-Za-z0-9_]{3,31}/g) || []).concat((about.match(/t\.me\/([A-Za-z][A-Za-z0-9_]{3,31})/g) || []).map(x => '@' + x.split('/')[1])))]
+              .filter(u => u.toLowerCase() !== '@' + uname.toLowerCase()).slice(0, 4);
+            const phones = (about.match(/\+?998[\s-]?\(?\d{2}\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/g) || []).slice(0, 2);
+            out.push({ title: c.title, username: uname ? '@' + uname : null, subscribers: subs, last_post: new Date(lastDate * 1000).toISOString().slice(0, 10), contacts, phones, about: about.slice(0, 160) });
+          } catch (e) { if (/FLOOD/.test(e.errorMessage || e.message || '')) break; }
+          await sleep(700);
+        }
+        out.sort((a, b) => b.subscribers - a.subscribers);
+        lastFoundChannels = out;
+        stats.actions++;
+        log(`Kanal qidiruvi: ${out.length} ta mos kanal (${queries.join(', ')})`);
+        return { found: out.length, checked: seen.size, channels: out.slice(0, 25),
+          note: out.length ? "Ro'yxatni adminga ixcham ko'rsat (nomi, @username, obunachi, kontakt). Kontakti yo'q kanallarga yozib bo'lmaydi." : "Mos kanal topilmadi — boshqa qidiruv so'zlari yoki kichikroq min_subscribers bilan qayta urinib ko'r" };
+      }
+      case 'contact_channels': {
+        if (!client || state !== 'connected') return { error: 'Yordamchi akkaunt ulanmagan' };
+        const day = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+        const ob = config.outreach && config.outreach.day === day ? config.outreach : { day, count: 0, sent: (config.outreach && config.outreach.sent) || {} };
+        const left = Math.max(0, OUTREACH_DAILY - ob.count);
+        const wanted = [...new Set((input.usernames || []).map(u => '@' + String(u).replace(/^@/, '').trim()).filter(u => /^@[A-Za-z][A-Za-z0-9_]{3,31}$/.test(u)))];
+        const already = wanted.filter(u => ob.sent[u.toLowerCase()]);
+        const targets = wanted.filter(u => !ob.sent[u.toLowerCase()]).slice(0, Math.min(OUTREACH_PER_CALL, left));
+        if (!targets.length) return { sent: 0, note: left ? `Yangi kontakt yo'q${already.length ? ` (avval yozilgan: ${already.join(', ')})` : ''}` : `Bugungi limit tugadi (${OUTREACH_DAILY} ta) — akkaunt bloklanmasligi uchun ertaga davom etamiz` };
+        const chFor = u => (lastFoundChannels.find(c => c.contacts.map(x => x.toLowerCase()).includes(u.toLowerCase())) || {}).title || '';
+        if (!input.confirm) return { preview: true, recipients: targets.map(u => ({ username: u, channel: chFor(u) })), skipped_already_contacted: already,
+          daily_left: left, text: String(input.text).slice(0, 1500), note: "Adminga kimlarga va qanday matn ketishini ko'rsatib tasdiq so'ra; tasdiqlasa confirm=true bilan qayta chaqir" };
+        const peer = chat.peer;
+        (async () => {
+          const ok = [], fail = [];
+          for (const u of targets) {
+            try {
+              const ent = await client.getEntity(u);
+              if (ent.className !== 'User' || ent.bot) { fail.push(`${u} (shaxsiy akkaunt emas)`); continue; }
+              await client.sendMessage(ent, { message: String(input.text).replace(/\{channel\}/g, chFor(u) || 'kanalingiz').slice(0, 1500), parseMode: false });
+              ok.push(u); ob.count++; ob.sent[u.toLowerCase()] = Date.now();
+              config.outreach = ob; persist().catch(() => {});
+            } catch (e) {
+              const m = e.errorMessage || e.message || '';
+              fail.push(`${u} (${m.slice(0, 40)})`);
+              if (/PEER_FLOOD|FLOOD_WAIT|USER_RESTRICTED/.test(m)) { fail.push("⛔ Telegram cheklov qo'ydi — yuborish to'xtatildi"); break; }
+            }
+            if (u !== targets[targets.length - 1]) await sleep(60000 + Math.random() * 60000);
+          }
+          log(`Kanal adminlariga taklif: ${ok.length} ta yuborildi`);
+          client && client.sendMessage(peer, { message: `✉️ Taklif yuborildi: ${ok.length} ta${ok.length ? ` (${ok.join(', ')})` : ''}${fail.length ? `\nYetmadi: ${fail.join(', ')}` : ''}\nBugun yana ${Math.max(0, OUTREACH_DAILY - ob.count)} ta yuborish mumkin.`, parseMode: false }).catch(() => {});
+        })().catch(() => {});
+        stats.actions++;
+        return { started: true, recipients: targets, note: `Yuborish boshlandi (har biriga 1-2 daqiqa oraliq bilan, ~${targets.length * 1.5} daqiqa) — tugagach natija keladi` };
       }
       case 'message_customers': {
         const period = input.period || 'today';
