@@ -778,7 +778,6 @@ const DANGER_TOOLS = {
   message_customers: () => true,
   bulk_update_products: (i) => i.confirm === true,
   broadcast_message: (i) => i.confirm === true,
-  contact_channels: (i) => i.confirm === true,
 };
 for (const n of Object.keys(DANGER_TOOLS)) {
   if (TOOL_DEFS[n]) TOOL_DEFS[n].input_schema.properties.confirm_code = { type: 'string', description: "Admin yozgan 4 xonali tasdiq kodi (kod adminga alohida yuboriladi — o'zing to'qima)" };
@@ -965,7 +964,7 @@ function createAssistant(deps) {
 
   // ----- Xavfli amallar uchun tasdiq kodi -----
   const CONFIRM_TTL = 10 * 60e3;
-  const DANGER_LABEL = { delete_product: "mahsulotni o'chirish", message_customers: 'xaridorlarga ommaviy xabar', bulk_update_products: "ko'p mahsulotni o'zgartirish", broadcast_message: 'hammaga xabar yuborish', contact_channels: 'kanal egalariga taklif yuborish' };
+  const DANGER_LABEL = { delete_product: "mahsulotni o'chirish", message_customers: 'xaridorlarga ommaviy xabar', bulk_update_products: "ko'p mahsulotni o'zgartirish", broadcast_message: 'hammaga xabar yuborish' };
   async function confirmGate(chat, name, input) {
     if (chat.role !== 'admin' || !DANGER_TOOLS[name] || !DANGER_TOOLS[name](input) || chat.id === 'system') return null;
     const pc = chat.pendingConfirm;
