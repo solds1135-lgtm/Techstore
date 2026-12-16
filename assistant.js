@@ -1688,7 +1688,7 @@ function createAssistant(deps) {
   // ----- Do'kon kanali izohlari: muhokama guruhidagi savollarga qisqa ommaviy javob -----
   // Do'konga aloqasiz savollarni qayta-qayta beradigan odamga izohlarda javob berilmaydi
   const COMMENT_OFFTOPIC_LIMIT = 3;
-  const COMMENT_MUTE_MS = 7 * 86400e3;
+  const COMMENT_MUTE_MS = 86400e3;
   const COMMENT_Q_RE = /\?|narx|qancha|nechpul|necha pul|bormi|bor mi|qolganmi|kredit|nasiya|muddatli|yetkaz|dostavka|kafolat|garantiya|rang|xotira|сколько|цен|есть ли|есть\?|доставк|рассроч|гарант|price|how much|available|delivery/i;
   async function resolveCommentsChannel() {
     const u = String(config.commentsChannel || '').trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '').split(/[/?]/)[0];
@@ -1726,7 +1726,7 @@ function createAssistant(deps) {
       let o = config.commentOff[uid];
       if (!o || (o.mutedUntil && o.mutedUntil <= Date.now())) o = config.commentOff[uid] = { n: 0, name };   // muddat tugagan — qaytadan
       o.n++; o.last = Date.now();
-      if (o.n >= COMMENT_OFFTOPIC_LIMIT) { o.mutedUntil = Date.now() + COMMENT_MUTE_MS; log(`Kanal izohlari: ${name} do'konga aloqasiz savollarni takrorladi — unga 7 kun javob berilmaydi`); }
+      if (o.n >= COMMENT_OFFTOPIC_LIMIT) { o.mutedUntil = Date.now() + COMMENT_MUTE_MS; log(`Kanal izohlari: ${name} do'konga aloqasiz savollarni takrorladi — unga 1 kun javob berilmaydi`); }
       else if (o.n === 1) {
         // Birinchi marta — bir marta muloyim yo'naltiramiz, keyingilariga jim
         await client.sendMessage(peer, { message: "Bu yerda faqat do'konimiz mahsulotlari haqida javob beraman 🙂", replyTo: msg.id, parseMode: false }).catch(() => {});
