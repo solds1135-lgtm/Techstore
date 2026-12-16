@@ -378,6 +378,21 @@ const PROSPECT_TOOL_DEFS = {
   },
 };
 const NEW_ADMIN_TOOL_DEFS = {
+  fix_pitches: {
+    name: 'fix_pitches',
+    description: "Kanal egalariga ALLAQACHON yuborilgan taklif xabarlarini yangi matn bilan almashtiradi: xabarni tahrirlaydi, tahrirlab bo'lmasa o'chirib, qayta yozadi. Faqat hali javob bermaganlarga (javob berganlar bilan suhbat davom etadi). 'Yozganlaringni tuzat', 'xabarni o'zgartir', 'o'chirib qayta yoz' kabi buyruqlarda. Avval confirm=false — nechtasi o'zgarishi va namuna matnni ko'rsat; admin tasdiqlasa confirm=true.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: "Yangi matn (contact_channels qoidalari bo'yicha; {name} va {channel} ishlatiladi)" },
+        usernames: { type: 'array', items: { type: 'string' }, description: "Faqat shu kontaktlar (bo'sh bo'lsa — javob bermagan hammasi)" },
+        mode: { type: 'string', enum: ['edit', 'resend'], description: "edit — xabarni tahrirlash (standart, sezilmaydi); resend — o'chirib, yangidan yozish" },
+        confirm: { type: 'boolean' },
+      },
+      required: ['text'],
+      additionalProperties: false,
+    },
+  },
   ai_cost: {
     name: 'ai_cost',
     description: "Yordamchining AI xarajati (taxminiy, $ va so'mda): bugun, shu hafta, shu oy va oxirgi 14 kun. 'AI qancha pul ketdi?', 'xarajat qancha?' savollarida.",
@@ -451,7 +466,7 @@ const NEW_ADMIN_TOOL_DEFS = {
       type: 'object',
       properties: {
         usernames: { type: 'array', items: { type: 'string' }, description: "Kontaktlar (@username), find_channels natijasidagi 'contacts' dan" },
-        text: { type: 'string', description: "Xabar matni — shaxsiy, qisqa, hurmatli (kanal nomini qo'shish mumkin: {channel})" },
+        text: { type: 'string', description: "Xabar matni — shaxsiy, qisqa, hurmatli. {name} — qabul qiluvchining ismi, {channel} — kanal nomi (qo'shtirnoq o'zi qo'yiladi; noma'lum bo'lsa ibora o'zi tushib qoladi)" },
         text_b: { type: 'string', description: "Ixtiyoriy ikkinchi variant (A/B sinov): qabul qiluvchilar navbat bilan A va B matnni oladi, qaysi biri ko'proq javob olgani list_prospects da ko'rinadi" },
         confirm: { type: 'boolean' },
       },
@@ -794,6 +809,20 @@ function aiPriceUsd(model, inTok, outTok, cacheRead, cacheWrite) {
   const [, i, o, c] = AI_PRICES.find(([re]) => re.test(String(model || '').toLowerCase()));
   return ((Number(inTok) || 0) * i + (Number(outTok) || 0) * o + (Number(cacheRead) || 0) * c + (Number(cacheWrite) || 0) * i * 1.25) / 1e6;
 }
+// Taklif matnini har bir qabul qiluvchiga moslash: {name}, {channel}; nom noma'lum bo'lsa ibora silliq tushiriladi
+function renderPitch(text, { channel = '', name = '' } = {}) {
+  const cleanName = String(name || '').replace(/[^\p{L}\s'‘’ʻ-]/gu, '').trim().split(/\s+/)[0] || '';
+  const goodName = cleanName.length >= 2 && cleanName.length <= 20 ? cleanName : '';
+  let t = String(text || '');
+  t = goodName ? t.replace(/\{name\}/g, goodName) : t.replace(/,?\s*\{name\}/g, '');
+  if (channel) t = t.replace(/\{channel\}/g, `«${channel}»`);
+  else t = t.replace(/[«"“]?\{channel\}[»"”]?\s*/g, '');
+  t = t.replace(/\b(kanalingiz\w*)\s+(kanalingiz\w*)/gi, '$2')        // "kanalingiz kanalingizni"
+    .replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1').replace(/^[,\s]+/, '')
+    .replace(/(^|[.!?]\s+|\n\s*)([a-zа-яё\u0400-\u04ff])/gu, (m, p, c) => p + c.toUpperCase());   // gap bosh harfi
+  return t.trim();
+}
+
 // Matn tili: kirill — rus, ko'p inglizcha so'z — ingliz, aks holda o'zbek
 function detectLang(text) {
   const t = String(text || '');
@@ -2139,7 +2168,14 @@ ${TYPES_GUIDE}
 - "Falonchi bilan o'zim gaplashaman" / "yordamchiga qaytar" — takeover_chat.
 - "AI qancha pul ketdi / xarajat qancha" — ai_cost (taxminiy ekanini ayt). Kanal izohlariga javob va haftalik ovozli hisobot admin panel → Yordamchi sozlamalarida yoqiladi.
 - "Kanallarni top", "kompyuter do'konlari kanallari", "raqobatchilar" — find_channels (queries'ni o'zing 5-8 ta turli variantda tuz: o'zbekcha lotin, kirill, ruscha, shahar nomi bilan, mahsulot turi bilan — masalan "noutbuk toshkent", "kompyuter do'kon", "ноутбуки ташкент", "pc sborka", "igrovoy kompyuter"; min_subscribers va active_days'ni admin aytganidan ol). Natijani score bo'yicha ixcham ro'yxat qil: nomi, @username, obunachi, haftasiga post, kontakt. "Ko'proq qidir" desa — BOSHQA so'zlar bilan qayta chaqir (avval ko'rsatilganlar o'zi chiqmaydi).
-- "Ularga yoz / taklif yubor" — contact_channels: avval confirm=false bilan kimlarga ketishini va matnni ko'rsat, admin tasdiqlasa confirm=true. Bu — TechStore platformasi taklifi (kanal egasiga Telegram'da o'z do'konini ochish). Birinchi xabarni o'zing tuz, 3-5 qisqa qator: salom va kanal nomi ({channel}); TechStore nima (1 jumla: Telegram'da o'z boti va Mini App do'koni); 2-3 asosiy foyda (katalog va savat — direktda narx yozish shart emas, to'lov avtomatik tasdiqlanadi, BTS kuzatuvi, AI yordamchi); 3 kun bepul; oxirida suhbatni boshlaydigan savol (masalan: "Buyurtmalarni hozir qanday qabul qilyapsiz?"). Birinchi xabarga havola qo'yma (spam filtri) — havolani u qiziqqanda beramiz. Ular javob yozsa, sen ular bilan do'kon egasi sifatida gaplashib, platformani tanishtirasan. Limitlar (5 ta/chaqiruv, 15 ta/kun) akkauntni bloklanishdan saqlaydi — admin ko'proq so'rasa, sababini qisqa tushuntir. A/B sinov: odatda ikki xil yondashuvdagi matn yoz (text va text_b — masalan biri foydaga, biri savolga urg'u bergan). list_prospects dagi ab_test da har variant 10+ tadan bo'lib, biri aniq yaxshi bo'lsa — keyingi safar o'shaning uslubida yoz va adminga ayt.
+- "Ularga yoz / taklif yubor" — contact_channels: avval confirm=false bilan kimlarga ketishini va har biriga boradigan tayyor matnni (will_receive) ko'rsat, admin tasdiqlasa confirm=true. Bu — TechStore platformasi taklifi (kanal egasiga Telegram'da o'z do'konini ochish).
+  BIRINCHI XABAR — odamdek, reklamadek EMAS (bu eng muhim):
+  - 3-4 qisqa gap, 350 belgigacha. Salom + {name} (ism bo'lsa) + {channel} kanalini ko'rganing; keyin UNING muammosi haqida bitta savol yoki kuzatuv (masalan: "narxni hammaga direktda yozib chiqish charchatmaydimi?"); keyin TechStore bitta jumlada — u uchun nima o'zgaradi (o'z boti ichida katalog va savat, to'lov avtomatik tasdiqlanadi); oxirida yengil taklif ("3 kun bepul, qiziq bo'lsa 2 daqiqada ko'rsataman").
+  - Imkoniyatlar ro'yxatini sanama, "platformasi", "Mini App", "BTS" kabi texnik so'zlar ishlatma, havola qo'yma (spam filtri), emoji ko'pi bilan 1 ta, faqat imlosi to'g'ri o'zbekcha (lotin).
+  - {channel} va {name} ni aynan shunday yoz — tizim har biriga o'zi qo'yadi (nom noma'lum bo'lsa ibora o'zi tushib qoladi). "kanalingiz {channel}" kabi takror yozma.
+  - Namuna: "Assalomu alaykum, {name}! {channel} kanalingizni ko'rib qoldim — postlaringiz faol ekan 👍 Buyurtmalarni hozir direktda qabul qilyapsizmi? Biz kanal uchun tayyor Telegram-do'kon qilib beramiz: mijoz o'zi tanlab, savatga solib to'laydi, siz faqat jo'natasiz. 3 kun bepul — qiziq bo'lsa, qisqacha ko'rsatib beraman."
+  Ular javob yozsa, sen ular bilan do'kon egasi sifatida gaplashib, platformani tanishtirasan. Limitlar (5 ta/chaqiruv, 15 ta/kun) akkauntni bloklanishdan saqlaydi — admin ko'proq so'rasa, sababini qisqa tushuntir. A/B sinov: odatda ikki xil yondashuvdagi matn yoz (text va text_b — masalan biri foydaga, biri savolga urg'u bergan). list_prospects dagi ab_test da har variant 10+ tadan bo'lib, biri aniq yaxshi bo'lsa — keyingi safar o'shaning uslubida yoz va adminga ayt.
+- "Yozganlaringni tuzat / o'zgartir / o'chirib qayta yoz" (kanal egalariga ketgan taklif) — fix_pitches: yangi matnni yuqoridagi qoidalar bo'yicha yoz, avval confirm=false bilan ko'rsat. "O'chirib qayta yoz" desa mode=resend, aks holda edit.
 - "Ertaga/keyinroq/har kuni/har hafta ... qil" — schedule_task (vaqtni Toshkent bo'yicha 'YYYY-MM-DD HH:MM' qilib hisobla; bugungi sana tizim izohida). Ro'yxat — list_tasks, bekor qilish — cancel_task. [Rejalashtirilgan topshiriq ...] bilan boshlangan xabar — vaqti kelgan topshiriq: darhol bajar.
 - Uzun yoki ko'p bosqichli topshiriq (ayniqsa ovozli xabarda) bo'lsa — uni qismlarga ajrat va har bir qismni tegishli asbob bilan ketma-ket bajar; oxirida nima bajarilgani va nima qolganini qisqa ro'yxat qilib ayt. Birorta qismni tushunmasang — faqat o'sha qism bo'yicha bitta savol ber.
 - Tasdiq kodi haqida FAQAT asbob needs_code qaytargandagina gapir — o'zingdan "kod kerak/yuborildi" dema. Asbob needs_code qaytarsa — adminga bir qatorda nima bajarilishini, kod qayerga kelganini (code_sent_to) ayt va kodni yozishini so'ra. Admin "kod kelmadi", "qanaqa kod" desa — qisqa tushuntir (bu xavfli amal oldidan himoya) va xuddi shu amalni confirm_code'siz QAYTA chaqir: yangi kod yuboriladi. Admin 4 xonali raqam yozsa — bu tasdiq kodi: oxirgi kutilayotgan amalni xuddi shu parametrlar bilan confirm_code qo'shib chaqir.
@@ -2457,6 +2493,58 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         const r = setTakeover(c.id, !!input.on, input.hours);
         return { ok: true, customer: c.name, manual: r.manual };
       }
+      case 'fix_pitches': {
+        if (!client || state !== 'connected') return { error: 'Yordamchi akkaunt ulanmagan' };
+        if (/\{(?!name\}|channel\})[^}]*\}/.test(input.text || '')) return { error: "Matnda noma'lum {…} belgisi bor — faqat {name} va {channel} ishlatiladi" };
+        const P = (config.outreach && config.outreach.prospects) || {};
+        const only = new Set((input.usernames || []).map(u => '@' + String(u).replace(/^@/, '').toLowerCase()));
+        const list = Object.entries(P).filter(([, p]) => p && !p.repliedAt && !p.declinedAt && !p.failed && (!only.size || only.has(String(p.username || '').toLowerCase()))).slice(0, 30);
+        if (!list.length) return { changed: 0, note: "Javob bermagan va tuzatsa bo'ladigan xabar yo'q (javob berganlar bilan suhbat davom etadi)" };
+        const mode = input.mode === 'resend' ? 'resend' : 'edit';
+        if (!input.confirm) return { preview: true, count: list.length, mode, recipients: list.map(([, p]) => p.username),
+          example: renderPitch(input.text, { channel: list[0][1].channel, name: '' }),
+          note: "Adminga nechta xabar va qanday matnga almashishini ko'rsatib tasdiq so'ra; tasdiqlasa confirm=true" };
+        const peer = chat.peer;
+        (async () => {
+          let edited = 0, resent = 0; const fail = [];
+          for (const [id, p] of list) {
+            try {
+              const ent = await client.getEntity(p.username || id);
+              const newText = renderPitch(input.text, { channel: p.channel, name: ent.firstName }).slice(0, 1500);
+              // Eski xabarni topamiz: saqlangan ID, bo'lmasa so'nggi chiquvchi xabarlar ichidan matni bo'yicha
+              let msgId = p.msgId;
+              if (!msgId) {
+                const recent = await client.getMessages(ent, { limit: 15 });
+                const head = String(p.pitch || '').slice(0, 40);
+                const m = recent.find(x => x && x.out && x.message && (head ? x.message.startsWith(head) : true));
+                msgId = m && m.id;
+              }
+              let done = false;
+              if (msgId && mode === 'edit') {
+                try { await client.editMessage(ent, { message: msgId, text: newText }); done = true; edited++; }
+                catch (e) { if (/MESSAGE_NOT_MODIFIED/.test(e.errorMessage || e.message || '')) { done = true; edited++; } }
+              }
+              if (!done) {
+                if (msgId) await client.deleteMessages(ent, [msgId], { revoke: true }).catch(() => {});
+                const sentMsg = await client.sendMessage(ent, { message: newText, parseMode: false });
+                msgId = sentMsg && sentMsg.id; resent++;
+              }
+              p.msgId = msgId; p.pitch = newText.slice(0, 300); p.editedAt = Date.now();
+              const c = chats.get(String(ent.id));
+              if (c) { const h = [...c.history].reverse().find(x => x.role === 'assistant'); if (h) h.content = newText; }
+            } catch (e) {
+              fail.push(`${p.username} (${friendlyError(e.errorMessage || e.message).slice(0, 60)})`);
+              if (/PEER_FLOOD|FLOOD_WAIT/.test(e.errorMessage || e.message || '')) { fail.push("⛔ Telegram cheklov qo'ydi — to'xtatildi"); break; }
+            }
+            await sleep(4000 + Math.random() * 3000);
+          }
+          persist().catch(() => {});
+          log(`Taklif xabarlari tuzatildi: ${edited} tahrir, ${resent} qayta yozildi`);
+          client && client.sendMessage(peer, { message: `✏️ Taklif xabarlari yangilandi: ${edited} ta tahrirlandi${resent ? `, ${resent} ta o'chirib qayta yozildi` : ''}${fail.length ? `\nYetmadi: ${fail.join(', ')}` : ''}`, parseMode: false }).catch(() => {});
+        })().catch(() => {});
+        stats.actions++;
+        return { started: true, count: list.length, mode, note: "Tuzatish boshlandi (har biriga bir necha soniya oraliq bilan) — tugagach natija keladi" };
+      }
       case 'ai_cost': {
         const c = costSummary();
         const som = x => String(Math.round(x * c.usd_rate)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + " so'm";
@@ -2652,7 +2740,8 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
         const targets = wanted.filter(u => !ob.sent[u.toLowerCase()]).slice(0, Math.min(OUTREACH_PER_CALL, left));
         if (!targets.length) return { sent: 0, note: left ? `Yangi kontakt yo'q${already.length ? ` (avval yozilgan: ${already.join(', ')})` : ''}` : `Bugungi limit tugadi (${OUTREACH_DAILY} ta) — akkaunt bloklanmasligi uchun ertaga davom etamiz` };
         const chFor = u => ([...lastFoundChannels, ...(config.foundChannels || [])].find(c => (c.contacts || []).map(x => x.toLowerCase()).includes(u.toLowerCase())) || {}).title || '';
-        if (!input.confirm) return { preview: true, recipients: targets.map(u => ({ username: u, channel: chFor(u) })), skipped_already_contacted: already,
+        if (/\{(?!name\}|channel\})[^}]*\}/.test(input.text + (input.text_b || ''))) return { error: "Matnda noma'lum {…} belgisi bor — faqat {name} va {channel} ishlatiladi" };
+        if (!input.confirm) return { preview: true, recipients: targets.map(u => ({ username: u, channel: chFor(u), will_receive: renderPitch(input.text, { channel: chFor(u), name: '' }) })), skipped_already_contacted: already,
           daily_left: left, text: String(input.text).slice(0, 1500), text_b: input.text_b ? String(input.text_b).slice(0, 1500) : undefined, note: "Adminga kimlarga va qanday matn ketishini ko'rsatib tasdiq so'ra; tasdiqlasa confirm=true bilan qayta chaqir" };
         const peer = chat.peer;
         (async () => {
@@ -2662,13 +2751,13 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
               const ent = await client.getEntity(u);
               if (ent.className !== 'User' || ent.bot) { fail.push(`${u} (shaxsiy akkaunt emas)`); continue; }
               const variant = input.text_b && String(input.text_b).trim() ? abNext() : 'A';
-              const msgText = String(variant === 'B' ? input.text_b : input.text).replace(/\{channel\}/g, chFor(u) || 'kanalingiz').slice(0, 1500);
-              await client.sendMessage(ent, { message: msgText, parseMode: false });
+              const msgText = renderPitch(variant === 'B' ? input.text_b : input.text, { channel: chFor(u), name: ent.firstName }).slice(0, 1500);
+              const sentMsg = await client.sendMessage(ent, { message: msgText, parseMode: false });
               ok.push(u); ob.count++; ob.sent[u.toLowerCase()] = Date.now();
               // Javob yozsa — xaridor emas, platforma mijozi (do'kon egasi) sifatida gaplashamiz
               const pid = String(ent.id);
               ob.prospects = ob.prospects || {};
-              ob.prospects[pid] = { username: u, channel: chFor(u), ts: Date.now(), variant, pitch: msgText.slice(0, 300) };
+              ob.prospects[pid] = { username: u, channel: chFor(u), ts: Date.now(), variant, pitch: msgText.slice(0, 300), msgId: sentMsg && sentMsg.id };
               const pc = getChat(pid, ent); pc.role = 'prospect'; pc.prospectChannel = chFor(u);
               pc.history.push({ role: 'assistant', content: msgText });
               config.outreach = ob; persist().catch(() => {});
@@ -3895,4 +3984,4 @@ Mavzudan tashqari, bema'ni, haqoratli yoki masxara qiluvchi xabarlar (odamlar ha
   };
 }
 
-module.exports = { createAssistant, CATEGORY_ENUM, _test: { friendlyError, PROMISE_RE, tashkentTime, detectLang, aiPriceUsd } };
+module.exports = { createAssistant, CATEGORY_ENUM, _test: { friendlyError, PROMISE_RE, tashkentTime, detectLang, aiPriceUsd, renderPitch } };

@@ -335,3 +335,51 @@ test('kanallarga taklif yuborishda tasdiq kodi so\'ralmaydi', async () => {
   assert.ok(!sent.some(m => /Tasdiq kodi/.test(m.t)));
   assert.equal(r.started, true);
 });
+
+test('taklif matni: ism va kanal qo\'yiladi, noma\'lum bo\'lsa silliq tushadi, takror va kichik harf tuzatiladi', () => {
+  const { renderPitch } = require('../assistant')._test;
+  const tpl = "Assalomu alaykum, {name}! {channel} kanalingizni ko'rib qoldim. qiziq bo'lsa ko'rsataman.";
+  assert.equal(renderPitch(tpl, { channel: 'Noutbuklar UZ', name: 'Денис' }), "Assalomu alaykum, Денис! «Noutbuklar UZ» kanalingizni ko'rib qoldim. Qiziq bo'lsa ko'rsataman.");
+  assert.equal(renderPitch(tpl, { channel: '', name: '🔥💻' }), "Assalomu alaykum! Kanalingizni ko'rib qoldim. Qiziq bo'lsa ko'rsataman.");
+  assert.equal(renderPitch("Assalomu alaykum! kanalingiz {channel} kanalingizni ko'rdik.", {}), "Assalomu alaykum! Kanalingizni ko'rdik.");
+});
+
+test('contact_channels: noma\'lum {belgi} bo\'lsa yubormaydi, preview tayyor matnni ko\'rsatadi', async () => {
+  const { a, admin } = makeAssistant();
+  const bad = await a._internals.executeTool(admin, 'contact_channels', { usernames: ['@x_admin'], text: 'Salom {ism}!' });
+  assert.match(bad.error, /noma'lum/);
+  const pv = await a._internals.executeTool(admin, 'contact_channels', { usernames: ['@x_admin'], text: 'Salom, {name}! {channel} kanalingizni ko\'rdim.' });
+  assert.equal(pv.recipients[0].will_receive, "Salom! Kanalingizni ko'rdim.");
+});
+
+test('fix_pitches: javob bermaganlarning eski xabarini tahrirlaydi, bo\'lmasa o\'chirib qayta yozadi', async () => {
+  const { a, admin } = makeAssistant();
+  const cfg = a._internals.getConfig();
+  cfg.outreach = { day: '', count: 0, sent: {}, prospects: {
+    11: { username: '@denis', channel: 'Noutbuklar UZ', ts: 1, pitch: "Assalomu alaykum! kanalingiz kanalingizni ko'rdik." },
+    12: { username: '@old', channel: '', ts: 1, pitch: 'Eski matn', msgId: 77 },
+    13: { username: '@javobber', ts: 1, pitch: 'x', repliedAt: 5 },
+  } };
+  const ops = [];
+  a._internals.setClient({
+    getEntity: async (u) => ({ id: u === '@denis' ? 11 : 12, className: 'User', firstName: u === '@denis' ? 'Денис' : 'Ali' }),
+    getMessages: async () => [{ id: 55, out: true, message: "Assalomu alaykum! kanalingiz kanalingizni ko'rdik." }],
+    editMessage: async (ent, o) => { if (o.message === 77) throw Object.assign(new Error('x'), { errorMessage: 'MESSAGE_EDIT_TIME_EXPIRED' }); ops.push(['edit', ent.id, o.message, o.text]); },
+    deleteMessages: async (ent, ids, o) => { ops.push(['delete', ent.id, ids[0], o.revoke]); },
+    sendMessage: async (peer, o) => { ops.push(['send', String(peer.id ?? peer), o.message]); return { id: 99 }; },
+    invoke: async () => ({}),
+  });
+  const pv = await a._internals.executeTool(admin, 'fix_pitches', { text: "Assalomu alaykum, {name}! {channel} kanalingizni ko'rib qoldim." });
+  assert.equal(pv.count, 2);                         // javob bergan kiritilmaydi
+  assert.match(pv.example, /«Noutbuklar UZ» kanalingizni/);
+  const r = await a._internals.executeTool(admin, 'fix_pitches', { text: "Assalomu alaykum, {name}! {channel} kanalingizni ko'rib qoldim.", confirm: true });
+  assert.equal(r.started, true);
+  await new Promise(res => setTimeout(res, 16000));
+  const e = ops.find(o => o[0] === 'edit');
+  assert.deepEqual(e.slice(0, 3), ['edit', 11, 55]);
+  assert.equal(e[3], "Assalomu alaykum, Денис! «Noutbuklar UZ» kanalingizni ko'rib qoldim.");
+  assert.ok(ops.find(o => o[0] === 'delete' && o[2] === 77 && o[3] === true));   // tahrirlab bo'lmadi — o'chirildi
+  assert.ok(ops.find(o => o[0] === 'send' && o[2] === "Assalomu alaykum, Ali! Kanalingizni ko'rib qoldim."));
+  assert.equal(cfg.outreach.prospects[12].msgId, 99);
+  assert.ok(ops.some(o => o[0] === 'send' && /2 ta tahrirlandi|1 ta tahrirlandi/.test(o[2])));
+});
