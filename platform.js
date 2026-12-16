@@ -730,7 +730,7 @@ function createPlatform(deps) {
     console.log(`🏪 Platforma: ${shops.size} ta do'kon ro'yxatda`);
   }
 
-  return { init, proxy, mount, matchInvoices, stopAll, _internals: { shops, procs, publicShop, encrypt, decrypt, sweep } };
+  return { init, proxy, mount, matchInvoices, stopAll, getPrices: () => ({ ...prices }), _internals: { shops, procs, publicShop, encrypt, decrypt, sweep } };
 }
 
 module.exports = { createPlatform };
