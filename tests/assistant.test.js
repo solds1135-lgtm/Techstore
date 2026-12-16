@@ -288,3 +288,42 @@ test('tasdiq kodi chatga yetmasa bot orqali boradi, umuman yetmasa amal bajarilm
   assert.ok(!r2.needs_code);
   assert.match(r2.error, /yuborib bo'lmadi/);
 });
+
+test('find_channels: postlardan va o\'xshash kanallardan topadi, saralaydi, avval ko\'rsatilganini qaytarmaydi', async () => {
+  const { a, admin } = makeAssistant();
+  const now = Math.floor(Date.now() / 1000);
+  const ch = (id, username, title, subs) => ({ className: 'Channel', broadcast: true, id, username, title, participantsCount: subs });
+  const A = ch(1, 'noutbuk_uz', 'Noutbuklar Toshkent', 9000), B = ch(2, 'pc_market', 'PC Market', 3000), C = ch(3, 'kino_uz', 'Kino', 50000), D = ch(4, 'oxshash_pc', "Kompyuter do'kon", 1500);
+  const info = {
+    1: { about: "Noutbuklar arzon narxda. Murojaat: @nout_admin", posts: Array.from({ length: 10 }, (_, i) => ({ date: now - i * 86400, views: 3000, message: `MacBook Air narxi 12 000 000 so'm, yetkazib berish bor. Buyurtma: @nout_admin` })) },
+    2: { about: 'Kompyuterlar', posts: [{ date: now - 3600, views: 500, message: "Igrovoy PC sotiladi, kafolat 1 yil. Toshkent. Aloqa @pcm_sotuv" }, { date: now - 7200, views: 400, message: 'Yangi kelgan: RTX 4060. @pcm_sotuv' }] },
+    3: { about: 'Kinolar', posts: [{ date: now - 100, views: 20000, message: 'Yangi kino' }] },
+    4: { about: "Toshkent kompyuter do'koni, admin @oxshash_admin", posts: [{ date: now - 500, views: 300, message: "Noutbuk narxi 7 mln so'm" }] },
+  };
+  const calls = [];
+  a._internals.setClient({
+    invoke: async (req) => {
+      const n = req.className; calls.push(n);
+      if (n === 'contacts.Search') return { chats: [A, C] };
+      if (n === 'messages.SearchGlobal') return { chats: [B, A] };
+      if (n === 'channels.GetChannelRecommendations') return { chats: [D] };
+      if (n === 'channels.GetFullChannel') return { fullChat: { participantsCount: req.channel.participantsCount, about: info[req.channel.id].about } };
+      return {};
+    },
+    getMessages: async (c) => info[c.id].posts,
+    sendMessage: async () => ({}),
+  });
+  const r = await a._internals.executeTool(admin, 'find_channels', { queries: ['noutbuk toshkent'] });
+  const names = r.channels.map(c => c.username);
+  assert.ok(names.includes('@noutbuk_uz') && names.includes('@pc_market') && names.includes('@oxshash_pc'));
+  assert.ok(!names.includes('@kino_uz'));                       // o'zbekcha savdo belgisi yo'q
+  assert.equal(r.channels[0].username, '@noutbuk_uz');           // eng mosi birinchi
+  assert.deepEqual(r.channels.find(c => c.username === '@pc_market').contacts, ['@pcm_sotuv']); // postlardan topildi
+  assert.ok(r.channels.find(c => c.username === '@oxshash_pc').why.includes("o'xshash"));
+  assert.ok(calls.includes('channels.GetChannelRecommendations'));
+  const again = await a._internals.executeTool(admin, 'find_channels', { queries: ['noutbuk toshkent'] });
+  assert.equal(again.found, 0);
+  assert.ok(again.hidden_already_shown >= 2);
+  const all = await a._internals.executeTool(admin, 'find_channels', { queries: ['noutbuk toshkent'], only_new: false });
+  assert.ok(all.found >= 3);
+});
