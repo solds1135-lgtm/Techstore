@@ -4192,6 +4192,15 @@ details.ap-sec[open] > :not(summary) { animation: apOpen .28s ease both; }
 .as-textarea { resize:vertical; min-height:90px; font-family:inherit; font-size:13px !important; line-height:1.5; }
 .as-log-card { background:rgb(var(--fg-rgb) / 0.03); border:1px solid rgb(var(--fg-rgb) / 0.08); }
 .as-activity { display:flex; flex-direction:column; gap:8px; }
+.as-cost-bars { display: flex; align-items: flex-end; gap: 4px; height: 64px; margin: 4px 0 8px; }
+.as-cost-bars:empty { display: none; }
+.as-cost-bars i { flex: 1; min-height: 3px; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, #8b7bff, #5b8cff); opacity: .85; }
+.as-cost-bars i.today { background: linear-gradient(180deg, #34d399, #10b981); opacity: 1; }
+.pr-abs { display: grid; gap: 8px; margin: 0 0 12px; }
+.pr-abs:empty { display: none; }
+.pr-ab { display: grid; gap: 3px; padding: 10px 12px; border-radius: 12px; background: rgba(124,92,255,.10); border: 1px solid rgba(124,92,255,.22); font-size: 13px; }
+.pr-ab span { font-weight: 600; }
+.pr-ab small { opacity: .65; font-size: 11.5px; line-height: 1.35; }
 .pr-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
 .pr-stat { padding: 10px 6px; border-radius: 14px; text-align: center; background: rgb(var(--fg-rgb) / 0.05); border: 1px solid rgb(var(--fg-rgb) / 0.08); }
 .pr-stat b { display: block; font-size: 18px; font-weight: 800; color: var(--text); }
@@ -6259,6 +6268,19 @@ html.tenant .pay-guide-btn { display: none; }
             <span><b>Ertalabki hisobot</b><small>Har kuni 9:00 da kechagi savdo, kam qolgan mahsulotlar va to'lanmagan buyurtmalar</small></span>
             <input type="checkbox" class="as-switch" id="asMorningReport">
           </label>
+          <label class="as-toggle-row">
+            <span><b>Haftalik ovozli hisobot</b><small>Har dushanba 9:00 da o'tgan hafta savdosi ovozli xabar bo'lib keladi</small></span>
+            <input type="checkbox" class="as-switch" id="asWeeklyVoice">
+          </label>
+          <div class="form-group" style="margin-top:14px">
+            <label class="form-label">Kanal izohlariga javob</label>
+            <input class="form-input" id="asCommentsChannel" placeholder="@kanalingiz">
+            <div class="as-hint" id="asCommentsHint">Kanal postlari ostidagi savollarga (narx, bor-yo'qligi) yordamchi qisqa javob yozadi. Kanalda izohlar yoqilgan bo'lishi kerak.</div>
+          </div>
+          <label class="as-toggle-row">
+            <span><b>Izohlarga javob berish</b><small>Faqat savollarga, bir odamga 2 daqiqada 1 marta, kuniga 80 tagacha</small></span>
+            <input type="checkbox" class="as-switch" id="asCommentsReply">
+          </label>
           <button class="settings-save-btn btn-purple" id="asSaveBtn" onclick="saveAssistantSettings()"><i class="ti ti-device-floppy"></i> Saqlash</button>
           <button class="settings-save-btn as-btn-test" id="asTestBtn" onclick="testAssistantAI()"><i class="ti ti-robot"></i> AI'ni sinash</button>
           <div class="as-test-result" id="asTestResult" style="display:none"></div>
@@ -6268,6 +6290,14 @@ html.tenant .pay-guide-btn { display: none; }
         <div class="settings-section as-card as-log-card">
           <div class="settings-section-title"><i class="ti ti-list-details"></i> SO'NGGI FAOLIYAT</div>
           <div id="asActivity" class="as-activity"><div class="as-empty">Hali faoliyat yo'q</div></div>
+        </div>
+
+        <!-- AI xarajati -->
+        <div class="settings-section as-card" id="asCostCard">
+          <div class="settings-section-title"><i class="ti ti-coin"></i> AI XARAJATI</div>
+          <div class="pr-stats" id="asCostStats"></div>
+          <div class="as-cost-bars" id="asCostBars"></div>
+          <div class="as-hint" id="asCostHint">Taxminiy hisob: token soni × model narxi. Aniq summa — AI provayderi hisob sahifasida.</div>
         </div>
 
         <!-- Faol suhbatlar (o'zim olaman) -->
@@ -6282,6 +6312,7 @@ html.tenant .pay-guide-btn { display: none; }
           <div class="settings-section-title"><i class="ti ti-building-store"></i> PLATFORMA MIJOZLARI</div>
           <div class="as-hint" style="margin-top:0">Yordamchi taklif yozgan kanal egalari. Javob bermaganlarga 3 kundan keyin bitta eslatma ketadi. Yordamchiga "kompyuter do'konlari kanallarini top va taklif yubor" deb yozing.</div>
           <div class="pr-stats" id="prStats"></div>
+          <div class="pr-abs" id="prAb"></div>
           <div class="pr-list" id="prList"><div class="as-empty">Hali hech kimga yozilmagan</div></div>
         </div>
       </div>
@@ -7852,6 +7883,7 @@ async function applyBackup() {
     const d = await sendBackupFile(false);
     const a = d.added || {};
     const parts = BK_LABELS.filter(([k]) => a[k]).map(([k, l]) => `${l.toLowerCase()}: ${numFmt(a[k])}`);
+    if (a.assistant) parts.push(`yordamchi ma'lumotlari: ${numFmt(a.assistant)}`);
     document.getElementById('backupResult').innerHTML = `<div class="bk-done"><i class="ti ti-circle-check"></i><span>Tiklandi${parts.length ? ' — ' + parts.join(', ') : ''}</span></div>`;
     backupBlob = null;
     showToast('Zaxiradan tiklandi', '✓', 'var(--green)');
@@ -13687,6 +13719,22 @@ function renderAssistantStatus(st) {
   if (active !== 'asInstallment') document.getElementById('asInstallment').value = st.installmentInfo || '';
   if (active !== 'asDailyAiLimit') document.getElementById('asDailyAiLimit').value = st.dailyAiLimit ?? 1500;
   document.getElementById('asMorningReport').checked = st.morningReport !== false;
+  document.getElementById('asWeeklyVoice').checked = st.weeklyVoiceReport !== false;
+  document.getElementById('asCommentsReply').checked = !!st.commentsReply;
+  if (active !== 'asCommentsChannel') document.getElementById('asCommentsChannel').value = st.commentsChannel || '';
+  document.getElementById('asCommentsHint').innerHTML = st.commentsConnected
+    ? `✅ Ulangan: <b>${escHtml(st.commentsTitle || st.commentsChannel)}</b>${st.commentsReply ? ` · bugun ${Number(st.commentsToday) || 0} ta javob` : ' · javob berish o\'chiq'}`
+    : "Kanal postlari ostidagi savollarga (narx, bor-yo'qligi) yordamchi qisqa javob yozadi. Kanalda izohlar yoqilgan bo'lishi kerak.";
+  const cost = st.aiCost || {};
+  const rate = Number(cost.usd_rate) || 12800;
+  const fmtUsd = x => '$' + (Number(x) || 0).toFixed(2);
+  const fmtSom = x => numFmt(Math.round((Number(x) || 0) * rate)) + " so'm";
+  document.getElementById('asCostStats').innerHTML = [[cost.today_usd, 'Bugun'], [cost.week_usd, '7 kun'], [cost.month_usd, 'Shu oy']]
+    .map(([v, t]) => `<div class="pr-stat"><b>${fmtUsd(v)}</b><small>${t}<br>${fmtSom(v)}</small></div>`).join('');
+  const last = cost.last14 || [];
+  const mx = Math.max(0.0001, ...last.map(x => x.usd));
+  document.getElementById('asCostBars').innerHTML = last.length > 1 ? last.map((x, i) => `<i class="${i === last.length - 1 ? 'today' : ''}" style="height:${Math.max(5, Math.round(100 * x.usd / mx))}%" title="${escHtml(x.day)}: ${fmtUsd(x.usd)}, ${x.calls} ta so'rov"></i>`).join('') : '';
+  document.getElementById('asCostHint').textContent = `Taxminiy hisob${cost.model ? ' (' + cost.model + ')' : ''}: token soni × model narxi, 1$ = ${numFmt(rate)} so'm. Aniq summa — AI provayderi hisob sahifasida.`;
   const use = st.aiUsage || {};
   document.getElementById('asAiUsage').innerHTML = `Bugun: <b>${Number(use.count) || 0} / ${Number(st.dailyAiLimit ?? 1500)}</b> javob. Limitga yetganda xaridorlarga javob to'xtaydi, sizga xabar keladi.`;
   const hint = document.getElementById('asAiKeyHint');
@@ -13738,6 +13786,10 @@ async function loadProspects() {
     const c = k => list.filter(x => x[k]).length;
     document.getElementById('prStats').innerHTML = [[list.length, 'Yozildi'], [c('repliedAt'), 'Javob berdi'], [c('interestedAt'), 'Qiziqdi'], [c('clickedAt'), 'Havolani bosdi'], [c('opened'), "Do'kon ochdi"], [c('declinedAt'), 'Rad etdi']]
       .map(([n, t]) => `<div class="pr-stat"><b>${n}</b><small>${t}</small></div>`).join('');
+    const ab = ['A', 'B'].map(v => { const g = list.filter(x => x.variant === v); if (!g.length) return '';
+      const pct = f => Math.round(100 * g.filter(f).length / g.length);
+      return `<div class="pr-ab"><b>Matn ${v}</b><span>${g.length} ta · javob ${pct(x => x.repliedAt)}% · qiziqdi ${pct(x => x.interestedAt || x.clickedAt || x.opened)}%</span><small>${escText((g[0].pitch || '').slice(0, 110))}…</small></div>`; }).join('');
+    document.getElementById('prAb').innerHTML = ab;
     const cls = x => x.opened ? 'ok' : x.declinedAt ? 'no' : (x.clickedAt || x.interestedAt) ? 'hot' : '';
     box.innerHTML = list.length ? list.slice(0, 50).map(x => `<div class="pr-row"><div><b>${escText(x.channel || x.username)}</b><small>${escText(x.username)} · ${new Date(x.ts).toLocaleDateString('uz-UZ')}${x.note ? ' · ' + escText(x.note) : ''}${x.failed ? ' · ⚠️ ' + escText(x.failed) : ''}</small></div><span class="pr-badge ${cls(x)}">${escText(x.status)}</span></div>`).join('')
       : '<div class="as-empty">Hali hech kimga yozilmagan</div>';
@@ -13941,6 +13993,9 @@ async function saveAssistantSettings() {
     extraInstructions: document.getElementById('asInstructions').value.trim(),
     installmentInfo: document.getElementById('asInstallment').value.trim(),
     morningReport: document.getElementById('asMorningReport').checked,
+    weeklyVoiceReport: document.getElementById('asWeeklyVoice').checked,
+    commentsReply: document.getElementById('asCommentsReply').checked,
+    commentsChannel: document.getElementById('asCommentsChannel').value.trim(),
     dailyAiLimit: Number(document.getElementById('asDailyAiLimit').value || 0) || 1500
   };
   const key = document.getElementById('asAiKey').value.trim();
