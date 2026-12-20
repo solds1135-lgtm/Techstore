@@ -12,6 +12,54 @@
   var isNeon = function () { return (root.getAttribute('data-theme') || 'neon') === 'neon'; };
   var inAdmin = function (el) { return !!(el && el.closest && el.closest('#admin, #adminLock, #addModal, #editModal, #chekModal, .admin-scope')); };
 
+  /* ---------- 0. Qurilma darajasi: shisha effekti qurilma kuchiga qarab bosqichma-bosqich ----------
+     lg-t-high — to'liq xiralashtirish (iOS va kuchli Android)
+     lg-t-mid  — faqat katta suzuvchi qatlamlarda (menyu, pastki panel, oyna) yengilroq xiralik
+     lg-t-low  — xiralik yo'q, o'sha ranglardagi yarim shaffof shisha (ko'rinish bir xil qoladi)
+     Daraja birinchi aylantirishlarda kadr tezligi o'lchanib, sekin bo'lsa bir pog'ona pasaytiriladi va eslab qolinadi. */
+  var TIERS = ['low', 'mid', 'high'];
+  var TIER_KEY = 'lg_tier_v1';
+  function supportsBlur() {
+    try { return !!(window.CSS && CSS.supports && (CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'))); } catch (e) { return false; }
+  }
+  function baseTier() {
+    if (!supportsBlur()) return 'low';
+    var ua = navigator.userAgent || '';
+    if (!/Android/i.test(ua)) return 'high';
+    var cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
+    var t = (cores >= 8 && mem >= 6) ? 'high' : (cores >= 6 && mem >= 3) ? 'mid' : (cores >= 4 && mem >= 4) ? 'mid' : 'low';
+    var c = navigator.connection;
+    if (c && c.saveData && t !== 'low') t = TIERS[TIERS.indexOf(t) - 1];   // trafik tejash rejimi — yengilroq
+    return t;
+  }
+  var tier = baseTier();
+  try { var saved = localStorage.getItem(TIER_KEY); if (saved && TIERS.indexOf(saved) >= 0 && TIERS.indexOf(saved) < TIERS.indexOf(tier)) tier = saved; } catch (e) {}
+  function applyTier(t) {
+    tier = t;
+    root.classList.remove('lg-t-high', 'lg-t-mid', 'lg-t-low');
+    root.classList.add('lg-t-' + t);
+  }
+  applyTier(tier);
+  // Kadr tezligini o'lchash: aylantirish paytida 1.5 soniya; uzun kadrlar ko'p bo'lsa — bir pog'ona pastga
+  var probes = 0, probing = false;
+  function probe() {
+    if (probing || probes >= 3 || tier === 'low' || document.hidden) return;
+    probing = true; probes++;
+    var last = 0, n = 0, slow = 0, t0 = performance.now();
+    (function step(now) {
+      if (last) { var d = now - last; n++; if (d > 28) slow++; }
+      last = now;
+      if (now - t0 < 1500) { requestAnimationFrame(step); return; }
+      probing = false;
+      if (n >= 30 && slow / n > 0.3) {
+        var down = TIERS[TIERS.indexOf(tier) - 1];
+        applyTier(down);
+        try { localStorage.setItem(TIER_KEY, down); } catch (e) {}
+      }
+    })(t0);
+  }
+  document.addEventListener('scroll', function () { if (isNeon()) probe(); }, { passive: true, capture: true });
+
   /* ---------- 1. Bosish: siqilish + barmoq ostida yorug'lik ---------- */
   var PRESS_SEL = '.prod-card, .pd-sim, .cat-chip, .home-header .cart-btn, .home-header .avatar, .pd-icon-btn, .slide-cta, .cart-item, .pd-variant, .slider-banner';
   var pressed = null;
@@ -122,7 +170,49 @@
     });
   }
 
+  /* ---------- 4. Savat: son va jami summa silliq almashadi ---------- */
+  function watchCart() {
+    var box = document.getElementById('cartContent');
+    if (!box || !window.MutationObserver) return;
+    var prev = {}, prevTotal = '';
+    function snap() {
+      var cur = {};
+      box.querySelectorAll('.cart-item[data-key]').forEach(function (row) {
+        var q = row.querySelector('.qty-num');
+        if (!q) return;
+        var k = row.getAttribute('data-key'), v = parseInt(q.textContent, 10) || 0;
+        cur[k] = v;
+        if (!reduce && prev[k] != null && prev[k] !== v) {
+          q.classList.add(v > prev[k] ? 'lg-up' : 'lg-down');
+          var price = row.querySelector('.cart-item-price');
+          if (price) price.classList.add('lg-tick');
+        }
+      });
+      var tot = document.getElementById('cartTotal');
+      if (tot && !reduce && prevTotal && tot.textContent !== prevTotal) tot.classList.add('lg-tick');
+      prevTotal = tot ? tot.textContent : '';
+      prev = cur;
+    }
+    snap();
+    new MutationObserver(snap).observe(box, { childList: true });
+  }
+
+  /* ---------- 5. Harakatlanuvchi aks: menyuda bo'lim almashganda kapsula ustidan yorug'lik o'tadi ---------- */
+  function watchNav() {
+    var nav = document.querySelector('.tab-nav');
+    if (!nav || !window.MutationObserver) return;
+    var cur = nav.querySelector('.tab-btn.active');
+    new MutationObserver(function () {
+      var a = nav.querySelector('.tab-btn.active');
+      if (a === cur) return;
+      cur = a;
+      if (a && !reduce && isNeon()) replay(a, 'lg-sweep', 1300);
+    }).observe(nav, { attributes: true, subtree: true, attributeFilter: ['class'] });
+  }
+
   function init() {
+    watchCart();
+    watchNav();
     watchBadge('cartBadge');
     watchLists();
     prepCards(document);
