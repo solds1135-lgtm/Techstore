@@ -221,7 +221,8 @@
     function iconImg(svg) {
       var cs = getComputedStyle(svg), c = svg.cloneNode(true);
       c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-      c.setAttribute('style', 'stroke:' + cs.stroke + ';fill:' + cs.fill + ';fill-opacity:' + cs.fillOpacity + ';stroke-width:' + cs.strokeWidth + ';stroke-linecap:round;stroke-linejoin:round');
+      // Tomchi ostidagi ikonka "yonadi": faol bo'limdagidek oq, qalinroq chiziq (ichi to'ldirilmagan)
+      c.setAttribute('style', 'stroke:#fff;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round');
       var src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c));
       var im = imgs[src];
       if (!im) { im = imgs[src] = new Image(); im.onload = function () { if (state) { build(); upload(); } }; im.src = src; }
@@ -262,12 +263,18 @@
         var bs = getComputedStyle(btn);
         // Ikonka
         var svg = btn.querySelector('.ti svg');
-        if (svg) { var r = svg.getBoundingClientRect(), im = iconImg(svg); if (im.complete && im.naturalWidth) sctx.drawImage(im, r.left - nr.left + M, r.top - nr.top + M, r.width, r.height); }
+        if (svg) {
+          var r = svg.getBoundingClientRect(), im = iconImg(svg);
+          if (im.complete && im.naturalWidth) {
+            sctx.save(); sctx.shadowColor = 'rgba(255,255,255,0.75)'; sctx.shadowBlur = 5;
+            sctx.drawImage(im, r.left - nr.left + M, r.top - nr.top + M, r.width, r.height); sctx.restore();
+          }
+        }
         // Yozuv
         [].forEach.call(btn.childNodes, function (n) {
           if (n.nodeType !== 3 || !n.textContent.trim()) return;
           var rg = document.createRange(); rg.selectNodeContents(n); var tr = rg.getBoundingClientRect();
-          sctx.font = bs.fontWeight + ' ' + bs.fontSize + ' ' + bs.fontFamily; sctx.fillStyle = bs.color; sctx.textBaseline = 'middle'; sctx.textAlign = 'center';
+          sctx.font = '700 ' + bs.fontSize + ' ' + bs.fontFamily; sctx.fillStyle = '#fff'; sctx.textBaseline = 'middle'; sctx.textAlign = 'center';
           sctx.fillText(n.textContent.trim(), tr.left + tr.width / 2 - nr.left + M, tr.top + tr.height / 2 - nr.top + M);
         });
         // Belgi nuqtalar (masalan, savatdagi qizil nuqta)
@@ -348,7 +355,6 @@
     function haptic() { try { Telegram.WebApp.HapticFeedback.selectionChanged(); } catch (e) {} }
     nav.addEventListener('pointerdown', function (e) {
       if (getComputedStyle(lens).display === 'none') return;
-      if (settling) finish();
       start = { x: e.clientX, y: e.clientY }; drag = false; under = at(e.clientX);
       nav.classList.add('th-press');
       // Bosib turilsa (≈0,13 s) — linza kattalashadi va ostidagi tugma ko'tariladi (surmasdan ham).
@@ -360,8 +366,8 @@
     });
     var holdT = 0;
     // Silliqlik uchun: o'lchamlar surish boshida bir marta o'qiladi, har kadrda (requestAnimationFrame) faqat transform/uniform yoziladi.
-    // Kadrlar faqat surish va qo'yib yuborilgandan keyingi qisqa "joyiga tushish" paytida chiziladi — tinch holatda hech narsa ishlamaydi.
-    var geo = null, px = 0, raf = 0, settling = false, settleT0 = 0;
+    // Kadrlar faqat surish paytida chiziladi — tinch holatda hech narsa ishlamaydi.
+    var geo = null, px = 0, raf = 0;
     var RM = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     function reduced() { return !!(RM && RM.matches); }
     function measure() {
@@ -392,18 +398,16 @@
     function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
     function frame(ts) {
       raf = 0;
-      if (!geo || (!drag && !settling)) return;
+      if (!geo || !drag) return;
       var now = ts || performance.now(), dt = lastT ? Math.min((now - lastT) / 1000, 1 / 30) : 1 / 60;
       lastT = now;
       var red = reduced(), tc, hw, gt;
-      if (drag) { tc = clamp(px - geo.left, geo.cmin, geo.cmax); hw = geo.w / 2; gt = 1; }
-      else { tc = geo.tc; hw = geo.thw; gt = geo.gl ? 0 : 1; }
+      tc = clamp(px - geo.left, geo.cmin, geo.cmax); hw = geo.w / 2; gt = 1;
       var tL = tc - hw, tR = tc + hw;
-      // Oldingi qirra: ω≈31, orqadagi: ω≈15. Qo'yib yuborilganda — ikkalasi teng, yengil (bir marta) joyiga tushish
+      // Oldingi qirra: ω≈31, orqadagi: ω≈15
       var m = clamp(geo.cv / 650, -1, 1), wR, wL, z;
       if (red) { wR = wL = 30; z = 1; }
-      else if (drag) { wR = 23 + 8 * m; wL = 23 - 8 * m; z = 0.8; }
-      else { wR = wL = 21; z = 0.72; }
+      else { wR = 23 + 8 * m; wL = 23 - 8 * m; z = 0.8; }
       for (var t = dt; t > 1e-6; t -= STEP) {
         var h = Math.min(STEP, t);
         geo.vL += (wL * wL * (tL - geo.eL) - 2 * z * wL * geo.vL) * h; geo.eL += geo.vL * h;
@@ -413,7 +417,6 @@
       if (red) { geo.g = gt; geo.vg = 0; }
       // Kenglik chegarasi: ko'pi bilan 1,45 marta (orqadagi qirra tortiladi), kamida 0,72 marta
       var wd = geo.eR - geo.eL, maxW = 2 * hw * (red ? 1 : 1.45), minW = 2 * hw * (red ? 1 : 0.72);
-      if (geo.gl && !drag) minW = Math.min(minW, 2 * hw);
       if (wd > maxW || wd < minW) {
         var nw = clamp(wd, minW, maxW);
         if (m >= 0) { geo.eL = geo.eR - nw; geo.vL = geo.vR; } else { geo.eR = geo.eL + nw; geo.vR = geo.vL; }
@@ -439,14 +442,9 @@
         q = q * q * (3 - 2 * q);
         b.style.transform = drag && q > 0.002 ? 'scale(' + (1 + 0.14 * q).toFixed(3) + ')' : '';
       });
-      if (drag) {
-        // Tanlov barmoq ostidagi tugma bo'yicha (linza kechiksa ham)
-        var nb = nearest(px - geo.left);
-        if (nb !== under) { under = nb; haptic(); }
-      } else {
-        var done = Math.abs(geo.eL - tL) < 0.25 && Math.abs(geo.eR - tR) < 0.25 && Math.abs(geo.vL) < 6 && Math.abs(geo.vR) < 6 && Math.abs(geo.g - gt) < 0.01 && Math.abs(geo.vg) < 0.05;
-        if (done || now - settleT0 > 900) { finish(); return; }
-      }
+      // Tanlov barmoq ostidagi tugma bo'yicha (linza kechiksa ham)
+      var nb = nearest(px - geo.left);
+      if (nb !== under) { if (under) under.classList.remove('th-hot'); under = nb; if (under) under.classList.add('th-hot'); haptic(); }
       raf = requestAnimationFrame(frame);
     }
     nav.addEventListener('pointermove', function (e) {
@@ -459,7 +457,6 @@
     });
     function beginDrag(e) {
       if (drag) return;
-      if (settling) finish();
       geo = measure(); if (!geo) return;
       drag = true; nav.classList.add('th-drag');
       geo.gl = false;
@@ -479,31 +476,30 @@
       else { lens.style.width = geo.w + 'px'; lens.style.height = geo.h + 'px'; lens.style.top = geo.top + 'px'; }
       lastT = 0; fv = 0; fx = e.clientX; ft = 0;
       px = e.clientX;
-      under = nearest(px - geo.left); haptic();  // darhol: tez bosishda ham ostidagi tugma aniqlanadi
+      under = nearest(px - geo.left); if (under) under.classList.add('th-hot'); haptic();  // darhol: tez bosishda ham ostidagi tugma aniqlanadi
       if (raf) cancelAnimationFrame(raf);
       frame();
     }
-    // Joyiga tushish tugadi: WebGL tomchi aynan tinch kapsula o'lchamida — CSS kapsulaga sakrashsiz topshiriladi
+    // Qo'yib yuborish: tomchi o'z joyida surish o'lchamidagi kapsulaga aylanadi va avvalgidek CSS prujinali o'tish bilan
+    // yangi tugmaga o'tib, tinch o'lchamiga qaytadi (liquid.css: transform/width .46s)
     function finish() {
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      var g = geo; settling = false; geo = null;
+      var g = geo; geo = null;
+      [].forEach.call(nav.querySelectorAll('.th-hot'), function (b) { b.classList.remove('th-hot'); });
       if (g) g.list.forEach(function (b) { b.style.transform = ''; });
-      var a = nav.querySelector(':scope > .tab-btn.active');
-      if (g && g.gl) {
-        lens.style.transition = 'none';
+      if (g) {
+        var cx = (g.eL + g.eR) / 2;
+        // Boshlang'ich holat o'tishsiz yoziladi (liquid.css'dagi transition !important — shuning uchun inline ham !important)
+        lens.style.setProperty('transition', 'none', 'important');
         nav.classList.remove('th-press', 'th-drag');
+        if (g.gl) shader.stop();
+        lens.style.width = g.w + 'px'; lens.style.height = g.h + 'px'; lens.style.top = g.top + 'px';
+        lens.style.setProperty('--lx', (cx - g.w / 2) + 'px');
         lens.style.transform = '';
-        shader.stop();
-        put(a);
         void lens.offsetWidth;
-        lens.style.transition = '';
-      } else {
-        // CSS rejimi: avvalgidek — linza o'z o'tish animatsiyasi bilan tinch o'lchamiga qaytadi
-        nav.classList.remove('th-press', 'th-drag');
-        if (g) lens.style.setProperty('--lx', (((g.eL + g.eR) / 2) - g.w / 2) + 'px');
-        lens.style.transform = '';
-        put(a);
-      }
+        lens.style.removeProperty('transition');
+      } else nav.classList.remove('th-press', 'th-drag');
+      put(nav.querySelector(':scope > .tab-btn.active'));
     }
     function end(e, cancel) {
       if (!start) return;
@@ -526,15 +522,8 @@
       if (!under) under = at(start.x);
       start = null; drag = false;
       var go = !cancel && under && !under.classList.contains('active');
-      var tb = go ? under : (nav.querySelector(':scope > .tab-btn.active') || under);
-      if (go) under.click();  // sahifa darhol ochiladi; tomchi esa yangi joyiga oqib boradi
-      if (!geo || !tb || reduced()) { finish(); return; }
-      geo.tc = tb.offsetLeft + tb.offsetWidth / 2;
-      geo.thw = geo.gl ? tb.offsetWidth / 2 : geo.w / 2;
-      geo.rw = tb.offsetWidth; geo.rh = tb.offsetHeight;
-      settling = true; settleT0 = performance.now();
-      if (go && geo.gl) requestAnimationFrame(function () { if (settling && shader) shader.refresh(); });  // faol tugma ranglari yangilansin
-      if (!raf) raf = requestAnimationFrame(frame);
+      if (go) under.click();  // sahifa darhol ochiladi
+      finish();
     }
     nav.addEventListener('pointerup', function (e) { end(e, false); });
     nav.addEventListener('pointercancel', function (e) { end(e, true); });
