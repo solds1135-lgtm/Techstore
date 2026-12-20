@@ -188,14 +188,14 @@
       ' float mg=1.+0.12*A;vec2 base=L.xy+L.zw*0.5+q/mg;',                         // markazda 1.12x kattalashtirish
       ' float kr=clamp(1.-e/B,0.,1.);vec2 o=-n*kr*sqrt(kr)*5.*A;',                                                       // chetda sinish ichkariga: qirra yonidagi tasvir biroz kattalashadi (tashqariga — oq o'roq berardi); qirrada ~1,4x, ichkariga silliq so'nadi — harflar buklanmaydi
       ' vec3 c=vec3(S(base+o*1.015).r,S(base+o).g,S(base+o*0.985).b);',           // deyarli sezilmas xromatik ajralish
-      ' c=mix(c,vec3(0.86,0.89,1.0),0.06);',                                       // muzli shisha tusi
+      ' c=mix(c,vec3(0.30,0.38,0.70),0.12);c+=vec3(0.015,0.018,0.03)*smoothstep(0.,1.,-q.y/max(D.z,1.)+0.4);',                                       // muzli shisha tusi
       ' c=mix(c,vec3(0.03,0.04,0.08),0.10*k*k*A);',                                 // chetda yengil chuqurlik
       ' float men=smoothstep(4.5,2.2,e)*smoothstep(0.9,2.2,e);c*=1.-0.10*men*A;',   // menisk: qirra ichidagi nozik qorong'i chiziq
       ' vec2 lt=normalize(vec2(-0.45,-0.89));',
       ' float sp=pow(max(dot(n,lt),0.),4.)*smoothstep(8.,1.,e)*smoothstep(0.,1.2,e);c+=sp*0.30*vec3(0.88,0.93,1.0);',  // kumush-ko'k yaltirash (chap-yuqori)
       ' float ca=pow(max(dot(n,-lt),0.),3.)*smoothstep(6.,1.5,e)*smoothstep(0.5,2.,e);c+=ca*0.10*vec3(0.85,0.90,1.0);', // qarama-qarshi tomonda yig'ilgan yorug'lik
-      ' float band=smoothstep(10.,1.2,e)*smoothstep(0.,1.6,e);c+=band*(0.12+0.08*A)*vec3(0.92,0.95,1.0);',               // butun aylana bo'ylab yumshoq ichki nur
-      ' float top=max(-n.y,0.);float bot=max(n.y,0.);float rim=smoothstep(1.4,0.,e);c+=rim*(0.30*top+0.10*bot+0.10);', // ingichka kumush qirra
+      ' float band=smoothstep(8.,1.,e)*smoothstep(0.,1.4,e);c+=band*0.15*vec3(0.88,0.92,1.0);c+=smoothstep(14.,3.,e)*0.05*vec3(0.80,0.86,1.0);',               // butun aylana bo'ylab yumshoq ichki nur
+      ' float top=max(-n.y,0.);float bot=max(n.y,0.);float rim=smoothstep(1.1,0.,e);c+=rim*(0.62*top+0.36*bot+0.30);', // ingichka kumush qirra
       ' float al=smoothstep(0.,1.2,e);float oa=al+sh*(1.-al);',
       ' gl_FragColor=vec4(c*al/max(oa,0.001),oa);}'
     ].join('\n');
