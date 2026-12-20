@@ -708,7 +708,7 @@
     opacity: 1 !important;
   }
   /* Ingichka kumush qirra — tashqi menyu hoshiyasi bilan bir xil: tepada yorqin, yon va pastda shishaga singadi (barcha holatlarda) */
-  :root[data-theme="neon"] .tab-nav .th-lens::after {
+  :root[data-theme="neon"] .tab-nav:not(.th-gl) .th-lens::after {
     content: '' !important; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     padding: 1px;
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.16) 30%, rgba(255, 255, 255, 0.06) 62%, rgba(215, 225, 255, 0.18) 100%);

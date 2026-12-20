@@ -1153,13 +1153,15 @@ html[data-theme="neon"] .ccb-total b { color: #fff; }
   html[data-theme="neon"] .tab-nav.th-gl .th-lens-gl { display: block; position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
   html[data-theme="neon"] .tab-nav.th-gl .th-lens::before { z-index: 1; }
 }
-html[data-theme="neon"] .tab-nav.th-gl .th-lens { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 20px -8px rgba(0, 0, 0, 0.60) !important; }
+/* WebGL tomchi: quti shaffof va qirqilmaydi — tomchi shakli, sinishi va soyasi shader ichida chiziladi (themes.js) */
+html[data-theme="neon"] .tab-nav.th-gl .th-lens { box-shadow: none !important; border-radius: 0; overflow: visible; transition: none !important; animation: none !important; }
 /* Katta 3D ikonkalar (bo'sh sahifa, muvaffaqiyat, qulf): manba rasm kichik (~100–128px) — kattalashtirilganda xira
    bo'lmasligi uchun o'lcham cheklanadi, binafsha "nur" soyasi o'rniga aniq qorong'i soya */
 html[data-theme="neon"] :is(.i3-empty, .i3-success, .i3-lock) { width: 72px; height: 72px; filter: drop-shadow(0 8px 16px rgba(2, 8, 30, 0.45)); }
 
-/* WebGL linza kanvasi linzaning kapsula shaklidan chiqmasin (Android'da border-radius kanvasni qirqmasligi mumkin) */
-html[data-theme="neon"] .tab-nav.th-gl .th-lens { clip-path: inset(0 round 999px); }
+/* Zaif qurilmalar (lg-t-low): WebGL o'chiq — tomchi fizikasi oddiy CSS kapsulada (transform), xiralashtirishsiz */
+:root.lg-t-low[data-theme="neon"] .tab-nav { --lens-shader: 0; }
+@media (max-width: 1023px) { :root.lg-t-low[data-theme="neon"] .tab-nav.th-drag .th-lens { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; } }
 
 /* ===== Android: tezlik (sekin qotish tuzatildi) =====
    Android WebView aylantirishda har bir backdrop-filter'ni har kadrda qayta hisoblaydi — kartochka, tugma va
