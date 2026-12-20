@@ -1294,7 +1294,7 @@ app.use(express.json({ limit: '10mb' }));
 // Yo'l avval dekodlanadi — "/db%2Ejson", "//server.js", "/%2Edata/..." kabi aylanib o'tishlar ham yopiq.
 const PUBLIC_DIRS = new Set(['icons', 'intro', 'stickers']);
 const PUBLIC_EXT = /\.(webp|jpe?g|png|svg|gif|ico|mp4|webm|mp3|woff2?)$/i;
-const PUBLIC_FILES = new Set(['/product-types.js', '/sub-pay.js', '/themes.js', '/themes.css']);
+const PUBLIC_FILES = new Set(['/product-types.js', '/sub-pay.js', '/themes.js', '/themes.css', '/liquid.css', '/liquid.js']);
 function isPublicStatic(rawPath) {
   let p;
   try { p = decodeURIComponent(rawPath); } catch (e) { return false; }
@@ -1388,7 +1388,7 @@ const staticFiles = express.static(path.join(__dirname), {
   setHeaders: (res, fp) => res.setHeader('Cache-Control', /\.(js|css)$/.test(fp) ? 'no-cache' : 'public, max-age=604800'),
 });
 // index.html dagi JS/CSS havolalariga fayl mazmunidan olingan versiya: yangi deploy — yangi manzil
-const ASSET_FILES = ['themes.css', 'themes.js', 'product-types.js', 'sub-pay.js'];
+const ASSET_FILES = ['themes.css', 'themes.js', 'liquid.css', 'liquid.js', 'product-types.js', 'sub-pay.js'];
 function versionAssets(html) {
   for (const f of ASSET_FILES) {
     let v = '';
