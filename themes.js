@@ -359,29 +359,39 @@
       g.max = list[list.length - 1].offsetLeft + list[list.length - 1].offsetWidth - g.w + 14;
       return g;
     }
-    // Prujina fizikasi: linza barmoqqa "suyuqlik"dek ergashadi — tezlikka qarab cho'ziladi, to'xtaganda ozgina tebranib joyiga tushadi
-    var K = 0.2, D = 0.7;
+    // Prujina fizikasi (vaqtga asoslangan): linza barmoqqa suyuqlikdek ergashadi, to'xtaganda ~2% yengil oshib, tebranmay joyiga tushadi.
+    // Kadr chastotasidan qat'i nazar (60/120 Hz) bir xil: har kadr ichida 4 ms'lik qadamlar bilan hisoblanadi.
+    var W = 22, Z = 0.78, SK = W * W, SC = 2 * Z * W, STEP = 1 / 240, lastT = 0;
+    // Barmoq tezligi (px/s) — qo'yib yuborilganda "otish" yo'nalishini hisobga olish uchun
+    var fv = 0, fx = 0, ft = 0;
     function nearest(cx) {
       var best = 0, bd = 1e9;
       geo.c.forEach(function (c, k) { var d = Math.abs(cx - c); if (d < bd) { bd = d; best = k; } });
       return geo.list[best];
     }
-    function frame() {
+    function frame(ts) {
       raf = 0;
       if (!geo || !drag) return;
+      var now = ts || performance.now(), dt = lastT ? Math.min((now - lastT) / 1000, 1 / 30) : 1 / 60;
+      lastT = now;
       var tx = Math.max(geo.min, Math.min(geo.max, px - geo.left - geo.w / 2));
-      geo.sv = (geo.sv + (tx - geo.sx) * K) * D;
-      geo.sx += geo.sv;
-      if (Math.abs(tx - geo.sx) < 0.05 && Math.abs(geo.sv) < 0.05) { geo.sx = tx; geo.sv = 0; }
-      var st = Math.min(Math.abs(geo.sv) / 40, 0.2), cx = geo.sx + geo.w / 2;
-      lens.style.transform = 'translate3d(' + geo.sx.toFixed(2) + 'px,0,0) scale(' + (1 + st).toFixed(3) + ',' + (1 - st * 0.45).toFixed(3) + ')';
+      for (var t = dt; t > 1e-6; t -= STEP) {
+        var h = Math.min(STEP, t), a = SK * (tx - geo.sx) - SC * geo.sv;
+        geo.sv += a * h; geo.sx += geo.sv * h;
+      }
+      if (Math.abs(tx - geo.sx) < 0.05 && Math.abs(geo.sv) < 2) { geo.sx = tx; geo.sv = 0; }
+      // Cho'zilish tezlikka qarab, lekin silliqlangan (titramaydi) va kichikroq; hajm saqlanadi (eniga cho'zilsa, bo'yiga qisqaradi)
+      var stT = Math.min(Math.abs(geo.sv) / 2600, 0.12);
+      geo.st += (stT - geo.st) * Math.min(1, dt * 14);
+      var st = geo.st, cx = geo.sx + geo.w / 2;
+      lens.style.transform = 'translate3d(' + geo.sx.toFixed(2) + 'px,0,0) scale(' + (1 + st).toFixed(3) + ',' + (1 / (1 + st * 0.6)).toFixed(3) + ')';
       geo.x = geo.sx;
       if (geo.gl) shader.draw(geo);
       // Linza yaqinlashgan sari tugma kattalashib yuqoriga ko'tariladi; linza markaziga kelganda butunlay uning ustida turadi
       geo.list.forEach(function (b, k) {
         var d = Math.abs(cx - geo.c[k]), t = Math.max(0, Math.min(1, 1 - d / ((geo.w + geo.bw[k]) / 2)));
         t = t * t * (3 - 2 * t);
-        b.style.transform = !geo.gl && t > 0.002 ? 'scale(' + (1 + 0.18 * t).toFixed(3) + ')' : '';
+        b.style.transform = !geo.gl && t > 0.002 ? 'scale(' + (1 + 0.14 * t).toFixed(3) + ')' : '';
       });
       // Tanlov barmoq ostidagi tugma bo'yicha (linza kechiksa ham)
       var nb = nearest(px - geo.left);
@@ -390,6 +400,9 @@
     }
     nav.addEventListener('pointermove', function (e) {
       if (!start) return;
+      var tn = e.timeStamp || performance.now();
+      if (ft && tn > ft) fv = fv * 0.6 + ((e.clientX - fx) / ((tn - ft) / 1000)) * 0.4;  // silliqlangan barmoq tezligi
+      fx = e.clientX; ft = tn;
       px = e.clientX;
       if (!drag && Math.abs(e.clientX - start.x) > 6) beginDrag(e);
     });
@@ -405,7 +418,8 @@
       try { nav.setPointerCapture(e.pointerId); } catch (_) {}
       // Linza o'zining hozirgi joyidan barmoq tomon prujinadek uchib keladi
       var act = geo.list.filter(function (b) { return b.classList.contains('active'); })[0];
-      geo.sx = act ? act.offsetLeft - (geo.w - act.offsetWidth) / 2 : px - geo.left - geo.w / 2; geo.sv = 0;
+      geo.sx = act ? act.offsetLeft - (geo.w - act.offsetWidth) / 2 : px - geo.left - geo.w / 2; geo.sv = 0; geo.st = 0;
+      lastT = 0; fv = 0; fx = e.clientX; ft = 0;
       px = e.clientX;
       under = nearest(px - geo.left); haptic();  // darhol: tez bosishda ham ostidagi tugma aniqlanadi
       if (raf) cancelAnimationFrame(raf);
@@ -430,6 +444,13 @@
       geo = null;
       if (drag) {
         swallow = true; setTimeout(function () { swallow = false; }, 400);
+        // Otish: tez surib qo'yib yuborilsa, harakat yo'nalishi hisobga olinadi — lekin yarim tugmadan kam masofa:
+        // tugma ustida qo'yilsa hech qachon keyingisiga o'tib ketmaydi, faqat ikki tugma oralig'ida yo'nalishni hal qiladi
+        if (!cancel && start && ft && performance.now() - ft < 90 && Math.abs(fv) > 500 && under) {
+          var cap = under.offsetWidth * 0.45, fl = at(px + Math.max(-cap, Math.min(cap, fv * 0.08)));
+          if (fl) under = fl;
+        }
+        fv = 0; ft = 0;
         if (!under && start) under = at(start.x);
         if (!cancel && under && !under.classList.contains('active')) under.click();
         else sync();
