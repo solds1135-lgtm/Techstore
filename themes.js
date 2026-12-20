@@ -2,7 +2,7 @@
 // Mavzu sahifa chizilishidan oldin qo'yiladi (window.SHOP_THEME ni server beradi), shuning uchun eski dizayn miltillamaydi.
 (function () {
   var THEMES = {
-    neon: { name: 'Neon tun', desc: "Elektronika va gadjetlar", bg: '#050833', icons: 'webp', fonts: null },
+    neon: { name: 'Neon tun', desc: "Elektronika va gadjetlar", bg: '#080D1B', icons: 'webp', fonts: null },
     minimal: { name: 'Oq minimal', desc: 'Kiyim, poyabzal, kosmetika', bg: '#F3F2EE', icons: 'line', fonts: 'Inter:wght@300;400;500;600;700;800' },
     warm: { name: 'Iliq tabiiy', desc: "Oziq-ovqat, gul, qo'l ishi", bg: '#F7F0E5', icons: 'soft', fonts: 'Lora:ital,wght@0,500;0,600;0,700;1,600&family=Inter:wght@400;500;600;700;800' },
     ice: { name: "Muzli ko'k", desc: 'Texnika, gadjet, zamonaviy do\'kon', bg: '#EEF3FA', icons: 'ice', fonts: 'Inter:wght@400;500;600;700;800' },

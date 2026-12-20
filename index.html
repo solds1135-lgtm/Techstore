@@ -5361,6 +5361,8 @@ html.tenant .pay-guide-btn { display: none; }
 @keyframes inJolt { 0% { transform: translateY(0) scaleY(1); } 35% { transform: translateY(1.6%) scaleY(.985); } 100% { transform: translateY(0) scaleY(1); } }
 </style>
 <link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="liquid.css">
+<script src="liquid.js" defer></script>
 <div id="intro" aria-hidden="true">
   <div class="in-aur"></div>
   <div class="in-floor"></div>
@@ -5696,6 +5698,7 @@ html.tenant .pay-guide-btn { display: none; }
       <small id="pdBarOld"></small>
       <b id="pdBarPrice">0</b>
     </div>
+    <div class="pd-qty" id="pdQty" aria-label="Miqdor"><button type="button" aria-label="Kamaytirish" onclick="pdQtyStep(-1)">−</button><b id="pdQtyVal">1</b><button type="button" aria-label="Ko'paytirish" onclick="pdQtyStep(1)">+</button></div>
     <button class="detail-add-btn" id="pdAddBtn" onclick="addToCartFromDetail()"><i class="ti ti-shopping-cart" style="font-size:18px"></i> <span>Savatga qo'shish</span></button>
   </div>
 
@@ -8946,6 +8949,24 @@ function updateDetailCartBtn() {
   const waiting = out && waitlistIds.has(currentDetailId);
   btn.querySelector('span').textContent = inCart ? "Savatga o'tish" : out ? (waiting ? 'Kelganda xabar beramiz ✓' : 'Kelganda xabar bering') : "Savatga qo'shish";
   btn.classList.toggle('is-wait', out && !inCart);
+  // Miqdor tanlagich: mahsulot savatda bo'lsa — shu yerning o'zida soni o'zgartiriladi
+  const qBox = document.getElementById('pdQty');
+  if (qBox) {
+    const item = inCart ? cart.find(c => itemKey(c) === cartKey(currentDetailId, dvid) && c.qty > 0) : null;
+    qBox.classList.toggle('on', !!item);
+    const qv = document.getElementById('pdQtyVal');
+    if (item && qv && qv.textContent !== String(item.qty)) { qv.textContent = item.qty; qv.classList.remove('lg-tick'); void qv.offsetWidth; qv.classList.add('lg-tick'); }
+  }
+}
+function pdQtyStep(delta) {
+  const dp = products.find(x => x.id === currentDetailId);
+  if (!dp) return;
+  const key = cartKey(currentDetailId, hasVariants(dp) ? selectedVariantId : null);
+  if (!cart.some(c => itemKey(c) === key)) return;
+  chQty(key, delta);
+  updateDetailCartBtn();
+  setTimeout(updateDetailCartBtn, 450);   // oxirgisi olib tashlanganda savat biroz kechikib yangilanadi
+  if (tg?.HapticFeedback) tg.HapticFeedback.selectionChanged();
 }
 
 // Tugagan mahsulot: "Kelganda xabar bering"

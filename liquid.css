@@ -1,0 +1,585 @@
+/* =====================================================================
+   TECHSTORE — LIQUID GLASS (iOS 26 uslubi) — do'kon oynasi uchun dizayn tizimi
+   ---------------------------------------------------------------------
+   • Faqat do'kon (mijoz) sahifalari, standart "neon" (to'q) dizaynda ishlaydi.
+     Admin panel o'z ko'rinishida qoladi (themes.css admin qoidalari).
+   • Biznes mantiq, HTML tuzilmasi va JS funksiyalari o'zgarmaydi — bu qatlam
+     faqat ko'rinish va harakatni boshqaradi (themes.css dan keyin yuklanadi).
+   • Unumdorlik: backdrop-filter faqat suzuvchi qatlamlarda (sarlavha tugmalari,
+     qidiruv, pastki menyu, pastki panel, oynalar). Ro'yxatdagi ko'p kartalar
+     xiralashtirishsiz yarim shaffof shisha — aylantirish 60 fps da qoladi.
+   • Animatsiyalar faqat transform / opacity; doimiy aylanuvchi effektlar yo'q.
+   ===================================================================== */
+
+/* ---------- 1. DIZAYN TOKENLARI ---------- */
+:root[data-theme="neon"] {
+  /* Ranglar */
+  --lg-bg-0: #080D1B;
+  --lg-bg-1: #0D1425;
+  --lg-text: #F5F7FF;
+  --lg-text-2: #AAB3C8;
+  --lg-text-3: rgba(170, 179, 200, 0.68);
+  --lg-ac: #8B70FF;
+  --lg-ac-2: #6D8EFF;
+  --lg-ac-rgb: 139 112 255;
+  --lg-ac2-rgb: 109 142 255;
+  --lg-ac-grad: linear-gradient(135deg, #6D8EFF 0%, #8B70FF 100%);
+  --lg-red: #FF5C6C;
+  --lg-green: #34D399;
+
+  /* Shisha */
+  --lg-glass: rgba(255, 255, 255, 0.07);
+  --lg-glass-2: rgba(255, 255, 255, 0.10);
+  --lg-glass-3: rgba(255, 255, 255, 0.14);
+  --lg-stroke: rgba(255, 255, 255, 0.18);
+  --lg-stroke-soft: rgba(255, 255, 255, 0.10);
+  --lg-tint: rgba(13, 20, 37, 0.42);           /* shisha ostidagi yengil to'q qatlam — matn o'qiladi */
+  --lg-tint-strong: rgba(10, 16, 32, 0.62);
+  --lg-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.045) 100%);
+  --lg-surface-hi: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.07) 100%);
+  --lg-blur: blur(22px) saturate(170%);
+  --lg-blur-strong: blur(32px) saturate(180%);
+  --lg-blur-soft: blur(12px) saturate(150%);
+  --lg-rim: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  --lg-drop: 0 18px 38px -22px rgba(0, 0, 0, 0.85);
+  --lg-drop-float: 0 22px 48px -18px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.25);
+  /* chekka yorug'ligi (::after halqa) */
+  --lg-edge: linear-gradient(155deg, rgba(255, 255, 255, 0.50) 0%, rgba(255, 255, 255, 0.10) 28%, rgba(255, 255, 255, 0.03) 55%, rgba(255, 255, 255, 0.14) 100%);
+
+  /* Radius va oraliq */
+  --r-xs: 10px; --r-sm: 14px; --r-md: 18px; --r-lg: 24px; --r-xl: 30px; --r-pill: 999px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;
+
+  /* Harakat */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-soft-spring: cubic-bezier(0.25, 1.25, 0.5, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-press: 120ms; --dur-fast: 180ms; --dur: 280ms; --dur-slow: 520ms;
+
+  /* Mavjud o'zgaruvchilarni yangi palitraga moslash (do'kon o'z urg'u rangini bergan bo'lsa — themes.js inline qiymati ustun) */
+  --bg: #080D1B;
+  --bg-rgb: 8 13 27;
+  --text: #F5F7FF;
+  --text2: #AAB3C8;
+  --text3: rgba(170, 179, 200, 0.68);
+  --accent: #8B70FF;
+  --accent2: #6D8EFF;
+  --ac-rgb: 139 112 255;
+  --ac2-rgb: 109 142 255;
+  --grad: linear-gradient(135deg, #6D8EFF 0%, #8B70FF 100%);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --border: rgba(255, 255, 255, 0.12);
+  --red: #FF5C6C;
+}
+
+/* ---------- 2. FON: chuqur tun ko'ki + mayin yorug'lik (shisha ortida "sinadigan" narsa bo'lsin) ---------- */
+:root[data-theme="neon"] { background-color: var(--lg-bg-0) !important; }
+:root[data-theme="neon"] body { background-color: transparent !important; }   /* fon rasmi (body::before) ko'rinsin */
+:root[data-theme="neon"] body::before {
+  background:
+    radial-gradient(62% 38% at 12% 4%, rgba(109, 142, 255, 0.30) 0%, rgba(109, 142, 255, 0) 70%),
+    radial-gradient(48% 32% at 96% 46%, rgba(139, 112, 255, 0.20) 0%, rgba(139, 112, 255, 0) 70%),
+    radial-gradient(55% 30% at 20% 96%, rgba(56, 189, 248, 0.12) 0%, rgba(56, 189, 248, 0) 70%),
+    linear-gradient(180deg, rgba(8, 13, 27, 0.56) 0%, rgba(13, 20, 37, 0.72) 55%, rgba(8, 13, 27, 0.86) 100%),
+    #0D1425 url('icons/t/neon-bg-blue2.webp?v=1') no-repeat center center / cover !important;
+  filter: none !important;
+}
+
+/* Admin panel ochiq bo'lsa — uning avvalgi foni (admin dizayni o'zgarmaydi) */
+:root[data-theme="neon"] body:has(#admin.screen.active)::before { background: #173477 url('icons/t/neon-bg-blue2.webp?v=1') no-repeat center center / cover !important; filter: brightness(0.72) !important; }
+
+/* ---------- 3. SHISHA PRIMITIVLARI (qayta ishlatiladigan sinflar) ----------
+   .glass-panel / .glass-card / .glass-button / .glass-search / .glass-navigation /
+   .glass-category / .glass-modal / .glass-floating
+   Qatlamlar: tint + oq gradient (shisha tanasi) → backdrop-filter (xiralik) →
+   ::before (ichki aks — barmoq/sichqon yo'nalishiga ergashadi) → ::after (chekka yorug'ligi) */
+.glass-panel, .glass-card, .glass-button, .glass-search, .glass-navigation, .glass-category, .glass-modal, .glass-floating {
+  position: relative;
+  isolation: isolate;
+  color: var(--lg-text, #F5F7FF);
+  background: var(--lg-surface), var(--lg-tint);
+  border: 1px solid var(--lg-stroke-soft);
+  box-shadow: var(--lg-rim), var(--lg-drop);
+}
+.glass-panel, .glass-search, .glass-navigation, .glass-modal, .glass-floating, .glass-button {
+  -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur);
+}
+.glass-panel { border-radius: var(--r-lg); }
+.glass-card { border-radius: var(--r-lg); }
+.glass-button { border-radius: var(--r-pill); }
+.glass-search { border-radius: var(--r-md); }
+.glass-category { border-radius: var(--r-pill); }
+.glass-navigation { border-radius: var(--r-pill); }
+.glass-modal { border-radius: var(--r-xl) var(--r-xl) 0 0; -webkit-backdrop-filter: var(--lg-blur-strong); backdrop-filter: var(--lg-blur-strong); }
+.glass-floating { border-radius: var(--r-lg); box-shadow: var(--lg-rim), var(--lg-drop-float); }
+
+/* Ichki aks (yuqori-chap yorug'lik + barmoq ostidagi yorug' dog') */
+:is(.glass-panel, .glass-card, .glass-button, .glass-search, .glass-navigation, .glass-category, .glass-modal, .glass-floating)::before,
+:root[data-theme="neon"] :is(.prod-card, .pd-sim.hs-card, .home-header .cart-btn, .home-header .avatar, .pd-icon-btn, .slider-banner, #detailActionsFixed)::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(140px circle at var(--lg-mx, 22%) var(--lg-my, -10%), rgba(255, 255, 255, var(--lg-spot, 0.10)), rgba(255, 255, 255, 0) 70%),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 34%);
+  opacity: 1;
+  transition: opacity var(--dur) var(--ease-out);
+}
+/* Chekka yorug'ligi: yuqori-chapda yorqin, pastga qarab shishaga singadi (1px halqa, mask bilan) */
+:is(.glass-panel, .glass-card, .glass-button, .glass-search, .glass-navigation, .glass-category, .glass-modal, .glass-floating)::after,
+:root[data-theme="neon"] :is(.prod-card, .pd-sim.hs-card, .search-bar, .home-header .cart-btn, .home-header .avatar, .pd-icon-btn, .slider-banner, #detailActionsFixed, .sort-pill)::after {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 3;
+  background: var(--lg-edge);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0.9;
+  transition: opacity var(--dur) var(--ease-out);
+}
+/* Bosilganda: siqiladi va yorug'lik kuchayadi (lg-press — liquid.js qo'yadi) */
+:root[data-theme="neon"] .lg-pressable { transition: transform var(--dur) var(--ease-soft-spring), box-shadow var(--dur) var(--ease-out), opacity var(--dur-fast) ease; }
+:root[data-theme="neon"] .lg-pressable.lg-press { transform: scale(0.965); transition-duration: var(--dur-press); --lg-spot: 0.18; }
+:root[data-theme="neon"] .lg-pressable.lg-press::after { opacity: 1; }
+
+/* ---------- 4. SARLAVHA: logo, savat, avatar ---------- */
+:root[data-theme="neon"] .home-header .cart-btn,
+:root[data-theme="neon"] .home-header .avatar {
+  position: relative;
+  border-radius: var(--r-pill) !important;
+  background: var(--lg-surface), var(--lg-tint) !important;
+  border: 1px solid var(--lg-stroke-soft) !important;
+  -webkit-backdrop-filter: var(--lg-blur-soft); backdrop-filter: var(--lg-blur-soft);
+  box-shadow: var(--lg-rim), 0 10px 24px -14px rgba(0, 0, 0, 0.9) !important;
+  color: var(--lg-text) !important;
+}
+:root[data-theme="neon"] .home-header .avatar { font-weight: 800; letter-spacing: 0.02em; }
+:root[data-theme="neon"] .home-header .avatar > *, :root[data-theme="neon"] .home-header .cart-btn > * { position: relative; z-index: 2; }
+:root[data-theme="neon"] .home-header .cart-btn .ti svg { filter: none !important; fill-opacity: 0.12; }
+:root[data-theme="neon"] .cart-badge {
+  z-index: 4 !important;
+  background: var(--lg-ac-grad) !important;
+  color: #fff !important;
+  border: 1.5px solid rgba(8, 13, 27, 0.9) !important;
+  box-shadow: 0 4px 10px -2px rgba(var(--lg-ac-rgb) / 0.6) !important;
+  font-weight: 800;
+}
+:root[data-theme="neon"] .cart-badge.lg-bump { animation: lgBadgeBump 0.5s var(--ease-spring); }
+@keyframes lgBadgeBump { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
+:root[data-theme="neon"] :is(.home-header, .dk-brand) .wm2 { background: linear-gradient(135deg, #9DB3FF 0%, #A58CFF 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+:root[data-theme="neon"] :is(.home-header, .dk-brand) .wm1 { color: var(--lg-text); -webkit-text-fill-color: var(--lg-text); }
+
+/* ---------- 5. QIDIRUV ---------- */
+:root[data-theme="neon"] .search-bar {
+  position: relative;
+  border-radius: var(--r-md) !important;
+  background: var(--lg-surface), var(--lg-tint) !important;
+  border: 1px solid var(--lg-stroke-soft) !important;
+  -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur);
+  box-shadow: var(--lg-rim), var(--lg-drop) !important;
+  transition: transform var(--dur) var(--ease-soft-spring), box-shadow var(--dur) var(--ease-out), background var(--dur) ease;
+}
+:root[data-theme="neon"] .search-bar > i.ti { transition: transform var(--dur) var(--ease-spring), color var(--dur) ease; color: var(--lg-text-2); }
+:root[data-theme="neon"] .search-bar > i.ti svg { filter: none !important; fill-opacity: 0 !important; }
+:root[data-theme="neon"] .search-bar input { color: var(--lg-text) !important; }
+:root[data-theme="neon"] .search-bar input::placeholder { color: var(--lg-text-3) !important; }
+/* Fokus: hoshiya yorishadi, maydon biroz kattalashadi, lupa ikonka "qidiradi" */
+:root[data-theme="neon"] .search-bar:focus-within {
+  transform: scale(1.012);
+  background: var(--lg-surface-hi), var(--lg-tint) !important;
+  box-shadow: var(--lg-rim), 0 0 0 4px rgba(var(--lg-ac2-rgb) / 0.16), 0 20px 40px -20px rgba(var(--lg-ac2-rgb) / 0.55) !important;
+}
+:root[data-theme="neon"] .search-bar:focus-within::after { opacity: 1; background: linear-gradient(155deg, rgba(190, 205, 255, 0.85) 0%, rgba(255, 255, 255, 0.16) 35%, rgba(255, 255, 255, 0.06) 60%, rgba(160, 140, 255, 0.45) 100%); }
+:root[data-theme="neon"] .search-bar:focus-within > i.ti { color: #DCE4FF; transform: scale(1.12) rotate(-8deg); }
+:root[data-theme="neon"] :is(.search-bar, .dk-search) .filter-btn {
+  position: relative; z-index: 4;
+  border-radius: 13px !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+  color: var(--lg-text) !important;
+}
+:root[data-theme="neon"] .filter-count { background: var(--lg-ac-grad) !important; color: #fff !important; }
+
+/* Kompyuter (keng ekran) sarlavhasidagi qidiruv */
+@media (min-width: 1024px) {
+  :root[data-theme="neon"] .dk-search {
+    background: var(--lg-surface), var(--lg-tint) !important;
+    border: 1px solid var(--lg-stroke-soft) !important;
+    box-shadow: var(--lg-rim) !important;
+    transition: box-shadow var(--dur) var(--ease-out), background var(--dur) ease;
+  }
+  :root[data-theme="neon"] .dk-search:focus-within { background: var(--lg-surface-hi), var(--lg-tint) !important; box-shadow: var(--lg-rim), 0 0 0 4px rgba(var(--lg-ac2-rgb) / 0.16) !important; }
+}
+
+/* ---------- 6. PROMO BANNER ---------- */
+:root[data-theme="neon"] .slider-banner {
+  border-radius: var(--r-xl) !important;
+  box-shadow: var(--lg-rim), 0 24px 50px -24px rgba(0, 0, 0, 0.95) !important;
+  isolation: isolate;
+}
+:root[data-theme="neon"] .slider-banner::before { z-index: 4; background: linear-gradient(165deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 30%) !important; }
+:root[data-theme="neon"] .slider-banner::after { z-index: 6; }
+/* Podium foni saqlanadi, lekin to'yingan binafsha o'rniga sokin, chuqur ko'k — mahsulot e'tiborda */
+:root[data-theme="neon"] .slide-bg { filter: hue-rotate(calc(var(--hue, 0deg) - 16deg)) brightness(1.05) saturate(0.72) !important; }
+:root[data-theme="neon"] .slide-bg::after {
+  background:
+    linear-gradient(90deg, rgba(8, 13, 27, 0.86) 0%, rgba(8, 13, 27, 0.55) 46%, rgba(8, 13, 27, 0) 78%),
+    radial-gradient(60% 90% at 0% 0%, rgba(109, 142, 255, 0.22), rgba(109, 142, 255, 0) 70%) !important;
+}
+:root[data-theme="neon"] .slide-badge {
+  background: rgba(255, 255, 255, 0.10) !important;
+  border: 1px solid rgba(255, 255, 255, 0.20) !important;
+  color: #fff !important;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+:root[data-theme="neon"] .slide-title { color: var(--lg-text) !important; letter-spacing: -0.01em; }
+:root[data-theme="neon"] .slide-old { color: rgba(205, 213, 235, 0.6) !important; }
+:root[data-theme="neon"] .slide-cta {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.10) 100%) !important;
+  color: #fff !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 22px -12px rgba(0, 0, 0, 0.8) !important;
+  border-radius: var(--r-pill) !important;
+}
+:root[data-theme="neon"] .slider-dot { background: rgba(255, 255, 255, 0.30) !important; transition: width var(--dur) var(--ease-out), background var(--dur) ease !important; }
+:root[data-theme="neon"] .slider-dot.active { background: #fff !important; box-shadow: 0 0 8px rgba(255, 255, 255, 0.45); }
+:root[data-theme="neon"] .slider-progress { background: rgba(255, 255, 255, 0.55) !important; }
+
+/* ---------- 7. KATEGORIYALAR ---------- */
+:root[data-theme="neon"] .cat-chip {
+  border-radius: var(--r-pill) !important;
+  color: var(--lg-text-2) !important;
+  transition: transform var(--dur) var(--ease-soft-spring), background var(--dur) ease, color var(--dur) ease, box-shadow var(--dur) var(--ease-out) !important;
+}
+:root[data-theme="neon"] .cat-chip:not(.active) {
+  background: var(--lg-surface), rgba(13, 20, 37, 0.30) !important;
+  border: 1px solid var(--lg-stroke-soft) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: var(--lg-rim) !important;
+}
+/* Faol: ichidan yoritilgan shisha — rangli blok emas */
+:root[data-theme="neon"] .cat-chip.active {
+  color: #fff !important;
+  background:
+    radial-gradient(120% 140% at 50% 120%, rgba(var(--lg-ac-rgb) / 0.42) 0%, rgba(var(--lg-ac-rgb) / 0) 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.50), inset 0 -1px 0 rgba(255, 255, 255, 0.10), 0 10px 26px -12px rgba(var(--lg-ac-rgb) / 0.75) !important;
+}
+:root[data-theme="neon"] .cat-chip::before, :root[data-theme="neon"] .cat-chip.active::before { display: none !important; }
+:root[data-theme="neon"] .cat-chip:active { transform: scale(0.95); }
+
+/* ---------- 8. BO'LIM SARLAVHALARI ---------- */
+:root[data-theme="neon"] :is(.section-title, .hs-title) { color: var(--lg-text) !important; -webkit-text-fill-color: var(--lg-text); letter-spacing: -0.015em; text-shadow: none !important; }
+:root[data-theme="neon"] .see-all { color: #AFC0FF !important; }
+:root[data-theme="neon"] .sort-pill {
+  position: relative;
+  background: var(--lg-surface), rgba(13, 20, 37, 0.30) !important;
+  border: 1px solid var(--lg-stroke-soft) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: var(--lg-rim) !important;
+  color: var(--lg-text-2) !important;
+}
+
+/* ---------- 9. MAHSULOT KARTALARI ---------- */
+/* Ko'p karta bo'lgani uchun backdrop-filter yo'q: yarim shaffof shisha + aks + chekka yorug'ligi */
+:root[data-theme="neon"] :is(.prod-card, .pd-sim) {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.035) 100%), rgba(13, 20, 37, 0.46) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: var(--lg-rim), 0 20px 36px -24px rgba(0, 0, 0, 0.95) !important;
+  border-radius: var(--r-lg) !important;
+}
+:root[data-theme="neon"] .prod-card .prod-info { background: transparent !important; border-top: 0 !important; }
+:root[data-theme="neon"] .prod-card .prod-info::before { display: none !important; }
+:root[data-theme="neon"] :is(.pd-sim-info) { background: transparent !important; border-top: 0 !important; }
+/* Rasm maydoni: yumshoq yorug'lik ostida "turgan" mahsulot */
+:root[data-theme="neon"] :is(.pd-sim-img, .prod-card .prod-img) {
+  background: radial-gradient(70% 62% at 50% 46%, rgba(205, 218, 255, 0.13) 0%, rgba(205, 218, 255, 0) 72%) !important;
+}
+:root[data-theme="neon"] :is(.prod-name, .pd-sim-name) { color: var(--lg-text) !important; text-shadow: none !important; letter-spacing: -0.005em; }
+:root[data-theme="neon"] :is(.prod-brand, .hs-brand) { color: var(--lg-text-3) !important; }
+:root[data-theme="neon"] :is(.prod-price, .pd-sim-price) { text-shadow: none !important; letter-spacing: -0.01em; }
+:root[data-theme="neon"] :is(.prod-old, .hs-old) { color: var(--lg-text-3) !important; -webkit-text-fill-color: var(--lg-text-3) !important; }
+/* Kartaning ichki qatlamlari aks qatlami ustida */
+:root[data-theme="neon"] .prod-card > *, :root[data-theme="neon"] .pd-sim.hs-card > * { position: relative; z-index: 2; }
+/* Hover (sichqoncha bor qurilmalar) */
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme="neon"] :is(.prod-card, .pd-sim.hs-card):hover { transform: translateY(-3px); box-shadow: var(--lg-rim), 0 26px 44px -24px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.06) !important; }
+}
+/* Chegirma belgisi: kichik qizil shisha "kapsula" */
+:root[data-theme="neon"] :is(.hs-disc, .prod-badge) {
+  background: linear-gradient(180deg, rgba(255, 98, 112, 0.78), rgba(226, 52, 72, 0.66)) !important;
+  border: 1px solid rgba(255, 200, 205, 0.40) !important;
+}
+/* Sevimli tugmasi + bosilganda yurak "urib" qo'yadi */
+:root[data-theme="neon"] :is(.fav-btn-card, .hs-fav) {
+  border-radius: var(--r-pill) !important;
+  background: rgba(13, 20, 37, 0.34) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: rgba(245, 247, 255, 0.85) !important;
+  transition: transform var(--dur) var(--ease-spring), background var(--dur) ease, color var(--dur) ease !important;
+}
+:root[data-theme="neon"] :is(.fav-btn-card, .hs-fav).active { color: #FF5C7A !important; background: rgba(255, 92, 122, 0.18) !important; border-color: rgba(255, 150, 170, 0.45) !important; }
+:root[data-theme="neon"] :is(.fav-btn-card, .hs-fav).lg-pop { animation: lgHeart 0.55s var(--ease-spring); }
+:root[data-theme="neon"] :is(.fav-btn-card, .hs-fav).lg-pop::after {
+  content: ''; position: absolute; inset: -6px; border-radius: 50%;
+  border: 2px solid rgba(255, 92, 122, 0.55);
+  animation: lgRing 0.55s var(--ease-out) forwards; pointer-events: none;
+  background: none; -webkit-mask: none; mask: none; padding: 0;
+}
+@keyframes lgHeart { 0% { transform: scale(1); } 30% { transform: scale(0.82); } 60% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes lgRing { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+/* Savatga qo'shish: urg'u rangli kichik shisha doira; qo'shilganda "to'lqin" */
+:root[data-theme="neon"] .add-btn:not(.added):not(.in-cart) {
+  background: linear-gradient(180deg, rgba(var(--lg-ac2-rgb) / 0.62) 0%, rgba(var(--lg-ac-rgb) / 0.55) 100%) !important;
+  border: 1px solid rgba(220, 215, 255, 0.38) !important;
+}
+:root[data-theme="neon"] .add-btn { transition: transform var(--dur) var(--ease-spring), background var(--dur) ease !important; }
+:root[data-theme="neon"] .add-btn.lg-added { animation: lgAddPop 0.6s var(--ease-spring); }
+@keyframes lgAddPop { 0% { transform: scale(1); } 25% { transform: scale(0.8); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+
+/* Rasm yuklanganda — yumshoq paydo bo'lish (xiralikdan aniqlikka) */
+:root[data-theme="neon"] :is(.prod-img, .pd-sim-img) > img { transition: opacity 0.45s var(--ease-out), transform 0.6s var(--ease-out), filter 0.45s ease; }
+:root[data-theme="neon"] .prod-img.is-loading > img { opacity: 0; transform: scale(0.96); }
+
+/* Skeleton: aylanuvchi belgi o'rniga yorug' "shimmer" (bir yo'nalishda sekin o'tadi) */
+:root[data-theme="neon"] .prod-img.is-loading,
+:root[data-theme="neon"] .sk-prod .prod-img,
+:root[data-theme="neon"] :is(.sk-line, .skeleton, .sk-box) {
+  background:
+    linear-gradient(100deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0) 70%) 0 0 / 220% 100% no-repeat,
+    rgba(255, 255, 255, 0.04) !important;
+  animation: lgShimmer 1.6s var(--ease-in-out) infinite;
+}
+@keyframes lgShimmer { from { background-position: 160% 0, 0 0; } to { background-position: -60% 0, 0 0; } }
+
+/* Kartalar ekranga kirib kelganda (IntersectionObserver — liquid.js) */
+:root[data-theme="neon"] .lg-reveal { opacity: 0; transform: translateY(14px) scale(0.985); }
+:root[data-theme="neon"] .lg-reveal.lg-in { opacity: 1; transform: none; transition: opacity 0.5s var(--ease-out), transform 0.6s var(--ease-out); transition-delay: var(--lg-delay, 0ms); }
+
+/* ---------- 10. MAHSULOT SAHIFASI ---------- */
+:root[data-theme="neon"] .pd-icon-btn {
+  position: relative;
+  border-radius: var(--r-pill) !important;
+  background: var(--lg-surface), var(--lg-tint) !important;
+  border: 1px solid var(--lg-stroke-soft) !important;
+  -webkit-backdrop-filter: var(--lg-blur-soft); backdrop-filter: var(--lg-blur-soft);
+  box-shadow: var(--lg-rim), 0 10px 24px -14px rgba(0, 0, 0, 0.9) !important;
+  color: var(--lg-text) !important;
+}
+:root[data-theme="neon"] .pd-icon-btn > i { position: relative; z-index: 2; }
+/* Galereya: rasm asosiy qahramon — shisha faqat ramka va tugmalarda */
+:root[data-theme="neon"] .pd-hero {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.06) 30%, rgba(255, 255, 255, 0.03) 60%, rgba(160, 175, 255, 0.24)) !important;
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.9) !important;
+}
+:root[data-theme="neon"] .pd-hero .detail-gallery {
+  background: radial-gradient(70% 60% at 50% 44%, rgba(160, 180, 255, 0.20) 0%, rgba(160, 180, 255, 0) 70%), linear-gradient(180deg, #121B33 0%, #0B1222 100%) !important;
+}
+:root[data-theme="neon"] :is(.pd-hero-fav, .pd-hero-3d, .detail-gallery-counter) {
+  background: rgba(13, 20, 37, 0.36) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+  color: #fff !important;
+}
+:root[data-theme="neon"] .pd-hero-badge { background: linear-gradient(180deg, rgba(255, 98, 112, 0.85), rgba(226, 52, 72, 0.72)) !important; border: 1px solid rgba(255, 200, 205, 0.4) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35) !important; }
+:root[data-theme="neon"] .detail-gallery-dots span, :root[data-theme="neon"] .detail-gallery-dot { background: rgba(255, 255, 255, 0.32); }
+:root[data-theme="neon"] .pd-thumbs img, :root[data-theme="neon"] .pd-thumb { border-radius: var(--r-sm) !important; }
+/* Ma'lumot varag'i — yumshoq shisha panel */
+:root[data-theme="neon"] .pd-body {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.025) 140px), rgba(10, 16, 32, 0.55) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.16) !important;
+  -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 -20px 40px -30px rgba(0, 0, 0, 0.8) !important;
+}
+:root[data-theme="neon"] .detail-name { color: var(--lg-text) !important; letter-spacing: -0.02em; }
+:root[data-theme="neon"] .pd-chip { background: rgba(255, 255, 255, 0.09) !important; border: 1px solid rgba(255, 255, 255, 0.16) !important; color: var(--lg-text) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+:root[data-theme="neon"] .pd-chip-ghost { background: transparent !important; color: var(--lg-text-2) !important; }
+:root[data-theme="neon"] :is(.pd-section-title, .pd-variants-title) { color: var(--lg-text-3) !important; }
+:root[data-theme="neon"] :is(.pd-spec, .pd-perk, .pd-price-card) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: var(--lg-rim) !important;
+}
+:root[data-theme="neon"] .pd-variant {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: var(--lg-rim);
+  transition: transform var(--dur) var(--ease-soft-spring), border-color var(--dur) ease, background var(--dur) ease, box-shadow var(--dur) ease !important;
+}
+:root[data-theme="neon"] .pd-variant:active { transform: scale(0.96); }
+:root[data-theme="neon"] .pd-variant.on {
+  background: radial-gradient(120% 140% at 50% 120%, rgba(var(--lg-ac-rgb) / 0.35), rgba(var(--lg-ac-rgb) / 0) 70%), linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.07)) !important;
+  border-color: rgba(255, 255, 255, 0.38) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 20px -10px rgba(var(--lg-ac-rgb) / 0.7) !important;
+}
+/* Pastki panel: narx + miqdor + savat tugmasi — suzuvchi shisha */
+:root[data-theme="neon"] #detailActionsFixed {
+  isolation: isolate;
+  background: var(--lg-surface), rgba(10, 16, 32, 0.52) !important;
+  border: 1px solid var(--lg-stroke-soft) !important;
+  -webkit-backdrop-filter: var(--lg-blur-strong); backdrop-filter: var(--lg-blur-strong);
+  box-shadow: var(--lg-rim), var(--lg-drop-float) !important;
+}
+:root[data-theme="neon"] #detailActionsFixed > * { position: relative; z-index: 2; }
+:root[data-theme="neon"] #pdBarPrice { color: var(--lg-text) !important; -webkit-text-fill-color: var(--lg-text) !important; letter-spacing: -0.01em; }
+:root[data-theme="neon"] #pdBarOld { color: var(--lg-text-3) !important; }
+:root[data-theme="neon"] #pdAddBtn:not(.is-out) {
+  background: linear-gradient(180deg, rgba(var(--lg-ac2-rgb) / 0.78) 0%, rgba(var(--lg-ac-rgb) / 0.72) 100%) !important;
+  border: 1px solid rgba(225, 220, 255, 0.42) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.50), inset 0 -8px 16px -10px rgba(20, 10, 80, 0.5), 0 14px 28px -14px rgba(var(--lg-ac-rgb) / 0.85) !important;
+}
+:root[data-theme="neon"] #pdAddBtn.in-cart:not(.is-out) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.08)) !important;
+  border-color: rgba(255, 255, 255, 0.30) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 22px -14px rgba(0, 0, 0, 0.8) !important;
+}
+:root[data-theme="neon"] #pdAddBtn.bump { animation: lgAddPop 0.6s var(--ease-spring); }
+
+/* Miqdor tanlagich (mahsulot savatda bo'lganda ko'rinadi) */
+.pd-qty { display: none; align-items: center; flex: 0 0 auto; gap: 2px; height: 46px; padding: 3px; border-radius: 999px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05)); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.pd-qty.on { display: inline-flex; animation: lgQtyIn 0.42s var(--ease-spring, cubic-bezier(.34, 1.56, .64, 1)); }
+.pd-qty button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: transparent; color: var(--text, #fff); font-size: 20px; line-height: 1; font-weight: 600; display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 0.18s cubic-bezier(.34, 1.56, .64, 1), background 0.18s ease; }
+.pd-qty button:active { transform: scale(0.86); background: rgba(255, 255, 255, 0.12); }
+.pd-qty b { min-width: 22px; text-align: center; font: 800 15px/1 var(--font-head, inherit); color: var(--text, #fff); font-variant-numeric: tabular-nums; }
+.pd-qty b.lg-tick { animation: lgTick 0.32s var(--ease-out, ease); }
+@keyframes lgQtyIn { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: none; } }
+@keyframes lgTick { from { opacity: 0.2; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+#detailActionsFixed:has(.pd-qty.on) .pd-bar-price { display: none; }
+
+/* ---------- 11. PASTKI MENYU (suzuvchi shisha + silliq siljuvchi kapsula) ---------- */
+@media (max-width: 1023px) {
+  :root[data-theme="neon"] .tab-nav {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.04) 100%), rgba(10, 16, 32, 0.55) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    -webkit-backdrop-filter: var(--lg-blur-strong) !important; backdrop-filter: var(--lg-blur-strong) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 20px 44px -16px rgba(0, 0, 0, 0.85) !important;
+  }
+  :root[data-theme="neon"] .tab-nav .tab-btn { color: var(--lg-text-2) !important; text-shadow: none !important; }
+  :root[data-theme="neon"] .tab-nav .tab-btn i { transition: transform var(--dur) var(--ease-spring), color var(--dur) ease, filter var(--dur) ease !important; }
+  :root[data-theme="neon"] .tab-nav .tab-btn .ti svg { filter: none !important; fill-opacity: 0 !important; }
+  :root[data-theme="neon"] .tab-nav .tab-btn.active, :root[data-theme="neon"] .tab-nav .tab-btn.active i { color: #FFFFFF !important; }
+  :root[data-theme="neon"] .tab-nav .tab-btn.active .ti svg { fill-opacity: 0.18 !important; }
+  :root[data-theme="neon"] .tab-nav .tab-btn.active i { transform: translateY(-1px) scale(1.08); filter: drop-shadow(0 0 6px rgba(var(--lg-ac2-rgb) / 0.55)) !important; }
+  :root[data-theme="neon"] .tab-nav .tab-btn:active i { transform: scale(0.86); }
+  /* Faol kapsula: tiniq yorug' shisha — kamalak/neon chiziqsiz */
+  :root[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens {
+    background: radial-gradient(90% 130% at 50% 110%, rgba(var(--lg-ac-rgb) / 0.30) 0%, rgba(var(--lg-ac-rgb) / 0) 70%), linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.08) 100%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.50), inset 0 -1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 8px 18px -10px rgba(0, 0, 0, 0.8) !important;
+  }
+  :root[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens::before, :root[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens::after { opacity: 0.35; }
+  :root[data-theme="neon"] #cartTabBadge { background: var(--lg-ac-grad) !important; box-shadow: 0 0 0 2px rgba(8, 13, 27, 0.9), 0 0 8px rgba(var(--lg-ac-rgb) / 0.7); }
+}
+
+/* ---------- 12. SAVAT, PROFIL, SAHIFA SARLAVHALARI ---------- */
+:root[data-theme="neon"] .screen-header { background: linear-gradient(180deg, rgba(8, 13, 27, 0.72), rgba(8, 13, 27, 0.35)) !important; }
+:root[data-theme="neon"] :is(.cart-item, .cart-summary, .addr-card, .pay-card, .hist-card, .pf-hero, .pf-group, .cart-empty, .empty-state, .fav-empty) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.035) 100%), rgba(13, 20, 37, 0.46) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: var(--lg-rim), 0 20px 36px -26px rgba(0, 0, 0, 0.95) !important;
+}
+:root[data-theme="neon"] .pf-group .profile-menu-item + .profile-menu-item { border-top-color: rgba(255, 255, 255, 0.07) !important; }
+:root[data-theme="neon"] .profile-menu-item { transition: background var(--dur-fast) ease, transform var(--dur) var(--ease-soft-spring) !important; }
+:root[data-theme="neon"] .profile-menu-item:active { background: rgba(255, 255, 255, 0.06) !important; transform: scale(0.985); }
+:root[data-theme="neon"] :is(.cart-item-price, #cartTotal) { color: var(--lg-text) !important; -webkit-text-fill-color: var(--lg-text) !important; }
+:root[data-theme="neon"] .qty-ctrl {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  border-radius: 999px !important;
+  padding: 3px 6px !important; gap: 6px !important;
+}
+:root[data-theme="neon"] .qty-btn { color: var(--lg-text) !important; width: 20px; height: 24px; border-radius: 50%; transition: transform 0.18s var(--ease-spring), background 0.18s ease !important; }
+:root[data-theme="neon"] .qty-btn:active { transform: scale(0.86) !important; background: rgba(255, 255, 255, 0.12) !important; }
+:root[data-theme="neon"] .cart-checkout-bar {
+  background: var(--lg-surface), rgba(10, 16, 32, 0.6) !important;
+  border: 1px solid var(--lg-stroke-soft) !important;
+  -webkit-backdrop-filter: var(--lg-blur-strong); backdrop-filter: var(--lg-blur-strong);
+  box-shadow: var(--lg-rim), var(--lg-drop-float) !important;
+}
+/* Asosiy amal tugmalari (buyurtma, keyingi qadam, to'lov) — urg'u rangli shisha */
+:root[data-theme="neon"] :is(.checkout-btn, .addr-next-btn, .send-pay-btn, .home-btn) {
+  background: linear-gradient(180deg, rgba(var(--lg-ac2-rgb) / 0.85) 0%, rgba(var(--lg-ac-rgb) / 0.80) 100%) !important;
+  border: 1px solid rgba(225, 220, 255, 0.40) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.50), inset 0 -8px 16px -10px rgba(20, 10, 80, 0.5), 0 14px 28px -14px rgba(var(--lg-ac-rgb) / 0.85) !important;
+  color: #fff !important;
+}
+
+/* ---------- 13. OYNALAR (bottom sheet) ---------- */
+:root[data-theme="neon"] .modal-overlay:not(.edit-modal-overlay):not(.chek-modal-overlay) {
+  background: rgba(4, 7, 16, 0.55) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(140%); backdrop-filter: blur(10px) saturate(140%);
+}
+:root[data-theme="neon"] .modal-overlay:not(.edit-modal-overlay):not(.chek-modal-overlay) .modal-sheet {
+  position: relative;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.03) 220px), rgba(12, 18, 34, 0.86) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-bottom: 0 !important;
+  border-radius: var(--r-xl) var(--r-xl) 0 0 !important;
+  -webkit-backdrop-filter: var(--lg-blur-strong); backdrop-filter: var(--lg-blur-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 -24px 60px -20px rgba(0, 0, 0, 0.8) !important;
+}
+:root[data-theme="neon"] .modal-overlay.open:not(.edit-modal-overlay):not(.chek-modal-overlay) .modal-sheet { animation: lgSheetIn 0.46s var(--ease-out) both; }
+@keyframes lgSheetIn { from { transform: translateY(100%) scale(0.98); opacity: 0.6; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+:root[data-theme="neon"] .modal-handle { background: rgba(255, 255, 255, 0.28) !important; width: 38px !important; height: 5px !important; border-radius: 99px !important; }
+:root[data-theme="neon"] .toast {
+  background: var(--lg-surface), rgba(12, 18, 34, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur);
+  box-shadow: var(--lg-rim), var(--lg-drop-float) !important;
+}
+
+/* ---------- 14. SAHIFALAR ALMASHINUVI ----------
+   Asosiy bo'limlar (Asosiy / Savat / Profil): qisqa yumshoq paydo bo'lish + yengil kattalashish.
+   Ichki sahifalar (mahsulot, manzil, to'lov...) avvalgidek o'ngdan suriladi. */
+:root[data-theme="neon"] :is(#home, #cart, #profile).screen.active { animation: lgScreenIn 0.34s var(--ease-out) both; }
+@keyframes lgScreenIn { from { opacity: 0; transform: translateY(8px) scale(0.99); } to { opacity: 1; transform: none; } }
+/* Kartalar kirishi: liquid.js ko'rinmay turgan kartalarga lg-reveal beradi — CSS kirish animatsiyasi takrorlanmasin */
+:root[data-theme="neon"] .lg-reveal { animation: none !important; }
+
+/* ---------- 15. TUGMALARDA TAP ---------- */
+:root[data-theme="neon"] :is(.home-header .cart-btn, .home-header .avatar, .pd-icon-btn, .filter-btn, .sort-pill, .slide-cta) { transition: transform var(--dur) var(--ease-soft-spring), box-shadow var(--dur) ease !important; }
+:root[data-theme="neon"] :is(.home-header .cart-btn, .home-header .avatar, .pd-icon-btn, .filter-btn, .sort-pill, .slide-cta):active { transform: scale(0.92) !important; transition-duration: var(--dur-press) !important; }
+:root[data-theme="neon"] * { -webkit-tap-highlight-color: transparent; }
+
+/* ---------- 16. ANDROID / ZAIF QURILMA / XIRALIK ISHLAMASA ---------- */
+:root.android[data-theme="neon"] :is(.search-bar, .home-header .cart-btn, .home-header .avatar, .pd-icon-btn, .slide-cta, .slide-badge, .pd-body, .toast, .pd-hero-fav, .pd-hero-3d, .detail-gallery-counter) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:root.android[data-theme="neon"] :is(.search-bar, .home-header .cart-btn, .home-header .avatar, .pd-icon-btn) { background: linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.05)), rgba(17, 25, 46, 0.96) !important; }
+:root.android[data-theme="neon"] :is(.prod-card, .pd-sim) { background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)), rgba(16, 24, 44, 0.94) !important; }
+:root.android[data-theme="neon"] #detailActionsFixed, :root.android[data-theme="neon"] .cart-checkout-bar { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)), rgba(16, 24, 44, 0.97) !important; }
+:root.android[data-theme="neon"] .pd-body { background: rgba(12, 18, 34, 0.96) !important; }
+:root.android[data-theme="neon"] .modal-overlay:not(.edit-modal-overlay):not(.chek-modal-overlay) .modal-sheet { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(14, 20, 38, 0.98) !important; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-theme="neon"] { --lg-tint: rgba(17, 25, 46, 0.94); }
+  :root[data-theme="neon"] .tab-nav, :root[data-theme="neon"] #detailActionsFixed, :root[data-theme="neon"] .cart-checkout-bar, :root[data-theme="neon"] .pd-body,
+  :root[data-theme="neon"] .modal-overlay .modal-sheet { background: rgba(14, 20, 38, 0.97) !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme="neon"] { --lg-tint: rgba(17, 25, 46, 0.96); }
+  :root[data-theme="neon"] :is(.tab-nav, #detailActionsFixed, .cart-checkout-bar, .pd-body) { background: rgba(14, 20, 38, 0.98) !important; }
+}
+
+/* ---------- 17. HARAKATNI KAMAYTIRISH ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="neon"] .lg-reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+  :root[data-theme="neon"] :is(#home, #cart, #profile).screen.active { animation: none !important; }
+  :root[data-theme="neon"] :is(.lg-pop, .lg-added, .lg-bump, .bump, .lg-tick) { animation: none !important; }
+  :root[data-theme="neon"] .prod-img.is-loading, :root[data-theme="neon"] :is(.sk-line, .skeleton, .sk-box) { animation: none !important; }
+  :root[data-theme="neon"] .search-bar:focus-within { transform: none; }
+}
