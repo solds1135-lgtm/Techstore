@@ -679,21 +679,23 @@
   }
 
   /* --- Faol kapsula (tinch holat) — suzuvchi tiniq shisha, ichidan ko'k-binafsha yorug'lik --- */
-  :root[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens {
-    /* Qatlamlar: pastdan juda nozik ko'k-binafsha yorug'lik → yuqoridan sovuq oq nur → muzli (frosted) tus.
-       Muzli tus orqadagi matn kontrastini pasaytiradi, lekin kapsula shaffofligicha qoladi. */
+:root[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens {
+    /* Tiniq suyuq shisha: ochroq kumush-ko'k tus, yuqoridan yumshoq yorug'lik, barcha qirralar bo'ylab ichki oq nur
+       (qalin shisha qirrasi), pastda juda nozik kumush-ko'k aks. Neon yo'q. */
     background:
-      radial-gradient(90% 110% at 50% 120%, rgba(190, 205, 255, 0.07) 0%, rgba(190, 205, 255, 0) 64%),
-      radial-gradient(130% 110% at 50% -40%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 72%),
-      linear-gradient(180deg, rgba(236, 240, 255, 0.14) 0%, rgba(220, 226, 255, 0.08) 55%, rgba(210, 218, 255, 0.10) 100%),
-      rgba(20, 26, 52, 0.30) !important;
+      radial-gradient(120% 90% at 28% -10%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 62%),
+      linear-gradient(180deg, rgba(170, 188, 255, 0.16) 0%, rgba(140, 160, 240, 0.08) 55%, rgba(140, 165, 245, 0.14) 100%),
+      rgba(46, 60, 112, 0.50) !important;
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     box-shadow:
-      inset 0 0.5px 0 rgba(255, 255, 255, 0.55),
-      inset 0 -0.5px 0 rgba(220, 228, 255, 0.16),
-      inset 0 10px 16px -12px rgba(255, 255, 255, 0.16),
-      0 1px 2px rgba(0, 0, 0, 0.22),
-      0 6px 14px -8px rgba(0, 0, 0, 0.60) !important;
+      inset 0 0 0 1.5px rgba(255, 255, 255, 0.06),
+      inset 0 0 14px rgba(205, 218, 255, 0.26),
+      inset 7px 0 10px -6px rgba(235, 242, 255, 0.55),
+      inset -7px 0 10px -6px rgba(235, 242, 255, 0.40),
+      inset 0 2px 5px -2px rgba(255, 255, 255, 0.30),
+      inset 0 -3px 6px -3px rgba(225, 234, 255, 0.26),
+      0 4px 10px -4px rgba(120, 150, 235, 0.38),
+      0 8px 16px -8px rgba(0, 0, 0, 0.60) !important;
     will-change: transform;
     /* Prujinali, lekin ortiqcha sakramaydi */
     transition: transform 0.46s cubic-bezier(0.3, 1.22, 0.5, 1), width 0.46s cubic-bezier(0.3, 1.22, 0.5, 1), height 0.4s ease, top 0.4s ease, background 0.25s ease, box-shadow 0.25s ease !important;
@@ -711,7 +713,8 @@
   :root[data-theme="neon"] .tab-nav:not(.th-gl) .th-lens::after {
     content: '' !important; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     padding: 1px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.16) 30%, rgba(255, 255, 255, 0.06) 62%, rgba(215, 225, 255, 0.18) 100%);
+    /* Tiniq oq qirra butun aylana bo'ylab: chap-yuqorida eng yorqin, yonlarda o'rtacha, pastda yana yorishadi */
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.50) 28%, rgba(255, 255, 255, 0.30) 58%, rgba(228, 236, 255, 0.72) 100%);
     z-index: 2;
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -743,8 +746,8 @@
   }
   :root[data-theme="neon"] .tab-nav .tab-btn .ti svg { stroke-width: 1.7; fill: currentColor !important; fill-opacity: 0 !important; filter: none !important; transition: fill-opacity 0.3s ease, stroke-width 0.3s ease; }
   /* Faol ikonka: biroz qalinroq, ichi yengil to'ldirilgan, nozik nur */
-  :root[data-theme="neon"] .tab-nav .tab-btn.active .ti svg { stroke-width: 1.9; fill-opacity: 0.20 !important; }
-  :root[data-theme="neon"] .tab-nav .tab-btn.active i { transform: translateY(-0.5px); filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.28)) !important; }
+  :root[data-theme="neon"] .tab-nav .tab-btn.active .ti svg { stroke-width: 2.1; fill-opacity: 0 !important; }
+  :root[data-theme="neon"] .tab-nav .tab-btn.active i { transform: translateY(-0.5px); filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.75)) drop-shadow(0 0 7px rgba(225, 235, 255, 0.35)) !important; }
   /* Bosilganda: ikonka yumshoq siqiladi */
   :root[data-theme="neon"] .tab-nav .tab-btn:active i { transform: scale(0.86); transition-duration: 0.12s !important; }
   :root[data-theme="neon"] .tab-nav .tab-btn:active { opacity: 0.9; }
