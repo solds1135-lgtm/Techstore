@@ -183,14 +183,15 @@
       ' vec2 n=d>0.001?vec2(sign(q.x)*dx,q.y)/d:vec2(0.,1.);',
       ' float B=min(20.,r*0.9);float k=clamp(1.-e/B,0.,1.);k=k*k*(3.-2.*k);', // qirra halqasi
       ' vec2 base=L.xy+sz*0.5+q/1.32;',                                     // markazda 1.32x kattalashtirish
-      ' vec2 o=n*k*k*30.;',                                                  // chetda kuchli sinish: tashqi narsa siqiladi
+      ' vec2 o=n*k*k*5.;',                                                 // chetda yumshoq sinish (kuchli sinish tepa/pastda qavariq oq o'roq berardi)
       ' vec3 c=vec3(S(base+o*1.03).r,S(base+o).g,S(base+o*0.97).b);',       // juda nozik xromatik ajralish (rangli halqa bermaydi)
      ' c=mix(c,vec3(0.86,0.89,1.0),0.06);',                                // kapsula bilan bir xil muzli shisha tusi
       ' c=mix(c,vec3(0.03,0.04,0.08),0.10*k*k);',                           // chetda yengil chuqurlik (qora halqa emas)
       ' float top=max(-n.y,0.);float bot=max(n.y,0.);',
       ' float rim=smoothstep(1.4,0.,e);c+=rim*(0.32*top+0.12*bot+0.06);',  // ingichka kumush qirra: tepada yorqinroq
-      ' float side=smoothstep(0.35,0.95,abs(n.x));float band=smoothstep(10.,1.2,e)*smoothstep(0.,1.6,e);',
-      ' c+=band*side*0.30*vec3(0.92,0.95,1.0);c+=rim*side*0.22;',          // yon tomonlarda ham tomchidagidek yorug' halqa (tepa/pastdagi sinishga mos)
+      // Tomchi: butun aylana bo'ylab bir xil yumshoq ichki nur — chetda yorug', ichkariga silliq so'nadi (qavariq o'roqsiz)
+      ' float band=smoothstep(11.,1.2,e)*smoothstep(0.,1.6,e);',
+      ' c+=band*0.28*vec3(0.92,0.95,1.0);c+=rim*0.16;',
       ' float al=smoothstep(0.,1.2,e);gl_FragColor=vec4(c,al);}'
     ].join('\n');
     function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; }

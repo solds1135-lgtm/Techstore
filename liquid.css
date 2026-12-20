@@ -670,7 +670,8 @@
   }
   /* Ingichka kumush-oq hoshiya: tepada yorqin, yon va pastda shishaga singadi */
   :root[data-theme="neon"] .tab-nav::after {
-    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 5;
+    /* z 3: tinch kapsuladan (z 2) yuqorida, surish linzasidan (z 4) pastda — hoshiya linzani kesib o'tmaydi */
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3;
     padding: 1px;
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.40) 0%, rgba(255, 255, 255, 0.13) 30%, rgba(255, 255, 255, 0.06) 62%, rgba(210, 218, 255, 0.14) 100%);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
