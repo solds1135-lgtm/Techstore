@@ -677,9 +677,9 @@
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   }
 
-  /* --- Faol kapsula (tinch holat) — suzuvchi tiniq shisha, ichidan ko'k-binafsha yorug'lik --- */
-  :root[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens {
-    /* Qatlamlar: pastdan juda nozik ko'k-binafsha yorug'lik → yuqoridan sovuq oq nur → muzli (frosted) tus.
+  /* --- Faol kapsula — menyu ichidagi shisha qatlam; tinch, bosilgan va surilgan holatda bir xil material --- */
+  :root[data-theme="neon"] .tab-nav .th-lens {
+    /* Qatlamlar: pastdan juda nozik kumush-ko'k aks → yuqoridan sovuq oq nur → muzli (frosted) tus.
        Muzli tus orqadagi matn kontrastini pasaytiradi, lekin kapsula shaffofligicha qoladi. */
     background:
       radial-gradient(90% 110% at 50% 120%, rgba(190, 205, 255, 0.07) 0%, rgba(190, 205, 255, 0) 64%),
@@ -694,11 +694,13 @@
       0 1px 2px rgba(0, 0, 0, 0.22),
       0 6px 14px -8px rgba(0, 0, 0, 0.60) !important;
     will-change: transform;
-    /* Prujinali, lekin ortiqcha sakramaydi */
-    transition: transform 0.46s cubic-bezier(0.3, 1.22, 0.5, 1), width 0.46s cubic-bezier(0.3, 1.22, 0.5, 1), height 0.4s ease, top 0.4s ease, background 0.25s ease, box-shadow 0.25s ease !important;
+  }
+  /* Tugmalar orasidagi o'tish: yumshoq prujina, sezilmas darajada oshib ketadi (surilayotganda transform'ni JS boshqaradi) */
+  :root[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens {
+    transition: transform 0.44s cubic-bezier(0.32, 1.1, 0.48, 1), width 0.44s cubic-bezier(0.32, 1.1, 0.48, 1), height 0.4s ease, top 0.4s ease, background 0.25s ease, box-shadow 0.25s ease !important;
   }
   /* Ichki aks: yuqori yarmida yaltiroq */
-  :root[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens::before {
+  :root[data-theme="neon"] .tab-nav .th-lens::before {
     content: '' !important; position: absolute; inset: 1px; border-radius: inherit; pointer-events: none;
     border: 0 !important; filter: none !important;
     background:
@@ -744,9 +746,9 @@
   /* Faol ikonka: biroz qalinroq, ichi yengil to'ldirilgan, nozik nur */
   :root[data-theme="neon"] .tab-nav .tab-btn.active .ti svg { stroke-width: 1.9; fill-opacity: 0.20 !important; }
   :root[data-theme="neon"] .tab-nav .tab-btn.active i { transform: translateY(-0.5px); filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.28)) !important; }
-  /* Bosilganda: ikonka yumshoq siqiladi */
-  :root[data-theme="neon"] .tab-nav .tab-btn:active i { transform: scale(0.86); transition-duration: 0.12s !important; }
-  :root[data-theme="neon"] .tab-nav .tab-btn:active { opacity: 0.9; }
+  /* Bosilganda: ikonka yumshoq siqiladi (faqat oddiy bosishda; surilayotganda ikonkalar o'zgarmaydi) */
+  :root[data-theme="neon"] .tab-nav:not(.th-drag) .tab-btn:active i { transform: scale(0.86); transition-duration: 0.12s !important; }
+  :root[data-theme="neon"] .tab-nav:not(.th-drag) .tab-btn:active { opacity: 0.9; }
 
   /* Bo'lim tanlanganda kapsula ustidan bir marta mayin yorug'lik o'tadi (liquid.js: lg-sweep) */
   :root[data-theme="neon"] .tab-nav .tab-btn.lg-sweep { overflow: hidden; border-radius: 999px; }
