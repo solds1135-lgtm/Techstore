@@ -649,11 +649,12 @@
     border: 0 !important;
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.05) 100%),
-      rgba(12, 18, 38, 0.50) !important;
-    /* Chromium (Android/Desktop WebView) 16px dan katta blur'da orqadagi matnning aniq "arvoh"ini qoldiradi —
-       shuning uchun 14px + zichroq tus; iOS WebKit'da kuchliroq blur pastda. */
-    -webkit-backdrop-filter: blur(14px) saturate(180%) brightness(0.92) !important;
-    backdrop-filter: blur(14px) saturate(180%) brightness(0.92) !important;
+      rgba(12, 18, 38, 0.42) !important;
+    /* Chromium (Android/Desktop WebView) blur kattalashgan sari orqadagi matnning aniq "arvoh"ini qoldiradi
+       (o'lchov: 8–12px toza, 16px da iz, 26px da o'qiladi); tus shaffofligi arvohga deyarli ta'sir qilmaydi.
+       Shuning uchun 12px + yengilroq tus; iOS WebKit'da alohida qiymat pastda. */
+    -webkit-backdrop-filter: blur(12px) saturate(180%) brightness(0.92) !important;
+    backdrop-filter: blur(12px) saturate(180%) brightness(0.92) !important;
     box-shadow:
       inset 0 0.5px 0 rgba(255, 255, 255, 0.16),
       inset 0 0 22px rgba(255, 255, 255, 0.02),
@@ -682,14 +683,14 @@
        Muzli tus orqadagi matn kontrastini pasaytiradi, lekin kapsula shaffofligicha qoladi. */
     background:
       radial-gradient(90% 110% at 50% 120%, rgba(128, 138, 255, 0.20) 0%, rgba(128, 138, 255, 0) 64%),
-      radial-gradient(70% 90% at 30% -25%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 70%),
-      linear-gradient(180deg, rgba(236, 240, 255, 0.15) 0%, rgba(220, 226, 255, 0.08) 55%, rgba(210, 218, 255, 0.10) 100%),
-      rgba(20, 26, 52, 0.22) !important;
+      radial-gradient(130% 110% at 50% -40%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 72%),
+      linear-gradient(180deg, rgba(236, 240, 255, 0.14) 0%, rgba(220, 226, 255, 0.08) 55%, rgba(210, 218, 255, 0.10) 100%),
+      rgba(20, 26, 52, 0.30) !important;
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     box-shadow:
       inset 0 0.5px 0 rgba(255, 255, 255, 0.55),
       inset 0 -0.5px 0 rgba(200, 208, 255, 0.14),
-      inset 0 8px 14px -10px rgba(255, 255, 255, 0.22),
+      inset 0 10px 16px -12px rgba(255, 255, 255, 0.16),
       inset 0 -8px 14px -10px rgba(140, 150, 255, 0.16),
       0 1px 2px rgba(0, 0, 0, 0.22),
       0 6px 14px -8px rgba(0, 0, 0, 0.60),
@@ -703,8 +704,8 @@
     content: '' !important; position: absolute; inset: 1px; border-radius: inherit; pointer-events: none;
     border: 0 !important; filter: none !important;
     background:
-      linear-gradient(115deg, rgba(255, 255, 255, 0) 18%, rgba(255, 255, 255, 0.07) 30%, rgba(255, 255, 255, 0) 42%),
-      linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 40%, rgba(255, 255, 255, 0) 55%);
+      linear-gradient(115deg, rgba(255, 255, 255, 0) 8%, rgba(255, 255, 255, 0.035) 32%, rgba(255, 255, 255, 0) 56%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 45%, rgba(255, 255, 255, 0) 68%);
     opacity: 1 !important;
   }
   /* Silliq yoritilgan qirra: tepada oq, pastda ko'k-binafsha */
@@ -775,13 +776,17 @@
   @keyframes lgNavBadgePop { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
 
   /* --- Android: qurilma darajasiga qarab (liquid.js) --- */
-  :root.android.lg-t-high[data-theme="neon"] .tab-nav { -webkit-backdrop-filter: blur(14px) saturate(170%) brightness(0.92) !important; backdrop-filter: blur(14px) saturate(170%) brightness(0.92) !important; }
+  :root.android.lg-t-high[data-theme="neon"] .tab-nav {
+    /* themes.css Android'da menyuni 0.96 yaxlit fon qiladi — kuchli qurilmada shishani qaytaramiz */
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.05) 100%), rgba(12, 18, 38, 0.46) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(170%) brightness(0.92) !important; backdrop-filter: blur(12px) saturate(170%) brightness(0.92) !important;
+  }
   :root.android.lg-t-mid[data-theme="neon"] .tab-nav {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.05) 100%), rgba(14, 20, 42, 0.62) !important;
-    -webkit-backdrop-filter: blur(12px) saturate(150%) !important; backdrop-filter: blur(12px) saturate(150%) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.05) 100%), rgba(14, 20, 42, 0.60) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(150%) !important; backdrop-filter: blur(10px) saturate(150%) !important;
   }
   :root.android.lg-t-low[data-theme="neon"] .tab-nav {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.05) 100%), rgba(18, 25, 50, 0.95) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.05) 100%), rgba(18, 25, 50, 0.985) !important;
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   }
 }
@@ -789,8 +794,8 @@
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 1023px) {
     :root:not(.android)[data-theme="neon"] .tab-nav {
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.05) 100%), rgba(12, 18, 38, 0.42) !important;
-      -webkit-backdrop-filter: blur(28px) saturate(185%) brightness(0.92) !important; backdrop-filter: blur(28px) saturate(185%) brightness(0.92) !important;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.05) 100%), rgba(12, 18, 38, 0.38) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(185%) brightness(0.92) !important; backdrop-filter: blur(22px) saturate(185%) brightness(0.92) !important;
     }
   }
 }
