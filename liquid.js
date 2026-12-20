@@ -116,14 +116,26 @@
   }, true);
 
   /* Savat belgisi soni o'zgarsa — yengil "sakrash" */
+  // Pastki menyudagi savat belgisi: nuqta o'rniga ixcham son (ko'rinish/yashirinishini index.html o'zi boshqaradi)
+  function syncTabBadge(animate) {
+    var src = document.getElementById('cartBadge'), tb = document.getElementById('cartTabBadge');
+    if (!src || !tb) return;
+    var n = parseInt(src.textContent, 10) || 0;
+    var txt = n > 99 ? '99+' : n > 0 ? String(n) : '';
+    if (tb.textContent === txt) return;
+    tb.textContent = txt;
+    if (animate && n > 0 && !reduce) replay(tb, 'lg-bump', 400);
+  }
   function watchBadge(id) {
     var b = document.getElementById(id);
     if (!b || !window.MutationObserver) return;
     var last = b.textContent;
+    syncTabBadge(false);
     new MutationObserver(function () {
       if (b.textContent === last) return;
       var grew = (parseInt(b.textContent, 10) || 0) > (parseInt(last, 10) || 0);
       last = b.textContent;
+      syncTabBadge(true);
       if (grew && !reduce) replay(b, 'lg-bump', 520);
     }).observe(b, { childList: true, characterData: true, subtree: true });
   }
