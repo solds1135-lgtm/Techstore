@@ -189,6 +189,8 @@
       ' c=mix(c,vec3(0.03,0.04,0.08),0.10*k*k);',                           // chetda yengil chuqurlik (qora halqa emas)
       ' float top=max(-n.y,0.);float bot=max(n.y,0.);',
       ' float rim=smoothstep(1.4,0.,e);c+=rim*(0.32*top+0.12*bot+0.06);',  // ingichka kumush qirra: tepada yorqinroq
+      ' float side=smoothstep(0.35,0.95,abs(n.x));float band=smoothstep(10.,1.2,e)*smoothstep(0.,1.6,e);',
+      ' c+=band*side*0.30*vec3(0.92,0.95,1.0);c+=rim*side*0.22;',          // yon tomonlarda ham tomchidagidek yorug' halqa (tepa/pastdagi sinishga mos)
       ' float al=smoothstep(0.,1.2,e);gl_FragColor=vec4(c,al);}'
     ].join('\n');
     function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; }
