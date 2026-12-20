@@ -682,19 +682,17 @@
     /* Qatlamlar: pastdan juda nozik ko'k-binafsha yorug'lik → yuqoridan sovuq oq nur → muzli (frosted) tus.
        Muzli tus orqadagi matn kontrastini pasaytiradi, lekin kapsula shaffofligicha qoladi. */
     background:
-      radial-gradient(90% 110% at 50% 120%, rgba(128, 138, 255, 0.20) 0%, rgba(128, 138, 255, 0) 64%),
+      radial-gradient(90% 110% at 50% 120%, rgba(190, 205, 255, 0.07) 0%, rgba(190, 205, 255, 0) 64%),
       radial-gradient(130% 110% at 50% -40%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 72%),
       linear-gradient(180deg, rgba(236, 240, 255, 0.14) 0%, rgba(220, 226, 255, 0.08) 55%, rgba(210, 218, 255, 0.10) 100%),
       rgba(20, 26, 52, 0.30) !important;
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     box-shadow:
       inset 0 0.5px 0 rgba(255, 255, 255, 0.55),
-      inset 0 -0.5px 0 rgba(200, 208, 255, 0.14),
+      inset 0 -0.5px 0 rgba(220, 228, 255, 0.16),
       inset 0 10px 16px -12px rgba(255, 255, 255, 0.16),
-      inset 0 -8px 14px -10px rgba(140, 150, 255, 0.16),
       0 1px 2px rgba(0, 0, 0, 0.22),
-      0 6px 14px -8px rgba(0, 0, 0, 0.60),
-      0 0 18px -10px rgba(128, 138, 255, 0.35) !important;
+      0 6px 14px -8px rgba(0, 0, 0, 0.60) !important;
     will-change: transform;
     /* Prujinali, lekin ortiqcha sakramaydi */
     transition: transform 0.46s cubic-bezier(0.3, 1.22, 0.5, 1), width 0.46s cubic-bezier(0.3, 1.22, 0.5, 1), height 0.4s ease, top 0.4s ease, background 0.25s ease, box-shadow 0.25s ease !important;
@@ -708,11 +706,12 @@
       linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 45%, rgba(255, 255, 255, 0) 68%);
     opacity: 1 !important;
   }
-  /* Silliq yoritilgan qirra: tepada oq, pastda ko'k-binafsha */
-  :root[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens::after {
+  /* Ingichka kumush qirra — tashqi menyu hoshiyasi bilan bir xil: tepada yorqin, yon va pastda shishaga singadi (barcha holatlarda) */
+  :root[data-theme="neon"] .tab-nav .th-lens::after {
     content: '' !important; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     padding: 1px;
-    background: linear-gradient(175deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.16) 30%, rgba(200, 206, 255, 0.07) 60%, rgba(160, 168, 255, 0.24) 100%);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.16) 30%, rgba(255, 255, 255, 0.06) 62%, rgba(215, 225, 255, 0.18) 100%);
+    z-index: 2;
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     opacity: 1 !important;
@@ -744,7 +743,7 @@
   :root[data-theme="neon"] .tab-nav .tab-btn .ti svg { stroke-width: 1.7; fill: currentColor !important; fill-opacity: 0 !important; filter: none !important; transition: fill-opacity 0.3s ease, stroke-width 0.3s ease; }
   /* Faol ikonka: biroz qalinroq, ichi yengil to'ldirilgan, nozik nur */
   :root[data-theme="neon"] .tab-nav .tab-btn.active .ti svg { stroke-width: 1.9; fill-opacity: 0.20 !important; }
-  :root[data-theme="neon"] .tab-nav .tab-btn.active i { transform: translateY(-0.5px); filter: drop-shadow(0 0 5px rgba(150, 160, 255, 0.65)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.5)) !important; }
+  :root[data-theme="neon"] .tab-nav .tab-btn.active i { transform: translateY(-0.5px); filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.28)) !important; }
   /* Bosilganda: ikonka yumshoq siqiladi */
   :root[data-theme="neon"] .tab-nav .tab-btn:active i { transform: scale(0.86); transition-duration: 0.12s !important; }
   :root[data-theme="neon"] .tab-nav .tab-btn:active { opacity: 0.9; }
@@ -809,7 +808,7 @@
 /* Retina ekranlarda hoshiya — yarim piksel, yanada nozik */
 @media (max-width: 1023px) and (min-resolution: 2dppx) {
   :root[data-theme="neon"] .tab-nav::after { padding: 0.5px; }
-  :root[data-theme="neon"] .tab-nav:not(.th-drag) .th-lens::after { padding: 0.75px; }
+  :root[data-theme="neon"] .tab-nav .th-lens::after { padding: 0.75px; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media (max-width: 1023px) { :root[data-theme="neon"] .tab-nav { background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03)), rgba(18, 25, 50, 0.96) !important; } }
