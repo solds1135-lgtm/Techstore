@@ -184,11 +184,11 @@
       ' float B=min(20.,r*0.9);float k=clamp(1.-e/B,0.,1.);k=k*k*(3.-2.*k);', // qirra halqasi
       ' vec2 base=L.xy+sz*0.5+q/1.32;',                                     // markazda 1.32x kattalashtirish
       ' vec2 o=n*k*k*30.;',                                                  // chetda kuchli sinish: tashqi narsa siqiladi
-      ' vec3 c=vec3(S(base+o*1.10).r,S(base+o).g,S(base+o*0.90).b);',       // xromatik ajralish
-      ' c=mix(c,vec3(0.01,0.02,0.05),0.03+0.30*k*k);',                      // markaz tiniq, faqat chet halqasi quyuqlashadi
+      ' vec3 c=vec3(S(base+o*1.03).r,S(base+o).g,S(base+o*0.97).b);',       // juda nozik xromatik ajralish (rangli halqa bermaydi)
+     ' c=mix(c,vec3(0.86,0.89,1.0),0.06);',                                // kapsula bilan bir xil muzli shisha tusi
+      ' c=mix(c,vec3(0.03,0.04,0.08),0.10*k*k);',                           // chetda yengil chuqurlik (qora halqa emas)
       ' float top=max(-n.y,0.);float bot=max(n.y,0.);',
-      ' float rim=smoothstep(1.6,0.,e);c+=rim*(0.45*top+0.30*bot+0.12);',  // ingichka yorqin qirra (tepa/past)
-      ' c+=smoothstep(6.,1.5,e)*(vec3(0.,0.30,0.24)*max(-n.x,0.)+vec3(0.22,0.08,0.38)*max(n.x,0.)+vec3(0.05,0.14,0.32)*top);', // nozik kamalak qirra
+      ' float rim=smoothstep(1.4,0.,e);c+=rim*(0.32*top+0.12*bot+0.06);',  // ingichka kumush qirra: tepada yorqinroq
       ' float al=smoothstep(0.,1.2,e);gl_FragColor=vec4(c,al);}'
     ].join('\n');
     function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; }
@@ -236,16 +236,18 @@
       if (bgi && bgi.complete && bgi.naturalWidth) {
         var vw = window.innerWidth, vh = window.innerHeight, sc = Math.max(vw / bgi.naturalWidth, vh / bgi.naturalHeight);
         var iw = bgi.naturalWidth * sc, ih = bgi.naturalHeight * sc;
-        sctx.save(); sctx.filter = getComputedStyle(document.body, '::before').filter || 'none';
+        // Fon menyu shishasidagidek xiralashtiriladi (backdrop blur 12px) — linza ichi menyu bilan bir xil ko'rinadi
+        var bf = getComputedStyle(document.body, '::before').filter, nb = /blur\(([\d.]+)px\)/.exec(getComputedStyle(nav).backdropFilter || '');
+        sctx.save(); sctx.filter = ((bf && bf !== 'none') ? bf + ' ' : '') + 'blur(' + (nb ? nb[1] : 12) + 'px)';
         sctx.drawImage(bgi, (vw - iw) / 2 - nr.left + M, (vh - ih) / 2 - nr.top + M, iw, ih);
         sctx.restore();
       }
       var ns = getComputedStyle(nav), b = rgb(ns.backgroundColor);
-      var c0 = b && b[3] !== 0 ? b : [14, 22, 40, 0.85];
+      var c0 = b && b[3] !== 0 ? b : [14, 22, 40, 0.85], ca = c0.length > 3 ? c0[3] : 1;
       bgc = [c0[0] / 255 * 0.85 + 0.01, c0[1] / 255 * 0.85 + 0.02, c0[2] / 255 * 0.85 + 0.05];
-      // Menyu foni (kapsula)
+      // Menyu foni (kapsula) — o'z shaffofligi bilan: linza ichida ham shisha orqasidagi rangli fon ko'rinadi
       var rad = Math.min(nr.height / 2, parseFloat(ns.borderTopLeftRadius) || 0);
-      sctx.fillStyle = 'rgb(' + Math.round(bgc[0] * 255) + ',' + Math.round(bgc[1] * 255) + ',' + Math.round(bgc[2] * 255) + ')';
+      sctx.fillStyle = 'rgba(' + Math.round(bgc[0] * 255) + ',' + Math.round(bgc[1] * 255) + ',' + Math.round(bgc[2] * 255) + ',' + Math.min(1, Math.max(ca, 0.35) + 0.2) + ')';
       sctx.beginPath(); if (sctx.roundRect) sctx.roundRect(M, M, nr.width, nr.height, rad); else sctx.rect(M, M, nr.width, nr.height); sctx.fill();
       [].forEach.call(nav.querySelectorAll(':scope > .tab-btn'), function (btn) {
         if (!btn.offsetWidth) return;
