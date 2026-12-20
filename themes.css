@@ -730,13 +730,13 @@ html[data-theme="ice"] .card-visual { background: linear-gradient(135deg, #2563E
 html[data-theme] {
   --tn-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.10) 100%);
   --tn-border: rgba(255, 255, 255, 0.5); --tn-hi: rgba(255, 255, 255, 0.7); --tn-fg: #1F2937; --tn-shadow: rgba(15, 20, 35, 0.35);
-  --lens-bg: rgba(255, 255, 255, 0.5); --lens-hi: rgba(255, 255, 255, 0.95); --lens-drag: rgba(255, 255, 255, 0.16);
+  --lens-bg: rgba(255, 255, 255, 0.5); --lens-hi: rgba(255, 255, 255, 0.95);
 }
 html[data-theme="neon"] {
   /* iOS 26 Telegram kabi: neytral, juda yengil to'q shisha — ortidagi narsa deyarli aniq ko'rinadi */
   --tn-bg: linear-gradient(180deg, rgba(16, 24, 58, 0.52) 0%, rgba(8, 14, 40, 0.62) 100%);   /* to'qroq — ikonka va yozuvlar aniq */
   --tn-border: rgba(255, 255, 255, 0.16); --tn-hi: rgba(255, 255, 255, 0.34); --tn-fg: #FFFFFF; --tn-shadow: rgba(0, 0, 0, 0.55);
-  --lens-bg: rgba(255, 255, 255, 0.13); --lens-hi: rgba(255, 255, 255, 0.22); --lens-drag: rgba(255, 255, 255, 0.04);
+  --lens-bg: rgba(255, 255, 255, 0.13); --lens-hi: rgba(255, 255, 255, 0.22);
 }
 html[data-theme="warm"] {
   --tn-bg: linear-gradient(180deg, rgba(255, 248, 238, 0.30) 0%, rgba(247, 236, 220, 0.16) 100%);
@@ -758,9 +758,9 @@ html[data-theme="bright"] { --tn-fg: #2A2340; --tn-shadow: rgba(70, 40, 110, 0.3
   /* Tez bosish: linza yangi joyga o'tayotganda suyuqlikdek cho'zilib-qisqaradi (alohida "scale" — joylashuv animatsiyasiga xalal bermaydi) */
   html[data-theme] .tab-nav.th-hop .th-lens { animation: thHop .52s cubic-bezier(.3, .7, .4, 1); }
   @keyframes thHop { 0% { scale: 1 1; } 30% { scale: 1.16 .86; } 62% { scale: .96 1.05; } 100% { scale: 1 1; } }
-  /* Surilayotganda: iOS 26 dagidek tiniq shisha linza — menyudan katta, chetida kamalak sinishi; yaqinidagi tugma kattalashib ko'tariladi */
-  html[data-theme] .tab-nav.th-drag .tab-btn { transition: color .25s ease; will-change: transform; }
-  html[data-theme] .tab-nav.th-drag .th-lens { transition: width .2s ease, height .2s ease, top .2s ease; background: var(--lens-drag); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.75), inset 3px 3px 5px -1px rgba(0, 190, 255, 0.45), inset -3px -3px 5px -1px rgba(255, 60, 200, 0.40), inset 0 -4px 7px -3px rgba(255, 210, 0, 0.35), inset 0 2px 1px rgba(255, 255, 255, 0.9), 0 10px 28px -8px rgba(15, 20, 35, 0.40); }
+  /* Surilayotganda: kapsula o'sha material va o'lchamda — faqat siljiydi (transform har kadr JS'da, shuning uchun unga transition yo'q) */
+  html[data-theme] .tab-nav.th-drag .tab-btn { transition: color .25s ease; }
+  html[data-theme] .tab-nav.th-drag .th-lens { transition: width .2s ease, height .2s ease, top .2s ease, background .25s ease, box-shadow .25s ease; }
   html[data-theme] .screen.active { padding-bottom: 112px; }
 }
 html[data-theme="ice"] .slide-cta { border: 0; border-radius: 14px; box-shadow: var(--float-btn) !important; }
@@ -1117,49 +1117,25 @@ html[data-theme="neon"] .cart-checkout-bar {
 }
 html[data-theme="neon"] .ccb-total b { color: #fff; }
 
-/* ===== Pastki menyu: iOS 26 / Telegram "optik linza" (neon) =====
-   Markaz qorong'i va tiniq, qalin shisha qirra, qirralarda prizmatik (RGB) nur ajralishi, ichki ikkinchi devor.
-   Bosib turilganda/surilganda linza menyudan ~6px yuqori va pastga chiqib turadi (themes.js). */
+/* ===== Pastki menyu: faol kapsula (neon) — neytral kumush shisha, barcha holatlarda bir xil ===== */
 @media (max-width: 1023px) {
-  html[data-theme="neon"] .tab-nav .th-lens,
-  html[data-theme="neon"] .tab-nav.th-drag .th-lens {
+  html[data-theme="neon"] .tab-nav .th-lens {
     background: linear-gradient(180deg, rgba(236, 240, 255, 0.14) 0%, rgba(220, 226, 255, 0.08) 55%, rgba(210, 218, 255, 0.10) 100%), rgba(20, 26, 52, 0.30) !important;
     box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.55), inset 0 -0.5px 0 rgba(220, 228, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 20px -8px rgba(0, 0, 0, 0.60) !important;
   }
-  /* Linza ostidagi fon (SVG url() filtr Android'da to'rtburchak chiqarib, sekinlashtirgani uchun olib tashlandi) */
-  html[data-theme="neon"] .tab-nav.th-drag .th-lens {
-    backdrop-filter: blur(3px) saturate(140%); -webkit-backdrop-filter: blur(3px) saturate(140%);
-  }
-  /* Faol bo'lim: elektr-ko'k, 1.18 marta kattaroq, prujinali o'tish; linza ustida tiniq turadi */
-  html[data-theme="neon"] .tab-nav .tab-btn { z-index: 2; }
-  html[data-theme="neon"] .tab-nav:not(.th-drag) .tab-btn.active { transform: scale(1.18); transition: color .25s ease, transform .45s cubic-bezier(0.34, 1.56, 0.64, 1); }
-  /* Faol bo'lim rangi o'zgarmaydi (oq) — ajralishi linza, to'liq ikonka va kattaroq o'lcham bilan */
+  /* Faol bo'lim oq — ajralishi kapsula va to'liq ikonka bilan (o'lcham o'zgarmaydi) */
   html[data-theme="neon"] .tab-nav .tab-btn.active, html[data-theme="neon"] .tab-nav .tab-btn.active i { color: #fff !important; }
   html[data-theme="neon"] .tab-nav .tab-btn.active i { filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.35)) !important; }
 }
-/* Neon: linza doim menyudan 7px yuqori va pastga chiqib turuvchi "suzuvchi pufakcha" (menyu ~64px, linza ~78px).
-   Qatlamlar: menyu foni → linza (z 2) → ikonka va yozuvlar (z 3) — matn linza ustida tiniq, nusxasiz */
+/* Qatlamlar: menyu foni → kapsula (z 2) → ikonka va yozuvlar (z 3) — matn kapsula ustida tiniq, nusxasiz */
 @media (max-width: 1023px) {
-  html[data-theme="neon"] .tab-nav { --lens-out: 7px; position: fixed; overflow: visible !important; background: rgba(14, 22, 40, 0.85) !important; backdrop-filter: blur(20px) saturate(1.3) !important; -webkit-backdrop-filter: blur(20px) saturate(1.3) !important; }
+  html[data-theme="neon"] .tab-nav { position: fixed; overflow: visible !important; background: rgba(14, 22, 40, 0.85) !important; backdrop-filter: blur(20px) saturate(1.3) !important; -webkit-backdrop-filter: blur(20px) saturate(1.3) !important; }
   html[data-theme="neon"] .tab-nav .th-lens { z-index: 2; }
   html[data-theme="neon"] .tab-nav .tab-btn { position: relative; z-index: 3; }
 }
-/* WebGL optik linza (neon): surilayotganda linza ichidagi tasvir shader bilan chiziladi — linza tugmalar ustida turadi,
-   ostidagi ikonka va yozuvlar linza ichida egilib, kattalashib ko'rinadi (nusxa emas: ular canvas'da qayta chizilgan) */
-.th-lens-gl { display: none; }
-@media (max-width: 1023px) {
-  html[data-theme="neon"] .tab-nav { --lens-shader: 1; }
-  html[data-theme="neon"] .tab-nav.th-gl .th-lens { z-index: 4; background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-  html[data-theme="neon"] .tab-nav.th-gl .th-lens-gl { display: block; position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
-  html[data-theme="neon"] .tab-nav.th-gl .th-lens::before { z-index: 1; }
-}
-html[data-theme="neon"] .tab-nav.th-gl .th-lens { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 20px -8px rgba(0, 0, 0, 0.60) !important; }
 /* Katta 3D ikonkalar (bo'sh sahifa, muvaffaqiyat, qulf): manba rasm kichik (~100–128px) — kattalashtirilganda xira
    bo'lmasligi uchun o'lcham cheklanadi, binafsha "nur" soyasi o'rniga aniq qorong'i soya */
 html[data-theme="neon"] :is(.i3-empty, .i3-success, .i3-lock) { width: 72px; height: 72px; filter: drop-shadow(0 8px 16px rgba(2, 8, 30, 0.45)); }
-
-/* WebGL linza kanvasi linzaning kapsula shaklidan chiqmasin (Android'da border-radius kanvasni qirqmasligi mumkin) */
-html[data-theme="neon"] .tab-nav.th-gl .th-lens { clip-path: inset(0 round 999px); }
 
 /* ===== Android: tezlik (sekin qotish tuzatildi) =====
    Android WebView aylantirishda har bir backdrop-filter'ni har kadrda qayta hisoblaydi — kartochka, tugma va
