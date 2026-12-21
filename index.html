@@ -4887,6 +4887,52 @@ body.modal-open {
   /* --- Bildirishnoma va 3D oyna --- */
   .toast { top: calc(var(--dk-nav) + var(--dk-top, 0px) + 16px); }
 }
+/* ===== Kompyuter: joylashuv tuzatishlari ===== */
+@media (min-width: 1024px) {
+  /* Sahifa sarlavhasi: telefondagi yopishqoq to'q tasma kompyuterda kerak emas (tepada menyu paneli bor) —
+     u kontent kengligida "quti" bo'lib ko'rinardi */
+  :root[data-theme] .screen .screen-header { position: relative !important; top: auto !important; background: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; border: 0 !important; margin-bottom: 0 !important; padding: 0 0 18px !important; }
+  :root[data-theme] .screen .screen-header::before, :root[data-theme] .screen .screen-header::after { display: none !important; }
+
+  /* Mahsulot sahifasi: rasm menyu ostiga kirib ketmaydi, telefondagi "tutqich" yo'q,
+     narx va "Savatga qo'shish" o'ng panel ichida (kontentni yopmaydi) */
+  #detail .pd-body::before { display: none !important; }
+  #detail .pd-body { padding-bottom: 30px !important; }
+  /* sticky "top" ekranning ichki chegarasidan (padding'dan keyin) hisoblanadi — 0 da rasm panel bilan bir chiziqda turadi */
+  #detail .pd-hero, body.in-tg #detail .pd-hero { top: 0; width: min(100%, calc(100vh - var(--dk-nav) - var(--dk-top, 0px) - 150px)); justify-self: center; }
+  #detail .pd-thumbs { top: var(--pd-hh, 560px); justify-self: center; max-width: 100%; }
+  #detail .pd-topbar, body.in-tg #detail .pd-topbar { position: relative; z-index: 0; }
+  #detail .pd-hero, body.in-tg #detail .pd-hero { z-index: 2; }
+  /* O'xshash mahsulotlar: yon tomonga kesilgan lenta o'rniga 3 ustunli to'r */
+  #detail .pd-similar { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; overflow: visible !important; padding: 0 !important; }
+  #detail .pd-similar .pd-sim { width: auto !important; min-width: 0; }
+  #detail .pd-body > #detailActionsFixed {
+    position: relative !important; left: auto !important; right: auto !important; bottom: auto !important; transform: none !important;
+    width: auto !important; max-width: none !important; margin: 14px 0 22px !important; z-index: 1; animation: none !important;
+    border-radius: 22px !important;
+  }
+
+  /* Admin: sozlamalar bo'limlari tugmalari ikki ustun ustida, to'liq kenglikda */
+  #adminSettings > .sett-nav { column-span: all; display: flex !important; flex-wrap: wrap; overflow: visible; margin: 0 0 16px !important; padding: 0 !important; -webkit-mask-image: none !important; mask-image: none !important; }
+  /* Admin statistika: uzun "Sotuv voronkasi" o'ng ustunda, qisqa kartalar chapda ketma-ket (katta bo'sh joy qolmasin) */
+  #adminStats[style*="block"] { grid-auto-flow: row dense; grid-template-rows: auto auto auto auto auto 1fr; }
+  #adminStats > .st-card:has(#fnList) { grid-column: 2; grid-row: 3 / 7; }
+  #adminStats > .st-card:not(:has(#fnList)) ~ .st-card:not(:has(#fnList)) { grid-column: 1; }
+  /* Admin buyurtmalar: ikki ustunli ro'yxat */
+  #adminOrdersList { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 12px; }
+  #adminOrdersList > * { margin: 0 !important; }
+  #adminOrdersList > :not(.order-row) { grid-column: 1 / -1; }
+
+  /* Savat belgisi: tugma burchagida ixcham son (7px nuqta ustiga son chiqib, "Savat" yozuvini bosardi) */
+  .tab-nav #cartTabBadge {
+    top: -7px !important; right: -7px !important; left: auto !important;
+    width: auto !important; height: 20px !important; min-width: 20px; padding: 0 6px !important; box-sizing: border-box;
+    border-radius: 999px !important; font: 800 11px/20px var(--font-head, system-ui) !important; color: #fff !important; text-align: center;
+    background: linear-gradient(180deg, #8F86FF 0%, #6C7BFF 100%) !important;
+    box-shadow: 0 0 0 2px rgb(var(--d-8-8-28, 8 8 28)), 0 4px 10px -3px rgba(90, 90, 230, 0.6) !important;
+  }
+  .tab-nav #cartTabBadge:empty { min-width: 10px; width: 10px !important; height: 10px !important; padding: 0 !important; top: -3px !important; right: -3px !important; }
+}
 @media (min-width: 1024px) and (hover: hover) {
   .cat-chip, .profile-menu-item, .pd-sim, .prod-card, .tab-btn { cursor: pointer; }
 }
@@ -8217,6 +8263,25 @@ function markEntering(el) {
   clearTimeout(el._enterT);
   el._enterT = setTimeout(() => el.classList.remove('entering'), 900);
 }
+// Kompyuterda "Savatga qo'shish" paneli mahsulot ma'lumotlari ichiga ko'chadi (pastda suzib, matnni yopmasin);
+// telefonga qaytilsa — yana ekran pastida. Galereya balandligi kichik rasmlar qatori joyi uchun CSS'ga beriladi.
+var dkMQ = window.matchMedia ? matchMedia('(min-width: 1024px)') : null;
+function dkDetailLayout() {
+  var bar = document.getElementById('detailActionsFixed'), body = document.querySelector('#detail .pd-body'), cart = document.getElementById('cart');
+  if (!bar || !body || !cart) return;
+  if (dkMQ && dkMQ.matches) {
+    // Nom va reyting ostida — kichik ekranda ham birinchi qarashda ko'rinadi
+    var anchorEl = body.querySelector('.pd-rating');
+    if (bar.parentNode !== body) body.insertBefore(bar, anchorEl ? anchorEl.nextSibling : body.firstChild);
+    var hero = document.querySelector('#detail .pd-hero');
+    if (hero && hero.offsetHeight) document.getElementById('detail').style.setProperty('--pd-hh', hero.offsetHeight + 'px');
+  } else if (bar.parentNode === body) {
+    cart.parentNode.insertBefore(bar, cart);
+  }
+}
+if (dkMQ) { (dkMQ.addEventListener ? dkMQ.addEventListener('change', dkDetailLayout) : dkMQ.addListener(dkDetailLayout)); }
+window.addEventListener('resize', function () { if (document.getElementById('detail')?.classList.contains('active')) dkDetailLayout(); });
+document.addEventListener('DOMContentLoaded', dkDetailLayout);
 function showTab(id) {
   if (id === 'admin') adminTabIcons();   // qaysi yo'l bilan ochilsa ham (profil, avtomatik kirish) 3D iconkalar
   if (typeof close3dView === 'function' && document.getElementById('v3d').classList.contains('open')) close3dView();
@@ -8239,6 +8304,7 @@ function showTab(id) {
   // detail actions fixed
   const actionsFixed = document.getElementById('detailActionsFixed');
   if(actionsFixed) actionsFixed.classList.toggle('visible', id==='detail');
+  if (id === 'detail') { dkDetailLayout(); requestAnimationFrame(dkDetailLayout); }
   // Telegram BackButton
   if(tg?.BackButton) {
     const mainTabs = ['home', 'cart', 'profile', 'admin'];
