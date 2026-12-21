@@ -1345,17 +1345,18 @@ function pcmToWav(pcm, rate) {
 let indexTpl = null;
 app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
-  if (!indexTpl) indexTpl = versionAssets(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'));
+  if (!indexTpl) indexTpl = versionAssets(MIN.index || fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'));
   // Dizayn sahifa chizilishidan oldin qo'llanadi (eski dizayn bir lahza ham ko'rinmasin)
   const themeJs = `<script>window.SHOP_THEME=${JSON.stringify(SHOP_THEME).replace(/</g, '\\u003c')};</script>`;
-  if (!IS_TENANT) return sendHtmlCached(req, res, indexTpl.replace('<title>TechStore</title>', () => `<title>TechStore</title>\n${themeJs}`));
+  const guard = antiTheft(req);
+  if (!IS_TENANT) return sendHtmlCached(req, res, indexTpl.replace('<title>TechStore</title>', () => `<title>TechStore</title>\n${guard}${themeJs}`));
   const info = {
     id: SHOP_ID, name: SHOP_NAME, plan: SHOP_PLAN, planName: PLAN_INFO[SHOP_PLAN]?.name || SHOP_PLAN,
     features: PLAN_FEATURES[SHOP_PLAN] || [], intro: SHOP_INTRO, desc: process.env.SHOP_DESC || '',
     contact: process.env.SHOP_CONTACT || '', logo: /^\/api\/platform\/logo\/[a-z0-9-]+\?v=[a-z0-9]+$/.test(process.env.SHOP_LOGO || '') ? process.env.SHOP_LOGO : '', platformBot: process.env.PLATFORM_BOT || '', productLimit: Number.isFinite(PLAN_LIMITS[SHOP_PLAN]?.products) ? PLAN_LIMITS[SHOP_PLAN].products : null,
   };
   const json = JSON.stringify(info).replace(/</g, '\\u003c');
-  sendHtmlCached(req, res, indexTpl.replace('<title>TechStore</title>', () => `<title>${escHtml(SHOP_NAME)}</title>\n<script>window.SHOP_INFO=${json};</script>\n${themeJs}`));
+  sendHtmlCached(req, res, indexTpl.replace('<title>TechStore</title>', () => `<title>${escHtml(SHOP_NAME)}</title>\n${guard}<script>window.SHOP_INFO=${json};</script>\n${themeJs}`));
 });
 // Bosh sahifa (~800 KB) har so'rovda qayta siqilmasin: tayyor gzip/br nusxa va ETag (o'zgarmagan bo'lsa 304)
 const htmlCache = new Map();
@@ -1389,13 +1390,56 @@ const staticFiles = express.static(path.join(__dirname), {
 });
 // index.html dagi JS/CSS havolalariga fayl mazmunidan olingan versiya: yangi deploy — yangi manzil
 const ASSET_FILES = ['themes.css', 'themes.js', 'liquid.css', 'liquid.js', 'product-types.js', 'sub-pay.js'];
+// ===== Kodni o'qishni qiyinlashtirish (minify/obfuscate) =====
+// Serverga yuklanadigan JS'lar va index.html ichidagi skriptlar ishga tushishda bir marta siqiladi:
+// izohlar/bo'shliqlar olib tashlanadi, ichki o'zgaruvchilar qisqaradi (global nomlar — onclick'lar — saqlanadi).
+// Xato bo'lsa asl nusxa ishlatiladi (sahifa hech qachon buzilmaydi). NO_MINIFY=1 bilan o'chiriladi.
+const MIN = { index: null, assets: {}, ready: false };
+async function buildMin() {
+  if (process.env.NO_MINIFY === '1') { MIN.ready = true; return; }
+  let terser; try { terser = require('terser'); } catch (e) { console.warn('minify: terser yo\'q, asl nusxa'); MIN.ready = true; return; }
+  const opt = { compress: true, mangle: { toplevel: false }, format: { comments: false } };
+  const minifiableJs = ['themes.js', 'liquid.js', 'product-types.js', 'sub-pay.js'];
+  for (const f of minifiableJs) {
+    try { const src = fs.readFileSync(path.join(__dirname, f), 'utf8'); const r = await terser.minify(src, opt); if (r && r.code) MIN.assets[f] = r.code; }
+    catch (e) { console.warn('minify ' + f + ':', e.message); }
+  }
+  try {
+    let html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+    const parts = html.split(/(<script>[\s\S]*?<\/script>)/g);
+    for (let i = 0; i < parts.length; i++) {
+      const m = /^<script>([\s\S]*)<\/script>$/.exec(parts[i]); if (!m) continue;
+      try { const r = await terser.minify(m[1], opt); if (r && r.code != null) parts[i] = '<script>' + r.code.replace(/<\/script/gi, '<\\/script') + '</script>'; }
+      catch (e) { console.warn('minify inline:', e.message); }   // shu blok asl holida qoladi
+    }
+    MIN.index = parts.join('').replace(/<!--(?!\[if)[\s\S]*?-->/g, '');
+  } catch (e) { console.warn('minify index.html:', e.message); }
+  MIN.ready = true;
+  indexTpl = null;   // yangi (siqilgan) manba va to'g'ri ?v= xeshlar bilan qayta qurilsin
+  try { assetCache.clear(); htmlCache.clear(); } catch (e) {}   // boshlanishda asl nusxa keshlanib qolgan bo'lsa
+}
+function assetRaw(f) { return MIN.assets[f] ? Buffer.from(MIN.assets[f]) : fs.readFileSync(path.join(__dirname, f)); }
 function versionAssets(html) {
   for (const f of ASSET_FILES) {
     let v = '';
-    try { v = crypto.createHash('sha1').update(fs.readFileSync(path.join(__dirname, f))).digest('hex').slice(0, 10); } catch (e) { continue; }
+    try { v = crypto.createHash('sha1').update(assetRaw(f)).digest('hex').slice(0, 10); } catch (e) { continue; }
     html = html.split(`"${f}"`).join(`"${f}?v=${v}"`).split(`'${f}'`).join(`'${f}?v=${v}'`);
   }
   return html;
+}
+// Nusxa ko'chirishga qarshi: do'kon sahifasi faqat o'z domenida ishlaydi + yashirin egalik belgisi.
+// Fayllar boshqa saytga ko'chirilsa, tashrifchilar asl do'konga yo'naltiriladi. Mahalliy (dev/test) — ta'sirsiz.
+function antiTheft(req) {
+  if (process.env.ANTI_THEFT === '0') return '';
+  const host = String(req.hostname || '').toLowerCase().replace(/^www\./, '');
+  if (!host || host === 'localhost' || host.indexOf('127.') === 0 || host === '::1') return '';
+  const extra = String(process.env.EXTRA_HOSTS || '').toLowerCase().split(',').map(s => s.trim().replace(/^www\./, '')).filter(Boolean);
+  const allow = [host].concat(extra);
+  const owner = (APP_URL && APP_URL.indexOf('your-app') < 0) ? APP_URL : '';
+  const sig = 'TechStore \u00a9 Tojiboyev Jahongir';
+  const mark = Buffer.from('TS|' + host + '|' + Date.now().toString(36)).toString('base64');
+  const j = JSON.stringify;
+  return `<!-- ${sig} \u2014 ${mark} -->\n<script>(function(){try{var h=location.hostname.toLowerCase().replace(/^www\\./,'');if(!h||h==='localhost'||h.indexOf('127.')===0)return;var a=${j(allow)};if(a.indexOf(h)<0){var u=${j(owner)};if(u){location.replace(u)}else{document.documentElement.innerHTML="<body style='background:#06060f'></body>"}}}catch(e){}})();window.__S=${j(mark)};</script>`;
 }
 // Asosiy JS/CSS: bir marta siqilgan nusxa xotiradan; manzilda ?v=<mazmun xeshi> bo'lsa telefon uni
 // qayta so'ramaydi (yangi deploy — yangi manzil), aks holda ETag bilan 304
@@ -1406,7 +1450,7 @@ app.use((req, res, next) => {
   let e = assetCache.get(f);
   if (!e) {
     let raw;
-    try { raw = fs.readFileSync(path.join(__dirname, f)); } catch (err) { return next(); }
+    try { raw = assetRaw(f); } catch (err) { return next(); }
     e = { raw, etag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 10) + '"',
       br: zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }), gz: zlib.gzipSync(raw, { level: 9 }) };
     assetCache.set(f, e);
@@ -5488,6 +5532,7 @@ app.listen(PORT, IS_TENANT ? '127.0.0.1' : undefined, async () => {
   if (IS_TENANT && process.send) process.send({ type: 'ready', port: Number(PORT) });
   console.log(`📱 APP_URL: ${APP_URL}`);
   
+  await buildMin().catch(e => console.warn('minify:', e.message));
   // Database sync on startup
   await prepareStorage();
   await loadSettingsFromDb();
